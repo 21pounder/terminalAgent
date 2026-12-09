@@ -6,6 +6,15 @@ Anvil is an AI coding agent that runs in your terminal. Describe what you want t
 
 ![Anvil welcome screen showing the active model, workspace, and session status](https://raw.githubusercontent.com/21pounder/terminalAgent/main/v2/assets/anvil-terminal.png)
 
+## Quick Start
+
+```sh
+npm install -g @21pounder/anvil
+anvil
+```
+
+Requires Node.js 22 or later. The npm command will work after publication. To install today, [build from a Git checkout](#from-a-git-checkout).
+
 ## What Anvil can do
 
 - **Work in your repository.** Read and search files, apply edits, run shell commands and tests, and review diffs in the terminal.
@@ -15,15 +24,6 @@ Anvil is an AI coding agent that runs in your terminal. Describe what you want t
 - **Stay in the terminal.** Navigate slash commands and file suggestions with the keyboard, reference files with `@`, interrupt a turn with Esc, or run a one-shot task from a script.
 
 ## Installation
-
-### Install from npm
-
-Available after the package is published. To install today, follow [From a Git checkout](#from-a-git-checkout).
-
-```sh
-npm install -g @21pounder/anvil
-anvil --version
-```
 
 ### From a Git checkout
 
