@@ -262,8 +262,8 @@ export const zh: Record<string, string> = {
   "ui.paste.imagePlaceholder": "[图片 {0}]",
   // 命令面板 / 补全
   "ui.cmd.noMatch": "  (无匹配命令)",
-  "ui.cmd.more": "  …还有 {0} 个,继续输入筛选",
-  "ui.complete.tab": "(Tab 补全)",
+  "ui.complete.command": "↑↓←→ 选择 · Enter 执行",
+  "ui.complete.file": "←→ 选择 · Enter / Tab 补全",
   // transcript 行渲染
   "ui.reasoning.label": "✻ 思考",
   "ui.reasoning.more": "(共 {0} 行,ctrl+o 展开)",

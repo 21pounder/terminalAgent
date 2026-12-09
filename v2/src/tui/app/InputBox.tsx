@@ -1,21 +1,45 @@
 import React from "react";
 import { Box, Text } from "ink";
 import { t, tips } from "../../i18n/i18n.js";
-import { slashMatches } from "../../skills/skills.js";
-import { visibleCommands } from "./editor.js";
-import type { AppDeps, Paint } from "./types.js";
+import type { CompletionMenu } from "./editor.js";
+import type { Paint } from "./types.js";
 
-// 输入框 + 斜杠命令面板 + @文件候选 + 底部提示行。
+function Candidates({ menu, c }: { menu: CompletionMenu; c: Paint }) {
+  const { candidates, selected, kind } = menu;
+  if (!candidates.length) return <Text color={c("dim")}>{t("ui.cmd.noMatch")}</Text>;
+  const command = kind === "command";
+  const pageSize = command ? 10 : 6;
+  const start = Math.floor(selected / pageSize) * pageSize;
+  const visible = candidates.slice(start, start + pageSize);
+  const width = command ? Math.max(...visible.map(({ value }) => value.length)) + 2 : 0;
+  return (
+    <Box flexDirection="column">
+      {visible.map(({ value, description }, index) => {
+        const active = start + index === selected;
+        return (
+          <Text key={value}>
+            <Text color={c(active ? "jade" : "dim")} bold={active} backgroundColor={active ? c("panel") : undefined}>
+              {active ? "› " : "  "}{value.padEnd(width)}
+            </Text>
+            {description && <Text color={c("dim")}>{description}</Text>}
+          </Text>
+        );
+      })}
+      <Text color={c("dim")}>
+        {"  "}{t(command ? "ui.complete.command" : "ui.complete.file")}
+        {candidates.length > 1 ? `  ·  ${selected + 1}/${candidates.length}` : ""}
+      </Text>
+    </Box>
+  );
+}
 
-const MAX_SLASH_MENU = 10; // 菜单最多列几条,超出提示继续输入筛选(避免刷屏)
-
-export function InputBox({ input, cursor, busy, exitArmed, tick, deps, c }: {
+export function InputBox({ input, cursor, busy, exitArmed, tick, menu, c }: {
   input: string;
   cursor: number;
   busy: boolean;
   exitArmed: boolean;
   tick: number;
-  deps: Pick<AppDeps, "commands" | "listInvocableSkills" | "completeFiles">;
+  menu: CompletionMenu | undefined;
   c: Paint;
 }) {
   // 带密钥的旧账户命令(/account add <key>)在输入框里遮住密钥。
@@ -31,41 +55,7 @@ export function InputBox({ input, cursor, busy, exitArmed, tick, deps, c }: {
           {displayedInput.slice(cursor)}
         </Text>
       </Box>
-      {input.startsWith("/") && !input.includes(" ") ? (() => {
-        // 命令面板(参考):竖排,左命令右简介,列对齐;过多则截断并提示继续输入筛选。
-        // 候选 = 内置命令 + 可 /调用的 skill(内置命令在前,skill 在后)。
-        const cmdMatched = visibleCommands(deps.commands).filter((c) => ("/" + c.name).startsWith(input));
-        const skillMatched = (deps.listInvocableSkills?.() ?? [])
-          .filter((s) => slashMatches(s.slug, input))
-          .map((s) => ({ name: s.slug, desc: s.description }));
-        const matched = cmdMatched.length + skillMatched.length;
-        if (matched === 0) return <Text color={c("dim")}>{t("ui.cmd.noMatch")}</Text>;
-        const cmdShown = cmdMatched.slice(0, MAX_SLASH_MENU);
-        const skillShown = skillMatched.slice(0, Math.max(0, MAX_SLASH_MENU - cmdShown.length));
-        const allShown = [...cmdShown.map((c) => ({ name: c.name, desc: t(c.help) })), ...skillShown];
-        const w = Math.max(...allShown.map((x) => x.name.length)) + 3; // "/name" 列宽(含 / 与右侧间距)
-        return (
-          <Box flexDirection="column">
-            {allShown.map((x) => (
-              <Text key={x.name}>
-                {"  "}
-                <Text color={c("jade")}>{("/" + x.name).padEnd(w)}</Text>
-                <Text color={c("dim")}>{x.desc}</Text>
-              </Text>
-            ))}
-            {matched > allShown.length ? (
-              <Text color={c("dim")}>{t("ui.cmd.more", matched - allShown.length)}</Text>
-            ) : null}
-          </Box>
-        );
-      })() : null}
-      {(() => {
-        const m = displayedInput.slice(0, cursor).match(/@(\S*)$/);
-        const matches = m && deps.completeFiles ? deps.completeFiles(m[1] ?? "") : [];
-        return matches.length ? (
-          <Text color={c("dim")}>{"  "}{matches.slice(0, 6).join("  ")}  <Text color={c("jade")}>{t("ui.complete.tab")}</Text></Text>
-        ) : null;
-      })()}
+      {menu && <Candidates menu={menu} c={c} />}
       {/* 底部提示(CC 风格,克制的暗色一行,无 emoji):Ctrl+C 武装态优先;运行中=可排队;空闲=轮换一条 tip。 */}
       <Text color={exitArmed ? c("gold") : c("dim")}>
         {"  "}
