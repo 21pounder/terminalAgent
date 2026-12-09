@@ -6,6 +6,15 @@ Anvil 是一个在终端里运行的 AI 编码助手。告诉它你想做什么�
 
 ![Anvil 终端欢迎界面，显示当前模型、工作目录和会话状态](https://raw.githubusercontent.com/21pounder/terminalAgent/main/v2/assets/anvil-terminal.png)
 
+## 快速开始
+
+```sh
+npm install -g @21pounder/anvil
+anvil
+```
+
+需要 Node.js 22 或更新版本。npm 包公开发布后可用。目前请[从 Git 克隆安装](#从-git-克隆安装)。
+
 ## 主要功能
 
 - **读代码、改代码、跑测试。** 支持文件读取和搜索、代码编辑、Shell 命令和终端 diff。
@@ -15,15 +24,6 @@ Anvil 是一个在终端里运行的 AI 编码助手。告诉它你想做什么�
 - **从终端完成工作。** 用方向键选择斜杠命令和文件，用 `@` 引用文件，用 Esc 中断当前回合，也可从脚本执行单次任务。
 
 ## 安装
-
-### 从 npm 仓库安装
-
-npm 包公开发布后可用。目前可按[从 Git 克隆安装](#从-git-克隆安装)操作。
-
-```sh
-npm install -g @21pounder/anvil
-anvil --version
-```
 
 ### 从 Git 克隆安装
 
