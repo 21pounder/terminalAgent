@@ -12,9 +12,10 @@
 - [ ] **标几个 `good first issue` / `help wanted`**,方便新人切入。
 
 ## 发布
-- [ ] 核对 `package.json` 的名称、版本与本次 Anvil 发布。
-- [ ] 登录:`npm login`。
-- [ ] 发布:`npm publish`(`prepublishOnly` 会先 `npm run build`;`publishConfig.access=public` 已配)。
+- [ ] 在 `v2/` 目录核对 `@21pounder/anvil` 的版本并运行 `npm ci`。
+- [ ] 运行 `npm pack`，全局安装生成的压缩包，再从其他目录运行 `anvil --version` 和 `anvil --help`。
+- [ ] 用有权发布到 `@21pounder` 的 npm 账号运行 `npm login`，然后用 `npm whoami` 确认账号。
+- [ ] 运行 `npm publish --access public`。`prepack` 会先构建 CLI。
 - [ ] 发布 GitHub Release 后，启动更新检查会读取该仓库的最新正式版本。
 - [ ] 二进制发布使用 `anvil-<平台>-<架构>` 命名，与安装脚本一致。
 

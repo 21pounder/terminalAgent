@@ -1,5 +1,5 @@
 {
-  "name": "anvil",
+  "name": "@21pounder/anvil",
   "version": "2.0.0",
   "description": "Anvil — a terminal coding agent for reading, editing, and verifying code",
   "author": "21pounder",
@@ -13,13 +13,14 @@
   "main": "dist/index.js",
   "files": [
     "dist",
+    "patches",
     "README.md",
     "README.zh-CN.md",
     "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "dev": "tsx src/index.ts",
@@ -33,7 +34,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "prepublishOnly": "tsx scripts/sync-models-dev.ts && npm run build",
+    "prepack": "npm run build",
     "accept:cache": "bash scripts/accept-cache.sh",
     "debug:harness-wire": "tsx scripts/dump-harness-wire.ts",
     "lint": "eslint ."
@@ -55,12 +56,13 @@
     "url": "git+https://github.com/21pounder/terminalAgent.git",
     "directory": "v2"
   },
-  "homepage": "https://github.com/21pounder/terminalAgent/tree/v2/v2#readme",
+  "homepage": "https://github.com/21pounder/terminalAgent/tree/main/v2#readme",
   "bugs": "https://github.com/21pounder/terminalAgent/issues",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "cli-highlight": "^2.1.11",
-    "ink": "^7.0.5",
+    "ink": "7.0.5",
+    "patch-package": "^8.0.1",
     "react": "^19.2.7",
     "vscode-jsonrpc": "^9.0.1",
     "zod": "^3.23.0",
@@ -73,7 +75,6 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "globals": "^17.6.0",
     "ink-testing-library": "^4.0.0",
-    "patch-package": "^8.0.1",
     "react-devtools-core": "^7.0.1",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",

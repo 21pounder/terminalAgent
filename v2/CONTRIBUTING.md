@@ -3,12 +3,12 @@
 感谢参与 Anvil!本文是上手与提 PR 的最短路径。
 
 ## 环境
-- Node.js **≥ 20**(见 `.nvmrc`)
-- 推荐:DeepSeek API key(跑真实交互时需要;跑测试不需要)
+- Node.js **≥ 22**（见 `.nvmrc`）
+- 连接真实模型时，使用所选服务商的 API Key。单元测试无需密钥。
 
 ## 上手
 ```bash
-git clone --branch v2 https://github.com/21pounder/terminalAgent.git
+git clone --branch main https://github.com/21pounder/terminalAgent.git
 cd terminalAgent/v2
 npm ci
 ```
@@ -38,7 +38,7 @@ Co-Authored-By: <Assistant> <noreply@...>
 示例:`fix(tui): 多选回车=勾选当前项,「完成」行才提交`
 
 ## 分支与 PR
-- 从 `master` 切分支(别直接推 `master`)。
+- 从 `main` 创建分支，将 PR 提交到 `main`。
 - PR 描述写清:**做了什么、为什么、怎么验证**;关联 issue(`Closes #123`)。
 - 保持 PR 聚焦单一主题;CI 必须绿。
 
