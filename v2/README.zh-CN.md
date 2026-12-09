@@ -1,6 +1,6 @@
 # Anvil
 
-[English](https://github.com/21pounder/terminalAgent/blob/main/v2/README.md) · [Issues](https://github.com/21pounder/terminalAgent/issues)
+[English](https://github.com/21pounder/terminalAgent/blob/main/v2/README.md)
 
 Anvil 是一个在终端里运行的 AI 编码助手。告诉它你想做什么，它可以阅读仓库、修改文件、运行测试，并汇报改动和验证结果。你可以用它把一个粗略想法做成可运行的初版，也可以让它接手已有代码库里的任务。
 
@@ -15,6 +15,15 @@ Anvil 是一个在终端里运行的 AI 编码助手。告诉它你想做什么�
 - **从终端完成工作。** 用方向键选择斜杠命令和文件，用 `@` 引用文件，用 Esc 中断当前回合，也可从脚本执行单次任务。
 
 ## 安装
+
+### 从 npm 仓库安装
+
+npm 包公开发布后可用。目前可按[从 Git 克隆安装](#从-git-克隆安装)操作。
+
+```sh
+npm install -g @21pounder/anvil
+anvil --version
+```
 
 ### 从 Git 克隆安装
 
@@ -37,15 +46,6 @@ anvil --version
 | --- | --- | --- |
 | Git clone + npm pack | 现在就要安装、需要固定到某个提交，或准备修改源码 | npm 安装当前源码构建出的本地包 |
 | npm 仓库 | 公开发布后，在新机器上直接安装，无需克隆和编译 | npm 从仓库下载 `@21pounder/anvil` |
-
-### 从 npm 仓库安装
-
-```sh
-npm install -g @21pounder/anvil
-anvil --version
-```
-
-npm 包目前尚未公开发布，现在可以用上一节的 Git 克隆方式。
 
 ### 更新和卸载
 
@@ -155,4 +155,4 @@ anvil "运行测试，解释失败原因，先不要修改文件。"
 
 ## 许可证
 
-[MIT](https://github.com/21pounder/terminalAgent/blob/main/v2/LICENSE)。
+`main` 分支仓库根目录采用 [Apache License 2.0](https://github.com/21pounder/terminalAgent/blob/main/LICENSE)。`v2/` 中的 Anvil npm 包附有自己的 [MIT 许可证和版权声明](https://github.com/21pounder/terminalAgent/blob/main/v2/LICENSE)。
