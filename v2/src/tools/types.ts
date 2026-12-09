@@ -1,0 +1,133 @@
+import type { ZodTypeAny, z } from "zod";
+import type { TaskManager } from "../agent/tasks.js";
+import type { LspManager } from "../lsp/manager.js";
+
+export type Capability = "read" | "write" | "exec" | "network";
+export type Approval = "auto" | "suggest" | "required";
+
+// 选择器的附加展示信息:header 标签、"2/3" 进度、每个选项下方的说明(与 options 按下标对齐)。
+export interface ChoiceMeta {
+  header?: string;
+  progress?: string;
+  details?: (string | undefined)[];
+}
+
+export interface ToolContext {
+  backgroundStore?: import("../session/background_store.js").BackgroundStore;
+  // 项目身份根目录:memory/MCP/LSP/skills/settings/审计日志 等子系统都按它定位,启动时定一次,
+  // 启动时定一次,会话内不变。
+  workspaceRoot: string;
+  // 路径解析根目录(文件读写/Bash/verify 等"在哪干活"用它);未设时回退到 workspaceRoot。
+  cwd?: string;
+  // 本会话已读文件的绝对路径集合(写工具据此判断"覆盖/编辑前是否已读");可选。
+  readFiles?: Set<string>;
+  // P2-23 读时元信息(mtime/size):写前复核,文件自上次读后被外部改动则拒绝(防覆盖并发改动)。
+  readMeta?: Map<string, { mtime: number; size: number }>;
+  // 向用户提问(AskUserQuestion 用);注入,便于测试。
+  ask?: (question: string) => Promise<string>;
+  // 结构化选择(AskUserQuestion 带 options 时用):单选 ↑↓/数字 选 + Enter;多选(multi)用 checkbox(空格/数字切换 + Enter 确认)。
+  // 自动附"其他(自己输入)"与"先讨论一下"两项;返回选中项文本(多选逗号分隔)/自填内容/讨论标记。
+  askChoice?: (question: string, options: string[], multi?: boolean, meta?: ChoiceMeta) => Promise<string>;
+  // 网络抓取(WebSearch/WebFetch 用);注入,默认全局 fetch。
+  fetchImpl?: typeof fetch;
+  // WebFetch 智能提取(prompt 参数)用:按 prompt 从抓到的页面原文里提取相关内容;注入,便于测试打桩。
+  // 未注入(如子代理/测试环境)= WebFetch 静默退化为不带 prompt 的整页返回。
+  extractFromPage?: (text: string, prompt: string) => Promise<string>;
+  // ---- 子代理系统(新:runAgent 统一接口) ----
+  // 子代理派发(返回 AsyncGenerator,逐条 yield 消息)
+  runAgent?: (params: {
+    agentDef: import("../agent/agent_defs.js").AgentDef;
+    promptMessages: import("../client/types.js").ChatMessage[];
+    override?: {
+      abortController?: AbortController;
+      agentId?: string;
+    };
+    description?: string;
+  }) => AsyncGenerator<import("../client/types.js").ChatMessage, void>;
+  // 可用 agent 定义(替代旧 agentTypes)
+  agentDefinitions?: import("../agent/agent_defs.js").AgentDef[];
+  // 按关键词搜 MCP 工具并激活命中项(ToolSearch 用);激活后从下一次工具调用起才会出现在发给模型的
+  // 工具列表里——MCP 工具默认不发,避免连了很多 server 时内置工具集合以外的部分拖累前缀缓存。
+  searchTools?: (query: string) => string;
+  // lsp 工具用:按文件类型路由到对应 language server(懒启动/复用),未配置对应类型时返回 error。
+  lsp?: LspManager;
+  // 完整任务管理器引用(Agent/JobOutput/JobStop 用):同一个实例贯穿 launch/adopt/create/registerAsyncAgent,
+  // 不是并行的第二套系统。
+  taskManager?: TaskManager;
+  // 前台调用(Bash/Agent)注册表:Ctrl+B 转后台用。同一回合内的工具 handler 共享同一个实例
+  // (由 loop.ts 的 toolCtx 浅拷贝下发)。未注入 = 不支持转后台(如子代理自己的 ToolContext、测试环境)。
+  foregroundRegistry?: import("../tui/foreground_registry.js").ForegroundRegistry;
+  // 可用 skill(名字+描述+触发条件+slug+正文+目录),供 skill 工具按需加载正文。
+  skills?: { name: string; description: string; whenToUse?: string; slug?: string; namespace?: string; userInvocable?: boolean; body: string; dir: string; file?: string }[];
+  // skill 工具加载某技能后回调:记加载审计。注入便于测试。
+  recordSkillUse?: (name: string) => void;
+  // 子代理嵌套深度(防递归);主 agent 为 0/undefined,子代理内为 1。
+  subagentDepth?: number;
+  // 当前会话模型名(Read 读图片时检查是否支持多模态)。
+  sessionModel?: string;
+  // 暂存工具返回的图片数据,由 execute.ts 在构建 ToolMessage 时读取并清空。
+  currentImageData?: { base64: string; mediaType: string };
+  // 用户主目录(用户级记忆 ~/.dao 的根);默认 os.homedir()。注入便于测试隔离真实主目录。
+  homeDir?: string;
+  // 中途取消信号(ESC/超时):工具据此提前终止(如 Bash 给子进程发 SIGTERM)。
+  signal?: AbortSignal;
+  // headless/eval 模式:无终端交互,工具行为需适配(如 Bash 关闭 stdin 防交互式命令卡死)。
+  headless?: boolean;
+  // 生命周期钩子(hooks):工具执行前/后触发用户配置的命令。pre 返回 block 则拦截该工具。
+  // permissionDecision:hook 对权限的"最后一公里"裁决(deny 拦截 / ask 强制审批 / allow 在非敏感时放行);
+  // updatedInput:hook 改写后的工具入参(派发前替换);additionalContext:附到工具结果让模型看见。
+  preToolHook?: (toolName: string, argsJson: string) => Promise<{
+    block: boolean;
+    reason: string;
+    additionalContext?: string;
+    permissionDecision?: "allow" | "ask" | "deny";
+    updatedInput?: Record<string, unknown>;
+  }>;
+  postToolHook?: (toolName: string, argsJson: string, result: string) => Promise<void>;
+  // 审计 sink(index 注入;无 store 路径为 NOOP)。
+  toolAudit?: import("./tool_audit.js").ToolAuditSink;
+  permAudit?: import("../permissions/perm_audit.js").PermAuditSink;
+}
+
+// 注册表内统一存储的工具(handler 参数在派发时由 schema 校验后传入)。
+export interface Tool {
+  name: string;
+  description: string;
+  descriptionEn?: string;
+  // 动态描述生成(参考 AgentTool.prompt):存在时 toApiTools 优先用其返回值替代 description。
+  // 用于 agent 工具:把 when-not-to-use / writing-prompt / 示例动态拼进描述,但 agent 列表留在
+  // system prompt 层(保持工具 schema 静态,agent 列表变更不 bust 缓存)。
+  prompt?: (ctx: { lang: "zh" | "en" }) => string;
+  schema: ZodTypeAny;
+  capability: Capability;
+  approval: Approval;
+  handler: (args: any, ctx: ToolContext) => Promise<string>;
+  // 直接给 API 的参数 JSON Schema(MCP 工具用其原始 inputSchema);省略则由 schema(zod)转换。
+  apiParameters?: object;
+  // 工具自身的参数级权限自检(参考 tool.checkPermissions):仅能【收紧】——返回 "deny"/"ask"
+  // 覆盖更宽的判定(如 exec 检出 download-execute),返回 null = 不干预。规则引擎判 allow 后才咨询它。
+  checkPermissions?: (argsJson: string) => "deny" | "ask" | null;
+}
+
+// 定义单个工具时用,保留 handler 参数的精确类型(z.infer<S>)。
+export interface ToolDefinition<S extends ZodTypeAny> {
+  name: string;
+  description: string;
+  descriptionEn?: string;
+  prompt?: (ctx: { lang: "zh" | "en" }) => string;
+  schema: S;
+  capability: Capability;
+  approval: Approval;
+  handler: (args: z.infer<S>, ctx: ToolContext) => Promise<string>;
+  checkPermissions?: (argsJson: string) => "deny" | "ask" | null;
+}
+
+export function defineTool<S extends ZodTypeAny>(def: ToolDefinition<S>): Tool {
+  // handler 的精确参数类型擦除为 any;运行时由 registry 先 schema.parse 再调用,保证安全。
+  return def as unknown as Tool;
+}
+
+// 执行器只依赖「能按名字派发」这一能力,便于测试时注入桩。
+export interface ToolDispatcher {
+  dispatch(name: string, rawArgs: string, ctx: ToolContext): Promise<string>;
+}

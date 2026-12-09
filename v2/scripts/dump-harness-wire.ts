@@ -1,0 +1,206 @@
+// 生成 docs/harness/wire/*.wire.{md,json}:真实拼装出"最终要发给 LLM 接口的内容"
+// (system prompt 全文、tools 的 JSON Schema、以及嵌入 system prompt 里的技能目录/子代理清单/记忆段落)。
+//
+// 用真实的本仓库 workspaceRoot + 真实的 ~/.dao 数据(记忆/技能/自定义子代理)跑一遍 index.ts 里
+// 组装 systemPrompt 的同一段逻辑(不 import index.ts 本身——它是交互式 CLI 入口,直接 import 会拉起整个程序)。
+// 跑法:npm run debug:harness-wire
+//
+// 这是快照,不是恒定不变的文档:记忆/技能会随时间变化,重跑本脚本即可刷新 docs/harness/wire/。
+
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import path from "node:path";
+import os from "node:os";
+
+import { ToolRegistry } from "../src/tools/registry.js";
+import { memoryDirFor, loadMemoryIndex } from "../src/memory/memory_dir.js";
+import { readFileTool } from "../src/tools/read_file.js";
+import { listDirTool } from "../src/tools/list_dir.js";
+import { writeFileTool } from "../src/tools/write_file.js";
+import { editFileTool } from "../src/tools/edit_file.js";
+import { multiEditTool } from "../src/tools/multi_edit.js";
+import { notebookEditTool } from "../src/tools/notebook_edit.js";
+import { execShellTool } from "../src/tools/exec_shell.js";
+import { execShellPollTool } from "../src/tools/exec_shell_poll.js";
+import { execShellKillTool } from "../src/tools/exec_shell_kill.js";
+import { grepFilesTool } from "../src/tools/grep_files.js";
+import { fileSearchTool } from "../src/tools/file_search.js";
+import { askUserTool } from "../src/tools/ask_user.js";
+import { fetchUrlTool } from "../src/tools/fetch_url.js";
+import { webSearchTool } from "../src/tools/web_search.js";
+import { todoWriteTool } from "../src/tools/todo_write.js";
+import { verifyDoneTool } from "../src/tools/verify.js";
+import { skillTool } from "../src/tools/skill.js";
+import { skillInstallTool } from "../src/tools/skill_install.js";
+import { taskSendTool } from "../src/tools/task_send.js";
+import { messageParentTool } from "../src/tools/message_parent.js";
+import { agentTool } from "../src/tools/agent.js";
+import { scheduleTool } from "../src/tools/schedule_tool.js";
+
+import { buildSystemPrompt } from "../src/prompt/system_prompt.js";
+import { loadProjectInstructions } from "../src/project_doc.js";
+import { loadAgentDefs } from "../src/agent/agent_defs.js";
+import { BUNDLED_AGENTS } from "../src/agent/bundled_agents.js";
+import { loadSkills, skillsSection as skillsSectionOf } from "../src/skills/skills.js";
+import { createSkillSwitches } from "../src/skills/registry.js";
+import { BUNDLED_SKILLS } from "../src/skills/bundled.js";
+
+const workspaceRoot = process.cwd();
+const outDir = path.join(workspaceRoot, "docs", "harness", "wire");
+mkdirSync(outDir, { recursive: true });
+
+async function main() {
+  const lang = "zh" as const;
+
+  // ---- 工具注册表(和 index.ts:433-439 相同的 24 个内建工具) ----
+  const registry = new ToolRegistry();
+  for (const t of [
+    readFileTool, listDirTool, writeFileTool, editFileTool, multiEditTool, notebookEditTool,
+    execShellTool, execShellPollTool, execShellKillTool,
+    grepFilesTool, fileSearchTool, askUserTool, fetchUrlTool, webSearchTool, todoWriteTool,
+    verifyDoneTool, skillTool, skillInstallTool,
+    taskSendTool, messageParentTool, agentTool, scheduleTool,
+  ]) registry.register(t);
+
+  const apiTools = registry.toApiTools(undefined, lang);
+  writeFileSync(path.join(outDir, "tools.wire.json"), JSON.stringify(apiTools, null, 2));
+
+  const toolSummaries = apiTools.map((t) => `- ${t.function.name}:${t.function.description}`).join("\n");
+
+  // ---- 记忆(真实读 ~/.dao/projects/<slug>/memory/MEMORY.md 索引) ----
+  const today = new Date().toISOString().slice(0, 10);
+  const memoryDir = memoryDirFor(workspaceRoot);
+  const memoryIndex = loadMemoryIndex(memoryDir);
+  const memoryText = memoryIndex.text;
+  writeFileSync(
+    path.join(outDir, "memory.wire.md"),
+    `<!-- 这是 buildSystemPrompt 记忆段里 {memory_index} 实际填入的 MEMORY.md 索引,真实生成于 ${today}(本仓库 + 你的 ~/.dao)。 -->\n\n` +
+      "```text\n" + memoryText + "\n```\n",
+  );
+
+  // ---- 子代理类型(真实内置 + 本仓库 .dao/agents,若有) ----
+  const diskAgentDefs = await loadAgentDefs(
+    path.join(workspaceRoot, ".dao", "agents"),
+    path.join(os.homedir(), ".dao", "agents"),
+    [],
+  );
+  const diskAgentNames = new Set(diskAgentDefs.map((d) => d.agentType));
+  const agentDefs = [...diskAgentDefs, ...BUNDLED_AGENTS.filter((a) => !diskAgentNames.has(a.agentType))];
+  const agentTypesHeader = "\n\n# 可用子代理类型(派 agent 时用 agent_type 指定,各有专属角色与工具)\n";
+  const agentTypesSection = agentDefs.length > 0
+    ? agentTypesHeader + agentDefs.map((d) => `- ${d.agentType}:${d.whenToUse}`).join("\n")
+    : "";
+  writeFileSync(
+    path.join(outDir, "subagents.wire.md"),
+    "<!-- 这段文本被直接拼在 systemPrompt 末尾(见 system-prompt.wire.md 的对应小节)。 -->\n\n" +
+      "```text\n" + agentTypesSection + "\n```\n\n" +
+      "## 各内置子代理类型的专属角色 prompt(派发时追加在完整 systemPrompt 之后)\n\n" +
+      agentDefs.map((d) => `### ${d.agentType}\n\n\`\`\`text\n${d.getSystemPrompt()}\n\`\`\`\n`).join("\n"),
+  );
+
+  // ---- 技能(内置 + 本仓库/用户磁盘技能,按真实禁用集) ----
+  const skills = createSkillSwitches({
+    bundled: BUNDLED_SKILLS,
+    disk: await loadSkills(path.join(os.homedir(), ".dao", "skills"), path.join(workspaceRoot, ".dao", "skills")),
+    disabledPath: path.join(os.homedir(), ".dao", "skills-disabled.json"),
+    sourceOf: () => "",
+  }).active();
+  const skillsSection = skillsSectionOf(skills);
+  writeFileSync(
+    path.join(outDir, "skills.wire.md"),
+    "<!-- 这段文本被直接拼在 systemPrompt 末尾(见 system-prompt.wire.md 的对应小节)。这是 L1 目录层;\n" +
+      "     L2 正文层(某 skill 被 `skill` 工具实际调用时追加到对话尾部的内容)不在这里,是每个 SKILL.md 的原文。 -->\n\n" +
+      "```text\n" + skillsSection + "\n```\n",
+  );
+
+  // ---- 系统提示词全文(BODY + agentTypesSection + skillsSection) ----
+  const systemPrompt =
+    buildSystemPrompt({
+      modelId: "deepseek-v4-pro",
+      toolSummaries,
+      memoryDir,
+      memoryIndex: memoryIndex.text,
+      memoryIndexTruncated: memoryIndex.truncated,
+      cwd: workspaceRoot,
+      platform: process.platform,
+      projectInstructions: loadProjectInstructions(workspaceRoot),
+      lang,
+    }) + agentTypesSection + skillsSection;
+  writeFileSync(
+    path.join(outDir, "system-prompt.wire.md"),
+    `<!-- 真实生成于 ${today}(本仓库 + 你的 ~/.dao),约 ${systemPrompt.length} 字符。` +
+      ` 由 buildSystemPrompt(...) + agentTypesSection + skillsSection 拼成,即 messages[0] 的完整 system 消息内容。 -->\n\n` +
+      "```text\n" + systemPrompt + "\n```\n",
+  );
+
+  // ---- 中间件类的"最终 wire 内容":静态模板本身是确定的,动态部分(诊断输出/verdict 文本)留占位说明 ----
+  const middlewareWire = `# 中间件(横切执行控制)在对话里实际追加的消息模板
+
+这些不是像 system prompt 那样"启动定一次进前缀",而是**运行中按时机追加到对话尾部**的 \`{role:"system"}\` 消息。
+以下是各模板的真实字面文本(取自代码常量,未做任何改写),\`<...>\` 处是运行时才知道的动态内容。
+
+## 编辑后诊断回灌(\`src/agent/loop.ts\`,写文件类工具调用后触发)
+
+\`\`\`text
+[诊断:编辑后检查发现问题,请修复]
+<lint/tsc 等诊断工具的真实输出>
+\`\`\`
+
+## 轮数提醒(\`src/agent/loop.ts\`,进入最后 5 轮时触发一次)
+
+\`\`\`text
+[轮数提醒] 接近最大轮数(<t+1>/<maxTurns>),请尽快收敛并收尾(必要时 verify_done 验收或向用户汇报现状)。
+\`\`\`
+
+## 压缩产出的摘要消息(\`src/agent/compact.ts\`,替换旧对话)
+
+首次压缩:
+
+\`\`\`text
+[早期对话摘要——上下文超限已压缩,以下是早段对话的摘要]
+<独立一次 streamChat 生成的摘要文本>
+
+从中断处直接继续,不要复述摘要、不要寒暄,像没中断过一样接着上一个任务。
+\`\`\`
+
+再次压缩(增量,旧摘要原样保留):
+
+\`\`\`text
+<上一次的摘要原文>
+
+[续·本次新增]
+<本次新增部分的摘要文本>
+\`\`\`
+
+摘要生成失败降级(熔断器打开时):
+
+\`\`\`text
+<既有摘要(若有)>
+
+[早期对话已截断(摘要暂不可用):为继续任务保留了系统提示与任务清单,对话细节已舍弃。如缺关键背景,请向用户确认。]
+\`\`\`
+
+压缩后重注入的活任务清单 pin:
+
+\`\`\`text
+[当前任务清单(请据此继续,勿偏离)]
+<todo_write 当前状态的文本快照>
+\`\`\`
+
+## Hook additionalContext(\`src/tools/execute.ts\`,PreToolUse hook 返回值,附在【工具结果】而非 system 消息里)
+
+\`\`\`text
+<工具真实返回内容>
+[hook 提示] <hook 脚本 stdout JSON 里的 additionalContext 字段>
+\`\`\`
+`;
+  writeFileSync(path.join(outDir, "middleware.wire.md"), middlewareWire);
+
+  console.log(`已写入 ${outDir}/*.wire.{md,json}`);
+  console.log(`system-prompt.wire.md: ${systemPrompt.length} 字符`);
+  console.log(`tools.wire.json: ${apiTools.length} 个工具`);
+  console.log(`memory 索引: ${memoryIndex.text ? memoryIndex.text.split("\n").length : 0} 行${memoryIndex.truncated ? "(已截断)" : ""},目录 ${memoryDir}`);
+  console.log(`skills 目录条数: ${skills.length}`);
+  console.log(`agent 类型数: ${agentDefs.length}`);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

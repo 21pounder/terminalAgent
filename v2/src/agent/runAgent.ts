@@ -1,0 +1,279 @@
+import { randomUUID } from "node:crypto";
+import { getAgentModel } from "../config/model_selection.js";
+export { getAgentModel } from "../config/model_selection.js";
+import path from "node:path";
+import type { ChatMessage } from "../client/types.js";
+import type { ToolContext, Tool } from "../tools/types.js";
+import { ToolRegistry } from "../tools/registry.js";
+import { PermissionGate } from "../permissions/gate.js";
+import { Session } from "../session/session.js";
+import type { TurnDeps } from "./loop.js";
+import type { AgentDef } from "./agent_defs.js";
+import { resolveAgentTools, createProgressTracker } from "./agent_tools.js";
+
+
+
+// ---- 类型 ----
+
+/** runAgent 的参数(参考 runAgent 的参数对象) */
+export interface RunAgentParams {
+  /** agent 定义(含 system prompt / 工具 / 模型 / 权限) */
+  agentDef: AgentDef;
+  /** 初始消息(用户 task) */
+  promptMessages: ChatMessage[];
+  /** 父代理的 ToolContext */
+  toolUseContext: ToolContext;
+  /** 权限检查函数(透传给 runTurn) */
+  canUseTool?: unknown;
+  /** 覆盖项:后台任务发放的 abortController 与 agentId */
+  override?: {
+    abortController?: AbortController;
+    agentId?: string;
+  };
+  /** 预组装工具池 */
+  availableTools?: ToolRegistry;
+  /** 任务描述(持久化用) */
+  description?: string;
+  /** 项目指令原文(CLAUDE.md/DAO.md/AGENTS.md + 用户级),不是主代理的整份系统提示词;
+   *  agentDef.omitClaudeMd!==true 时作为独立段落拼进子代理 system prompt(explore 不拼)。 */
+  projectInstructions?: string;
+  /** 每条消息回调(活性检测用) */
+  onQueryProgress?: () => void;
+  // 以下由 cli/runtime.ts 装配注入(非外部调用者提供)
+  /** API 配置 */
+  config?: { baseUrl: string; apiKey: string };
+  /** 流式聊天函数 */
+  streamChat?: TurnDeps["streamChat"];
+  /** 工具调用执行器 */
+  executeToolCalls?: TurnDeps["executeToolCalls"];
+  /** 审批门 */
+  gate?: TurnDeps["gate"];
+  /** runTurn 函数 */
+  runTurn?: (deps: TurnDeps) => Promise<void | import("./background_types.js").TurnOutcome>;
+  /** 输出函数 */
+  write?: (s: string) => void;
+  /** 转录写入回调 */
+  writeTranscript?: (messages: ChatMessage[]) => void;
+  /** 缓存审计 sink */
+  auditSink?: TurnDeps["auditSink"];
+}
+
+// ---- 子代理上下文 ----
+
+/** 生成 agent ID */
+function createAgentId(): string {
+  return `agent-${randomUUID().slice(0, 8)}`;
+}
+
+/**
+ * 给消息数组包一层 push 通知:每次 push 后同步调用 notify()。
+ * 用于查询循环感知 runTurn 往 sub.messages 塞了新消息——同进程同事件循环内的数组变化,
+ * 没必要靠定时轮询感知,notify 在 push 内同步触发,不引入额外延迟。
+ * 只重写这一个数组实例的 push(不影响 Array.prototype),其余数组行为(length/索引/展开)不变。
+ */
+function withPushNotifier(arr: ChatMessage[], notify: () => void): ChatMessage[] {
+  const push = arr.push.bind(arr);
+  arr.push = (...items: ChatMessage[]) => {
+    const result = push(...items);
+    notify();
+    return result;
+  };
+  return arr;
+}
+
+// ---- 执行引擎 ----
+
+/**
+ * 子代理执行引擎(参考 runAgent)。
+ * AsyncGenerator:逐条 yield ChatMessage,上层可消费消息流。
+ *
+ * 7 个阶段:
+ * 1. 参数解析(模型/工具/权限)
+ * 2. 上下文构建(system prompt + 消息组装)
+ * 3. Agent 级资源初始化(hooks/skills/mcp -- Phase 1 预留接口)
+ * 4. 会话创建
+ * 5. 查询循环(runTurn + yield)
+ * 6. 回调(内置 agent callback)
+ * 7. 清理(finally)
+ */
+export async function* runAgent(params: RunAgentParams): AsyncGenerator<ChatMessage, void> {
+  const {
+    agentDef,
+    promptMessages,
+    toolUseContext,
+    override,
+    availableTools,
+    description,
+    onQueryProgress,
+    projectInstructions,
+    config,
+    streamChat,
+    executeToolCalls,
+    gate,
+    runTurn,
+    write = () => {},
+    writeTranscript,
+    auditSink,
+  } = params;
+
+  // ---- 阶段 1:参数解析 ----
+
+  const parentModel = toolUseContext.sessionModel;
+  const resolvedModel = getAgentModel(agentDef.model, parentModel);
+  const agentId = override?.agentId ?? createAgentId();
+
+  // 工具解析:父工具池 - 全局禁用 - agent 定义的白/黑名单
+  const resolvedTools: ToolRegistry = resolveAgentTools(agentDef, availableTools ?? new ToolRegistry()).resolvedTools;
+
+  // 权限:子代理沿用父级权限模式(不能借 agentDef 自行升级到 yolo)。
+  const parentGate = gate as unknown as PermissionGate | undefined;
+  let agentGate = gate;
+  if (parentGate instanceof PermissionGate) {
+    agentGate = parentGate.withOverride(parentGate.getMode());
+  }
+
+  // abort 控制器:后台任务由 taskManager.registerAsyncAgent 发放(JobStop/cancel 经它中止),不链父信号——
+  // 主会话按 Esc 只停当前回合,不杀后台子代理。没传(直接调用的兜底路径)时新建并链父信号,finally 里摘监听器。
+  const agentAbortController = override?.abortController ?? new AbortController();
+  let detachParentAbort: (() => void) | undefined;
+  if (!override?.abortController && toolUseContext.signal) {
+    const parentSignal = toolUseContext.signal;
+    if (parentSignal.aborted) {
+      agentAbortController.abort();
+    } else {
+      const onParentAbort = () => agentAbortController.abort();
+      parentSignal.addEventListener("abort", onParentAbort, { once: true });
+      detachParentAbort = () => parentSignal.removeEventListener("abort", onParentAbort);
+    }
+  }
+
+  // ---- 阶段 2:上下文构建 ----
+
+  // system prompt = 角色提示词(内置闭包 / 自定义 .md 正文)+ 项目指令段(explore 省略)+ 环境信息(下方)。
+  // 不继承主代理的整份系统提示词:那里面的派子代理、后台等待等指引对子代理无用甚至冲突。
+  const own = agentDef.source === "built-in" ? agentDef.getSystemPrompt({ toolUseContext }) : agentDef.getSystemPrompt();
+  let agentSystemPrompt = agentDef.omitClaudeMd || !projectInstructions
+    ? own
+    : `${own}\n\n# 项目指令(CLAUDE.md / DAO.md 等)\n${projectInstructions}`;
+
+  // 环境信息追加(参考 enhanceSystemPromptWithEnvDetails):子代理需要知道 cwd/platform/工具列表,
+  // 否则它不知道自己在哪个目录、用什么命令。
+  {
+    const cwd = toolUseContext.workspaceRoot ?? process.cwd();
+    const toolNames = resolvedTools.toApiTools().map((t) => t.function.name).sort().join(", ");
+    agentSystemPrompt +=
+      `\n\n# 环境信息\n工作目录: ${cwd}\n平台: ${process.platform} ${process.arch}\n可用工具: ${toolNames}` +
+      `\n\n# 注意` +
+      `\n- bash 调用之间 cwd 会重置,请只用绝对文件路径。` +
+      `\n- 最终回复中分享与任务相关的文件路径(用绝对路径,不用相对路径)。只在确切文本是关键信息时才包含代码片段(如你发现的 bug、调用者要求的函数签名)--不要复述你仅仅读过的代码。` +
+      `\n- 工具调用前不要使用冒号。像"让我读一下文件:"后跟一个 Read 工具调用,应写成"让我读一下文件。"(句号结尾)。`;
+  }
+
+
+  // 初始消息:system 消息必须在首位(loop.ts 按 session.messages[0] 取 system prompt)。
+  const initialMessages: ChatMessage[] = [{ role: "system", content: agentSystemPrompt }, ...promptMessages];
+
+  // ---- 阶段 4:会话创建 ----
+
+  const sub = new Session(agentSystemPrompt, resolvedModel);
+  // 替换默认 system message 为组装好的消息序列(已在上面保证包含 system 消息)。
+  // 包一层 push 通知:runTurn 往 sub.messages push 新消息时同步唤醒下面的查询循环——
+  // 同进程同事件循环内自己写的数组,没道理靠"每 200ms 醒来看一眼长度变没变"的轮询感知
+  // 自己的变化,那样中间消息最多要攒够一个轮询周期才 yield 得出去,纯属浪费。
+  let wakeQueryLoop: (() => void) | undefined;
+  sub.messages = withPushNotifier([...initialMessages], () => wakeQueryLoop?.());
+
+  // 子代理 ToolContext:独立 readFiles/readMeta(不污染父)
+  const subDepth = (toolUseContext.subagentDepth ?? 0) + 1;
+  const durableRunId = toolUseContext.taskManager?.get(agentId)?.runId ?? agentId;
+  const saveAgent = () => toolUseContext.backgroundStore?.saveAgent({taskId:agentId,runId:durableRunId,messages:sub.messages,metadata:{agentType:agentDef.agentType,description,model:resolvedModel}});
+  saveAgent();
+  const subCtx: ToolContext = {
+    ...toolUseContext,
+    subagentDepth: subDepth,
+    readFiles: new Set<string>(),
+    readMeta: new Map<string, { mtime: number; size: number }>(),
+    sessionModel: resolvedModel,
+    signal: agentAbortController.signal,
+  };
+
+  // ---- 阶段 5:查询循环(边跑边 yield,不等 runTurn 整个跑完) ----
+
+  const tracker = createProgressTracker();
+  let yieldedCount = initialMessages.length;
+
+  // yield sub.messages 中尚未 yield 的新消息
+  const yieldNewMessages = function* (): Generator<ChatMessage> {
+    while (yieldedCount < sub.messages.length) {
+      const msg = sub.messages[yieldedCount]!;
+      onQueryProgress?.();
+      tracker.updateFromMessage(msg);
+      yieldedCount++;
+      yield msg;
+    }
+  };
+
+  try {
+    if (runTurn && config && streamChat && executeToolCalls && gate) {
+      // 子代理输出攒 buffer(防并发子代理 write 交织)
+      const buf: string[] = [];
+      let runTurnError: unknown;
+      const resolvedGate = agentGate!; // agentGate !== undefined:gate 已在 if 条件中检查,agentGate 要么是 gate 要么是 withModeOverride 的产物
+
+      // runTurn 在后台跑,往 sub.messages push 消息;push 时 withPushNotifier 同步唤醒下面的查询循环
+      const runTurnPromise = (async () => {
+        const outcome = await runTurn({
+          session: sub,
+          onCheckpoint: saveAgent,
+          config,
+          registry: resolvedTools,
+          ctx: subCtx,
+          gate: resolvedGate,
+          streamChat,
+          executeToolCalls,
+          write: (s) => buf.push(s),
+          signal: agentAbortController.signal,
+          background: true, // 子代理:遇 529 不重试/不回退
+          ...(auditSink ? { auditSink, auditId: { agent: "sub" as const, subId: agentId, depth: subDepth } } : {}),
+        });
+        if (outcome?.kind === "failed") throw outcome.error;
+        if (outcome?.kind === "interrupted") throw new Error("子代理已中断");
+      })();
+
+      // 事件驱动:每轮先把已产出的消息 yield 完,再"睡到下一次 push 或 runTurn 结束"为止——
+      // 不设固定周期轮询,wake 由 push 同步触发,runTurnPromise 由 runTurn 结束触发,谁先到算谁。
+      while (true) {
+        yield* yieldNewMessages();
+        const settled = await Promise.race([
+          runTurnPromise.then(() => true).catch((e) => { runTurnError = e; return true; }),
+          new Promise<boolean>((resolve) => { wakeQueryLoop = () => resolve(false); }),
+        ]);
+        wakeQueryLoop = undefined;
+        if (settled) break;
+      }
+
+      // flush runTurn 可能在最后一次 wake 之后又 push 的消息(resolve 和 yield 之间的竞态)
+      yield* yieldNewMessages();
+
+      // flush 子代理输出
+      if (buf.length) write(buf.join(""));
+
+      if (runTurnError) throw runTurnError;
+    } else {
+      // 无 runTurn(测试环境):没有消息要 yield
+    }
+
+    // 转录落盘
+    try { writeTranscript?.(sub.messages); } catch { /* 落盘失败不影响结果 */ }
+
+    // ---- 阶段 6:回调 ----
+    // 内置 agent 的 callback(如有)-- Phase 1 无内置 agent 有 callback
+
+  } finally {
+    // ---- 阶段 7:清理 ----
+    // 摘掉兜底链的父 abort 监听器(若有),避免长会话在同一个父 signal 上堆积监听器。
+    detachParentAbort?.();
+    // - readFileState 释放(子代理独立 Set/Map,随 GC 回收)
+    // - shell tasks / todos 清理(Phase 2,留待后续:子代理派生的后台 shell/TodoWrite 残留目前不清)
+  }
+}
