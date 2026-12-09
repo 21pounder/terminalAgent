@@ -1,306 +1,158 @@
 # Anvil
 
-Anvil is a terminal coding agent maintained in the `v2` branch of `21pounder/terminalAgent`. Benchmark figures in this README are historical results from the inherited implementation.
+[中文](https://github.com/21pounder/terminalAgent/blob/main/v2/README.zh-CN.md) · [Issues](https://github.com/21pounder/terminalAgent/issues)
 
-**English** · [中文](./README.zh-CN.md)
+Anvil is an AI coding agent that runs in your terminal. Describe what you want to build or fix, and it can explore the repository, edit files, run checks, and report what changed. Use it to turn a rough idea into a first implementation or to pick up work in an existing codebase.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Node](https://img.shields.io/badge/node-%E2%89%A520-brightgreen.svg)](./.nvmrc)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+![Anvil welcome screen showing the active model, workspace, and session status](https://raw.githubusercontent.com/21pounder/terminalAgent/main/v2/assets/anvil-terminal.png)
 
-> **A terminal coding agent built around cost, experience, and availability** — squeezing the most capability and the lowest cost out of the high-value DeepSeek V4.
+## What Anvil can do
 
+- **Work in your repository.** Read and search files, apply edits, run shell commands and tests, and review diffs in the terminal.
+- **Pick up where you left off.** Resume a saved session with `anvil -c`. Long sessions can compact earlier messages, while project memory and a task list carry useful context forward.
+- **Delegate and extend.** Run background subagents, define reusable skills and slash commands, connect MCP servers, and configure lifecycle hooks and plugins.
+- **Choose your model.** Use a built-in provider or an OpenAI-compatible gateway. Review account and model selection, token usage, and cost from the terminal.
+- **Stay in the terminal.** Navigate slash commands and file suggestions with the keyboard, reference files with `@`, interrupt a turn with Esc, or run a one-shot task from a script.
 
-Anvil (command `anvil`) is a terminal-native AI coding assistant: it reads code, writes code, runs commands, and fixes bugs right in your terminal — streaming its reasoning and tool calls while executing safely behind an approval gate, until the task is done. It targets **DeepSeek V4** (1M context), supports Chinese and English, and is inspired by Claude Code — but takes a different road: **rather than buying experience with an expensive model, it builds on DeepSeek's strong price-performance and ultra-cheap cache pricing, engineering byte-stable prefixes so cross-session memory adds almost no token cost.**
+## Installation
 
----
+### From a Git checkout
 
-## Why Anvil?
-
-### 🌐 Availability
-
-A coding agent is only useful if you can actually run it.
-
-- **Claude Code** needs an Anthropic account and network access — a high bar to use out of the box in mainland China;
-- **GLM's Coding Plan** has scarce quota that's often hard to grab;
-- **Anvil is fully open source (MIT)**, and its base **DeepSeek is register-and-go, pay-as-you-go, directly reachable in mainland China** — no network gymnastics, no quota grabbing, no waitlist.
-
-### 💰 Cost
-
-- **Low unit price** — DeepSeek sits at the lowest price tier among mainstream capable models; both input and output prices are far below the top-tier closed models.
-- **Cache cuts it further** — DeepSeek's prefix-cache *hit* price is ≈ **1/120** of a miss (~two orders of magnitude). Anvil keeps the system prefix / tool table / memory index **byte-stable** within a session, so the hit rate keeps climbing.
-- **Measured on real OSS bug-fixes (not toy demos)** — 7 SWE-bench-style tasks (valibot / date-fns / es-toolkit / sqlglot / hono), **3.89M input tokens** total, **95.8% aggregate cache hit** (85.4%–97.7% per task). At DeepSeek V4 Pro current pricing, a full feature (read + edit + test + self-review) runs **¥0.07–0.21, avg ¥0.15**; all 7 total **¥1.07**. Every figure traces back to `evals/runs/<task>/run-1/agent.log`; replay any time with `/cost`.
-- **Cost vs Claude Code** — pricing the **same token trace** of these 7 tasks under each vendor's official rates (and crediting Anvil's high hit rate to Claude too, in its favor), total cost is still **~30× cheaper than Claude Opus 4.8, ~18× cheaper than Sonnet 4.6**.
-
-  | Task (real OSS repo) | Input tok | Hit % | DeepSeek Pro | vs Opus | vs Sonnet |
-  |---|---:|---:|---:|---:|---:|
-  | t7-sqlglot-sqlite-autoinc | 1,218,385 | 97.7% | ¥0.213 | 37× | 22× |
-  | t6-sqlglot-comment-on | 625,772 | 96.3% | ¥0.144 | 32× | 19× |
-  | t9-hono-compress | 699,479 | 96.0% | ¥0.209 | 31× | 18× |
-  | t8-hono-cookie-dup | 502,866 | 94.9% | ¥0.136 | 28× | 17× |
-  | t4-estoolkit-omitby | 445,475 | 94.4% | ¥0.159 | 28× | 17× |
-  | L1-nodeps-toolkit | 289,989 | 93.2% | ¥0.140 | 27× | 16× |
-  | t5-estoolkit-uniqwith | 104,071 | 85.4% | ¥0.068 | 21× | 12× |
-  | **Total** | **3,886,037** | **95.8%** | **¥1.07** | **30×** | **18×** |
-
-  <sub>Prices as of 2026-06 official rates: DeepSeek V4 Pro hit/miss/output = $0.003625 / $0.435 / $0.87 per 1M; Claude Opus 4.8 = $5 / $25 (hits at 0.1× cache-read), Sonnet 4.6 = $3 / $15. Multiples are USD-on-USD, exchange-rate-independent; ¥ converted at ¥7.1/$. Cross-check: re-pricing L1 at current rates gives ¥0.140 ≈ the ¥0.136 the in-log `/cost` reported.</sub>
-- **Verify the cache mechanism live** — `npm run accept:cache` runs a multi-turn conversation against the live API so you can watch the hit rate climb from cold start to steady state (mechanism demo; cost figures above come from the real eval suite).
-
-### 🧠 Experience
-
-- **Memory you can see** — remembers your preferences, corrections, and project context across sessions as **plain Markdown files you can open and edit**; every write and delete is an ordinary, visible tool call, with no hidden background extraction.
-- **Long tasks don't hit the wall** — auto-compaction carries context past the limit and the todo list survives compaction, so it stays on track even running autonomously for a long time.
-- **Constitution-style priority** — safety & truth > your current instruction > Anvil's core policy (model / cache discipline) > skills / memory. A third-party skill you install can change *how work is done*, but never the safety and cache bottom line.
-
-### ✅ Verified
-
-- On a SWE-bench-style benchmark drawn from recent real-world open-source bug fixes (dual-track fail2pass + pass2pass judging, with test files hidden from the agent to prevent reward-hacking): **13/14 solved reliably.**
-- On **Terminal-Bench 2.1** (89 third-party agentic-coding tasks run via [Harbor](https://www.harborframework.com/), spanning sysadmin, security, data science, scientific computing, debugging, ML, and more): **70/89 (78.7%)** passed with `deepseek-v4-pro` at the benchmark's official 1× timeout. The interesting part isn't the score — it's that the iteration to get there was **evaluation-driven engineering**: reading real failure traces surfaced and fixed actual framework bugs, not prompt tuning. See below.
-
-See [Testing & evaluation](#-testing--evaluation).
-
----
-
-## ✨ Features
-
-### 🗜️ Context & cache engineering
-
-A **byte-stable** system prefix rides DeepSeek's prefix cache to the max; near the limit it auto-compacts (reactive retry + in-place clearing of stale tool results + incremental summary + hard-truncate fallback if the summarizer fails); oversized output spills to disk, leaving only a pointer in context. `/cost` shows hit rate & spend.
-
-### 🧠 Cross-session memory (plain files)
-
-When you correct it, state a preference, or explain context the code doesn't show, it writes a one-fact Markdown file to `~/.anvil/projects/<repo>/memory/` and adds a line to `MEMORY.md`. The index is loaded at the start of each session; details are read on demand. Say "forget …" and it deletes the file. `/memory` shows the directory and index.
-
-### 🪢 Long-task robustness
-
-Session log + crash recovery (`anvil -c`); `/rewind` rewinds the conversation; todo list survives compaction to prevent goal drift; background subagents (always async; results arrive as a new message, inspect/stop via `JobOutput`/`JobStop`); `--goal` autonomous long-task mode.
-
-### Terminal interface
-
-Ink interface with a grayscale anvil banner and light/dark support; keyboard navigation for `@` file references and slash commands, **steering (type while a turn is running, queued)**, diffs with line numbers + syntax highlighting, thinking blocks, todo checklists, a looping dot spinner; **ESC interrupts** (model stream and shell stop together); piped stdin runs as a one-shot prompt.
-
-> **Basics (mirror CC, all shipped):** 24 tools · boundary-based permissions (workspace allowed + catastrophic-command hardline) + defense-in-depth (secret scanning / SSRF / sandbox / keychain) · Skills (Claude Code skill format compatible) · MCP (stdio + HTTP/SSE, tools/resources/prompts) · Hooks (5 lifecycle events) · custom subagents / slash commands / plugins · multi-account profiles (`/account`) · OS cron scheduling (`/schedule`). See [Extension system](#-extension-system) and the tool overview below.
-
----
-
-## 📦 Install from source
-
-Use Node.js 20 or newer.
+Use Node.js **22 or later**, npm, Git, and an API key for your chosen provider. From a checkout of `main`, build and install the CLI globally:
 
 ```sh
-git clone --branch v2 https://github.com/21pounder/terminalAgent.git
+git clone --branch main https://github.com/21pounder/terminalAgent.git
 cd terminalAgent/v2
 npm ci
-npm run dev
+npm pack
+npm install -g ./21pounder-anvil-2.0.0.tgz
+anvil --version
 ```
 
-To install the local CLI, run `npm run build` and `npm link` from this directory, then run `anvil`.
+For development, run `npm run dev` in `v2/`. If another executable is named `anvil`, check which one your shell resolves with `Get-Command anvil -All` in PowerShell or `command -v anvil` in a Unix shell.
 
-On startup, Anvil moves existing user and workspace data into `.anvil/`. If that directory already exists, Anvil imports missing entries and keeps existing entries on both sides when they conflict.
+### Which installation method should I use?
 
----
+| Method | When to use it | Where the command comes from |
+| --- | --- | --- |
+| Git clone + npm pack | Install from the repository today, use a specific commit, or build your own changes | npm installs a local build of the checked-out source |
+| npm registry | Install on another machine without cloning or building, once a public package is available | npm downloads `@21pounder/anvil` from the registry |
 
-## 🚀 Quick start
+### Install from npm
 
-1. Get a DeepSeek API key: <https://platform.deepseek.com/api_keys>
+```sh
+npm install -g @21pounder/anvil
+anvil --version
+```
 
-2. **Launch → follow the prompt to enter your key:**
+The registry package is currently unpublished. Use the Git clone method above for a working installation today.
 
-   ```bash
-   npm run dev
-   ```
+### Updates and removal
 
-   Choose your provider and paste your API key. Anvil names the account and looks up models. It stores the key in the system keychain when available and otherwise in your user configuration. For a custom gateway, enter its API URL and confirm a model. Use `/account` to add or switch accounts later.
+For a later source update, pull the desired branch, run `npm ci` and `npm pack` again, then install the newly generated tarball using its printed filename. After a registry release, rerun the registry command to update. Run `npm uninstall -g @21pounder/anvil` to remove the executable. Local session and account files remain on disk.
 
-3. Or use headless one-shot with a key:
+The same Git clone steps work with `--branch v2`. Both branches use the same Anvil documentation. Run npm commands from `terminalAgent/v2`; the repository root also contains the original implementation.
 
-   ```bash
-   anvil --api-key sk-xxx --provider deepseek "tell me a joke"
-   ```
+## Usage
 
-4. Light terminals: type `/theme` at runtime, or set `ANVIL_THEME=light` before launch.
+Open the project directory you want Anvil to work in and run `anvil`. On first launch, choose a provider and enter your API key. For a compatible gateway, choose **Custom gateway (OpenAI-compatible)** and enter the provider's API base URL and model. Review the folder trust prompt before loading project settings and hooks.
 
-Common slash commands (full list via `/help`):
-
-| Command | Effect |
-|---|---|
-| `/init` | Scan the repo and generate `ANVIL.md` (project overview/conventions, auto-loaded in future sessions) |
-| `/model [id]` | Refresh the current account’s model list. For plans without a listing API, Anvil tries a public plan catalog. Offline, it shows local choices. You can also enter a provider model ID. |
-| `/mode [x]` | Permission mode `default` / `yolo` (also **Shift+Tab** to toggle) |
-| `/plan` | Quick toggle plan (read-only + propose) / normal |
-| `/goal <objective>` | Autonomous long-task mode (auto-approve + keep going; large tasks auto-staged) |
-| `/cost` | Token usage & cache hit rate |
-| `/skills` | List / toggle skills |
-| `/compact` | Compact the conversation · `/clear` clear · `/help` command list · `/exit` (also `/quit`) quit |
-
-> Add `--yolo` at launch (e.g. `anvil --yolo` / `anvil --yolo "task"`) to start in auto-approve; toggle anytime with `/yolo`.
-> `anvil --verbose` (or `--debug`) enters verbose mode **at startup**: full tool results, full thinking, and raw tool arguments.
-> Plain `anvil` truncates by default; at runtime press **Ctrl+O** to expand/collapse full output (mirrors CC). History already printed to the scroll region can't be edited in place, so expanding re-prints the most recent collapsed block once.
-
----
-
-## ⌨️ Usage
-
-**Interactive mode** (default):
-
-```bash
+```sh
 anvil
+anvil -c
+anvil --help
+anvil "Run the tests and explain any failures without editing files."
 ```
 
-- Type a message and press Enter; `↑/↓` browse history; `Esc` interrupts the current turn; lines starting with `/` are slash commands (with completion hints).
-- Inline editing: `←/→` move cursor, `Ctrl-A/E` line start/end, `Ctrl-W` delete word, `Backspace/Delete` delete at cursor; paste supported (no auto-submit).
-- `@` to reference a file: type `@` + a path fragment to list matches, `Tab` to complete.
-- In-workspace reads/writes and commands run directly; outside writes, credential files, MCP tools and catastrophic commands go through the approval gate (`[y] once [s] session [a] always [n] deny`, see "Extension system · Permissions"); `/yolo` or `--yolo` auto-approves everything (catastrophic commands still ask).
+| Input | What it does |
+| --- | --- |
+| `/help` | Lists supported commands |
+| `/account`, `/model` | Opens account or model selection |
+| `/resume`, `/compact` | Opens a saved session or compresses current context |
+| `/memory`, `/cost` | Shows project memory or usage |
+| `@path` | Finds and inserts a file reference |
+| `Esc` | Interrupts the current turn |
 
-Press **Ctrl+T** during execution to inspect subagent status, elapsed time, tool-call count and recent output. The panel reads local records every second without model requests. Use `↑/↓` to select a task, `PgUp/PgDn` for history, and `Esc` or `Ctrl+T` to close without interrupting tasks. Completed and failed tasks remain visible. Use `ANVIL_SUBAGENT_MAX_TURNS=800 anvil` for a larger budget; an agent definition’s `maxTurns` takes precedence.
+Type `/` to browse commands or filter by prefix, then select with the arrow keys and confirm with Enter. For `@` file suggestions, use Left/Right to select and Tab to complete. `ANVIL.md` holds project instructions. Settings and hooks live under `.anvil/`; user configuration lives under `~/.anvil/`. See the [security policy](https://github.com/21pounder/terminalAgent/blob/main/v2/SECURITY.md) for folder trust and permissions.
 
-**One-shot mode** (task as an argument, exits when done, good for scripts):
+### A first coding session
 
-```bash
-anvil "make formatDate in src/utils.ts timezone-aware"
-```
+1. Start `anvil` in the repository. Ask it to locate the entry point, summarize the relevant files, and identify the test command.
+2. Give it a concrete task and acceptance criteria. For example, ask it to fix empty-input handling, preserve the public API, and run the relevant tests.
+3. Use `@src/` to add a file reference as you compose a message. Use `/diff` to inspect changes and ask for the exact checks run and their results.
+4. Use `/exit` to leave. Return to the same directory and run `anvil -c` to continue the latest session, or use `anvil --continue <id>` to select one.
 
----
+### Configuration and extensions
 
-## 🧠 How it works
+| What you want to configure | Where to do it |
+| --- | --- |
+| Model accounts and API credentials | Onboarding or `/account`. The system keychain is preferred where available, with a local configuration fallback |
+| Shared and personal project instructions | `ANVIL.md`, `ANVIL.local.md`, and `~/.anvil/ANVIL.md`. Anvil collects instructions from the Git root toward the current directory |
+| Permission rules | `~/.anvil/settings.json`, `.anvil/settings.json`, and `.anvil/settings.local.json`. Inspect active settings with `/config` or `/permissions` |
+| MCP servers | User or project `.anvil/mcp.json` with an `mcpServers` object. Inspect status with `/mcp` |
+| Hooks, custom agents, skills, and commands | `.anvil/hooks.json`, `.anvil/agents/`, `.anvil/skills/<name>/SKILL.md`, and `.anvil/commands/` |
+| Plugins | Manage local or Git-based plugins with `anvil plugin add <git-url-or-path>` and `anvil plugin list` |
 
-```
-You ──▶ Ink TUI ──▶ agent loop ──▶ DeepSeek V4
-                       │  streamChat (streaming reasoning + answer)
-                       │  ▶ model requests a tool call
-                       │  ▶ approval gate (write/exec needs clearance)
-                       │  ▶ run tool → feed result back
-                       └─ loop until the model stops requesting tools
-```
+Review the scope of the default mode before delegating edits. Ordinary commands and in-workspace edits can run directly. Defined cases such as out-of-workspace file writes, credential-file access, and MCP calls are subject to permission rules. Shift+Tab toggles default and bypass mode. The optional OS shell sandbox is available on macOS and Linux. See the [security policy](https://github.com/21pounder/terminalAgent/blob/main/v2/SECURITY.md).
 
-- **agent loop** (`src/agent/loop.ts`): each turn calls `streamChat` to stream reasoning + answer; if the model requests a tool, it runs through the approval gate, feeds the result back, and loops until done or max turns; `AbortSignal` is threaded through the model stream and tools for ESC interrupts.
-- **Modes**: in plan mode, even a write/exec tool request is denied for the turn by the per-turn allow table (read-only + propose); normal mode runs as usual.
-- **Memory** (`src/memory/memory_dir.ts`): locates `~/.anvil/projects/<git-root slug>/memory/` and reads `MEMORY.md` once when the system prompt is built; the model writes and deletes memory files with the ordinary file tools (edits and single-file `rm` inside that directory need no approval).
-- **Cache & compaction**: the system prefix is pinned to ride DeepSeek's prefix cache; near the 1M context limit early messages are auto-compacted into a summary.
+### Troubleshooting
 
----
+| Symptom | What to check |
+| --- | --- |
+| `anvil` is missing or opens a different program | Check `npm prefix -g` and shell command resolution. On Windows the npm prefix should be in PATH. On Unix, check the prefix's `bin` directory |
+| npm returns E404 for the scoped package | Use the Git clone and local tarball method until the package is publicly available |
+| Model list is empty or authentication fails | Check the provider, key, and base URL in `/account`. For a custom gateway, verify the OpenAI-compatible endpoint and the exact model ID it accepts |
+| A saved session is missing | Run `anvil` from the same workspace and check `/resume`. Sessions are stored under the workspace's `.anvil/sessions/` |
+| A skill, hook, or MCP tool is unavailable | Use `/skills`, `/hooks`, `/mcp`, and `/doctor` to check what loaded. Confirm the configuration path and workspace trust |
 
-## 🪢 Long-task robustness
+## Architecture and technology stack
 
-Built for long tasks that "run autonomously for a long time without drifting and are recoverable":
+The terminal UI streams model responses from the agent loop. When a model requests a tool, the runtime checks permissions, executes the tool, and feeds the result back to the model. Session events are saved locally for resumption.
 
-- **Session log + crash recovery**: each turn writes events to `.anvil/sessions/<id>/events.jsonl` and a state snapshot to `state.json`; after a crash/abnormal exit, `anvil -c` resumes the last session (`src/session/log.ts`).
-- **Todo list survives compaction**: the list maintained by `todo_write` is re-injected as a system message after compaction, preventing goal drift on long tasks.
-- **Large output spilled to disk**: when tool output exceeds a threshold it's spilled in full to `.anvil/spill/`; the context keeps only a truncation + pointer, fetched back on demand via `read_file`.
-- **Background subagents + event wake-up**: `Agent` always runs the subagent in the background (call it several times in one message to parallelize; at most 10 run at once, the rest queue). The main agent finishes what doesn't depend on the result and ends its turn; when a subagent or background shell finishes, the result is injected as a new message and a new turn starts automatically — interactive and headless alike (`src/agent/session_scheduler.ts`).
-- **Long-task autonomous mode**: `anvil --goal` (legacy `--task` / `--coordinator` still accepted) or `/goal <objective>` at runtime — auto-approve + autonomous continuous progress + higher turn cap; large tasks auto-stage (parallel research → synthesize → implement → verify), asking you only when truly stuck.
+| Layer | Technology and source |
+| --- | --- |
+| CLI and runtime | Node.js 22+, strict TypeScript with ES modules, `tsx` for local development, `tsc` for builds · [`src/index.ts`](https://github.com/21pounder/terminalAgent/blob/main/v2/src/index.ts), [`src/cli/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/cli/) |
+| Terminal UI | React and Ink for rendering, input, pickers, streaming output, and diffs · [`src/tui/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/tui/) |
+| Agent and model clients | Streaming model adapters, tool-call loop, background tasks, context compaction · [`src/client/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/client/), [`src/agent/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/agent/) |
+| Tools and integrations | Zod schemas, MCP SDK, and JSON-RPC for language servers · [`src/tools/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/tools/), [`src/mcp/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/mcp/), [`src/lsp/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/lsp/) |
+| Local state | JSONL session events, JSON state snapshots, and Markdown memory · [`src/session/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/session/), [`src/memory/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/memory/) |
+| Tests and lint | Vitest, ink-testing-library, and ESLint · [`tests/`](https://github.com/21pounder/terminalAgent/tree/main/v2/tests/), [`eslint.config.js`](https://github.com/21pounder/terminalAgent/blob/main/v2/eslint.config.js) |
 
----
+### How a turn runs
 
-## 🧩 Extension system
+1. The CLI resolves the working directory, credentials, and enabled extensions. It loads project instructions and locates any session being resumed.
+2. The agent builds the request from instructions, conversation history, and available tools. Model output is streamed to the TUI or printed in one-shot mode.
+3. The runtime validates tool inputs and checks permissions. File, shell, and external-tool results are added to the conversation so the model can act on them or report an error.
+4. Session state records progress. Context compaction summarizes older material as the session grows, and large outputs can be saved to disk for later retrieval. Background results can return to the main session while work continues.
 
-- **Permissions**: no static guessing about commands (regex or an AI classifier guessing bash/python either asks too much or misses too much); only a few deterministic checks:
-  - **Hardline list** (confirmation in every mode incl. YOLO, "once" only): `rm -r` of root/home/system dirs, `mkfs`, `dd`/redirect to raw disks, fork bomb, `curl|sh`, shutdown/reboot, `git push --force`. Only command positions count — quoted strings and heredoc bodies are data (a commit message mentioning `rm -rf ~` is not blocked).
-  - **Default mode**: Bash and in-workspace reads/writes run directly; it asks only for **writes outside the workspace**, **credential/key files** (`~/.ssh`, `~/.aws`, `.env`, `*.pem`…), and **first use of an MCP tool**.
-  - **YOLO** (`/yolo`, `/mode yolo`, Shift+Tab, `--yolo`): only the hardline list still asks. `plan` is not a permission mode but a read-only session state (write/exec tools are removed).
-  - **Approval**: `[y]` once / `[s]` this session / `[a]` always / `[n]` deny. "Always" remembers the category, not the literal call: an outside write adds its directory (git repo root) to `additionalDirectories`; a credential file is remembered by path; an MCP tool by name. Inspect/remove via `/permissions`.
-  - **Config**: `permissions.allow` (rules, `Tool(specifier)` syntax), `permissions.additionalDirectories`, `permissions.defaultMode` (`default`/`bypassPermissions`); layered `~/.anvil/settings.json` < `.anvil/settings.json` < `.anvil/settings.local.json` < CLI (`--allow`/`--add-dir`/`--permission-mode`) < enterprise policy. Legacy `deny`/`ask`/`autoMode` keys are ignored; use a PreToolUse hook for custom blocking.
-  - Engine: `src/permissions/` (hardline / engine / gate / rules / settings).
-- **Custom subagent types**: `.anvil/agents/<name>.md` (frontmatter: name/description/tools allowlist/model + body prompt). Pick with the `agent` tool's `agent_type`; each has its own role and tools.
-- **Custom slash commands**: `.anvil/commands/<name>.md` (body is a prompt template, `$ARGUMENTS`/`$1`). `/<name> args` expands into a single turn.
-- **Skills (ready-to-use skills)**: `.anvil/skills/<name>/SKILL.md`. Progressive disclosure: startup lists only name+description; the model loads the body on demand via the `skill` tool.
-- **Hooks (lifecycle hooks)**: `.anvil/hooks.json`. PreToolUse (can block) / PostToolUse (e.g. auto-format) / UserPromptSubmit (inject context / block) / SessionStart / End.
-- **MCP**: `.anvil/mcp.json`. Connects to stdio MCP servers; tools auto-register as `mcp__<server>__<tool>`.
-- **Subagent types**: built-in `general-purpose` (all tools) and `explore` (read-only); custom types via `.anvil/agents/*.md`. Subagents cannot nest, ask the user, or manage background jobs; a subagent interrupted by a restart settles as failed.
-- **Steering**: type during a running turn; Enter queues it, processed automatically once the current turn ends.
+The source tree also includes `src/permissions/` for approval decisions, `src/hooks/` for lifecycle integration, `src/config/` for accounts and settings, and `src/commands/` for slash commands. Benchmarks and their runners are kept in `evals/`; their results depend on the selected model and test environment.
 
-> Compatible with Claude Code: `settings.json`, `SKILL.md`, `hooks.json`, and `mcp.json` use the same formats as CC (tool names auto-map, e.g. `Bash↔exec_shell`), so existing CC configs/skills work as-is.
+See the [architecture overview](https://github.com/21pounder/terminalAgent/blob/main/v2/docs/architecture/overview.md), [runtime documentation](https://github.com/21pounder/terminalAgent/blob/main/v2/docs/harness/README.md), and [evaluation suite](https://github.com/21pounder/terminalAgent/blob/main/v2/evals/README.md).
 
-## 🛠️ Tool overview
+## Contributing and reporting issues
 
-Registry in `src/index.ts`, implementations in `src/tools/`.
+1. Create a branch from `main`, install dependencies in `v2/` with `npm ci`, and launch the CLI with `npm run dev`.
+2. Run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`. For a focused run, use `npm test -- src/cli/help.test.ts`.
+3. Open a focused pull request. Explain the change and how you tested it, link the related issue, and include a terminal screenshot or recording for visible UI changes.
 
-| Tool | Effect |
-|---|---|
-| `read_file` | Read a text file, returns numbered content (supports offset/limit) |
-| `list_dir` | List directory entries |
-| `write_file` | Create or wholesale-rewrite a file (must have read it before overwriting) |
-| `edit_file` / `multi_edit` | Exact string replacement (single / many at once) |
-| `notebook_edit` | Edit Jupyter notebook cells |
-| `exec_shell` | Run shell; foreground/background (`background=true`) |
-| `grep_files` / `file_search` | Search by content regex / by filename glob |
-| `ask_user` | Ask the user one clarifying question and wait |
-| `fetch_url` / `web_search` | Fetch web page as text / DuckDuckGo web search |
-| `todo_write` | Maintain a single-level task list (whole-table replace) |
-| `skill` / `skill_install` | Load a skill body / install an external skill |
-| `Agent` / `JobOutput` / `JobStop` | Dispatch a background subagent / inspect background jobs (subagents, shells, monitors) / stop one |
-| `schedule` | Create an OS crontab scheduled task |
+Search [existing issues](https://github.com/21pounder/terminalAgent/issues) before [opening one](https://github.com/21pounder/terminalAgent/issues/new). For a bug, include the Anvil and Node.js versions, OS, terminal, reproduction steps, and expected and actual behavior. Remove API keys and private data from logs. For a feature request, describe the workflow and where you get stuck. Send security reports through the channel in the [security policy](https://github.com/21pounder/terminalAgent/blob/main/v2/SECURITY.md). See the [contributing guide](https://github.com/21pounder/terminalAgent/blob/main/v2/CONTRIBUTING.md) and [code of conduct](https://github.com/21pounder/terminalAgent/blob/main/v2/CODE_OF_CONDUCT.md).
 
----
+## Repository versions
 
-## 🧪 Testing & evaluation
+| Version | Source and documentation |
+| --- | --- |
+| **Anvil v2** | The terminal coding agent documented here. The TypeScript package lives in `v2/` on [main](https://github.com/21pounder/terminalAgent/tree/main/v2) and [v2](https://github.com/21pounder/terminalAgent/tree/v2/v2) |
+| **Terminal Coding Agent v1** | The original TypeScript agent based on Claude Agent SDK. See the [original source and English README](https://github.com/21pounder/terminalAgent/tree/aa1ce171668aa5a5b3e8d9a536f615a82503358f) or [original Chinese README](https://github.com/21pounder/terminalAgent/blob/aa1ce171668aa5a5b3e8d9a536f615a82503358f/README_CN.md) |
+| **Rust edition** | [rust-terminal-coding-agent](https://github.com/21pounder/rust-terminal-coding-agent) |
 
-Unit tests (Vitest):
+## Support Anvil
 
-```bash
-npm test          # run once
-npm run test:watch
-npm run typecheck
-```
+If Anvil helps with your work, you can support its development via **TRON (TRC20)**.
 
-> `npm audit` warnings all come from the **dev test toolchain** (vitest / vite / esbuild), are not shipped in the release artifact (`dist`), and don't affect the `anvil` runtime; the critical one is a `vitest --ui` server vulnerability (unused by this project). CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+`TN9o73UstatMsiLTxrrbityhpv43WV8EsJ`
 
-Agent end-to-end evaluation lives in `evals/`: SWE-bench-style, drawn from recent real open-source bug fixes, with **dual-track fail2pass / pass2pass verification** (after the fix the target test flips from fail to pass, and existing functional tests aren't broken); test files are hidden from the agent and injected only after the run, to prevent reward-hacking.
+<img src="https://raw.githubusercontent.com/21pounder/terminalAgent/main/v2/assets/trc20-qr.png" alt="Anvil donation address QR code for TRON (TRC20)" width="180" />
 
-```bash
-# evals use --api-key and --provider; set them in evals/run.mjs or pass via env
-node evals/run.mjs            # default 3 runs per task, see pass^k reliability
-EVAL_RUNS=1 node evals/run.mjs # smoke test
-```
+## License
 
-> Evaluation makes real model calls and incurs cost; each task runs in a throwaway temp dir — set `ANVIL_AUTO_APPROVE=1` for unattended runs. See [`evals/README.md`](evals/README.md).
-
-### Terminal-Bench 2.1 — evaluation-driven engineering
-
-[Terminal-Bench](https://www.tbench.ai/) is a third-party benchmark of real terminal/coding tasks judged by hidden verifiers inside sandboxed containers, run here via [Harbor](https://www.harborframework.com/). 89 tasks (4 easy / 55 medium / 30 hard) span system administration, security, data science, scientific computing, debugging, ML, and more. Anvil passes **70/89 (78.7%)** with `deepseek-v4-pro`, at the benchmark's official timeout (1×, never inflated to make a task easier).
-
-The score is downstream of a closed loop, not "read the log, patch the code": **diagnose → design → re-verify.**
-
-- **Diagnose** — don't stop at the surface symptom ("0 tool calls in 900s"); establish *why*: the model didn't know what to do, knew but wouldn't, or tried and failed on the merits. Each calls for a different fix, and a fix only qualifies if it explains **at least two tasks sharing the same root cause** — single-task quirks don't count, to keep from overfitting the suite.
-- **Design** — pick an intervention at the strength the diagnosis actually earned, escalating only as far as the evidence demands: a text nudge before a hard runtime gate, never straight to the heaviest tool.
-- **Re-verify** — a real re-run against the benchmark, staying skeptical of "it looks like it worked": a mechanism firing correctly is not the same as the task passing. The loop isn't closed until the actual reward and the causal story both check out.
-
-**Case in point — the `TodoWrite` gate (historical; the gate has since been removed).** Headless sessions kept reasoning for the full 15-minute budget without ever calling a tool. *Diagnose*: the system prompt already told the model, in the literal text it received (confirmed byte-for-byte in the transcript), to plan before acting — so the problem wasn't a missing instruction, it was that a soft text instruction carries no real weight with the model. *Design*: escalate from suggestion to enforcement — a runtime gate that hard-rejects a headless session's first tool-call batch unless it includes `TodoWrite`. *Re-verify*: a real re-run confirmed the gate does what it's supposed to (the model's first move is now `TodoWrite`) — but re-verification didn't stop there. On one task the gate fired correctly and reward was still 0, because the real blocker had moved to an unrelated memory-corruption bug in the model's own C code. Stopping at "the mechanism fired" would have logged a false win; the loop only closes once the reward and the causal chain agree. (The gate was later removed in the core-simplification pass: it was a benchmark-specific constraint, and headless runs are no longer forced to start with `TodoWrite`.)
-
-The same diagnose-design-re-verify discipline caught things a prompt tweak alone never would: a background snapshot loop so a forced timeout no longer destroys its own diagnostic evidence; a native-build fix for a `qemu`-family task that was actually being killed by the host (a Rosetta 2 gap), not the model; and an explicit switch to disable web access in eval mode after it let a model fetch a leaked reference solution instead of solving the task.
-
-The remaining failures are triaged into named root-cause categories (real engineering scope beyond the time budget, implementation bugs in an otherwise-correct approach, domain-insight gaps, spec/grader mismatches) rather than left as an unexplained score, and every environment modification that could affect comparability (e.g. a shortened password dictionary for one crypto task) is disclosed rather than folded silently into the pass rate. Full per-task results, the failure-mode journal, and the harness itself: [`evals/terminal-bench/`](evals/terminal-bench/README.md).
-
----
-
-## ⚙️ Configuration
-
-| Variable | Description | Default |
-|---|---|---|
-| — | API key: run `anvil` interactively to set via onboarding, or `/account` to manage | — |
-| `DEEPSEEK_MODEL` | Default model (deprecated) | `deepseek-v4-pro` |
-| `ANVIL_THEME` | Force terminal background `light` / `dark` | detected from `COLORFGBG` / OSC 11, else `dark` |
-| `ANVIL_REASONING_EFFORT` | Reasoning effort | `max` |
-| `ANVIL_MAX_TURNS` | Max model iterations per main-session turn | Unlimited |
-| `ANVIL_SUBAGENT_MAX_TURNS` | Max subagent model iterations (positive integer; call override > environment) | `500` |
-| `ANVIL_EXPLORE_MODEL` | Explore model; use an exact gateway-supported ID, or inherit the current main model | `inherit` |
-| `ANVIL_AUTO_APPROVE` | Skip all approvals (**sandbox/eval only**) | off |
-
----
-
-## Version
-
-The current source version is **2.0.0**. Historical evaluation results in this README and the evaluation docs come from the inherited implementation.
-
----
-
-## 🤝 Contributing
-
-Issues and PRs welcome! Onboarding, scripts, and commit conventions are in [CONTRIBUTING.md](./CONTRIBUTING.md); the community guidelines are in [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md).
-**Do not file security vulnerabilities via public issues** — report them privately per [SECURITY.md](./SECURITY.md). Changelog: [CHANGELOG.md](./CHANGELOG.md).
-
----
-
-## 📄 License
-
-MIT. See [LICENSE](./LICENSE) for upstream copyright and licensing.
+[MIT](https://github.com/21pounder/terminalAgent/blob/main/v2/LICENSE).

@@ -1,314 +1,158 @@
-# Terminal Coding Agent
+# Anvil
 
-[中文文档](./README_CN.md) | English
+[中文](https://github.com/21pounder/terminalAgent/blob/main/v2/README.zh-CN.md) · [Issues](https://github.com/21pounder/terminalAgent/issues)
 
-A powerful CLI-based multi-agent coding assistant powered by [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk).
+Anvil is an AI coding agent that runs in your terminal. Describe what you want to build or fix, and it can explore the repository, edit files, run checks, and report what changed. Use it to turn a rough idea into a first implementation or to pick up work in an existing codebase.
 
-> **Rust version available**: [rust-terminal-coding-agent](https://github.com/21pounder/rust-terminal-coding-agent)
+![Anvil welcome screen showing the active model, workspace, and session status](https://raw.githubusercontent.com/21pounder/terminalAgent/main/v2/assets/anvil-terminal.png)
 
-<p align="center">
-  <a href="https://github.com/yourusername/terminalAgent/releases"><img src="https://img.shields.io/badge/version-7.0.0-blue" alt="Version"></a>
-  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white" alt="TypeScript"></a>
-  <a href="https://github.com/anthropics/claude-agent-sdk"><img src="https://img.shields.io/badge/Claude-Agent%20SDK-orange?logo=anthropic" alt="Claude Agent SDK"></a>
-  <a href="https://dify.ai"><img src="https://img.shields.io/badge/Dify-Workflow-1C64F2?logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xMiAyQzYuNDggMiAyIDYuNDggMiAxMnM0LjQ4IDEwIDEwIDEwIDEwLTQuNDggMTAtMTBTMTcuNTIgMiAxMiAyeiIvPjwvc3ZnPg==" alt="Dify"></a>
-  <a href="https://playwright.dev"><img src="https://img.shields.io/badge/Playwright-1.57-2EAD33?logo=playwright&logoColor=white" alt="Playwright"></a>
-  <a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node.js-18+-339933?logo=node.js&logoColor=white" alt="Node.js"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License"></a>
-</p>
+## What Anvil can do
 
-<p align="center">
-  <img src="./docs/images/terminal-demo.png" alt="Terminal Demo" width="700">
-</p>
+- **Work in your repository.** Read and search files, apply edits, run shell commands and tests, and review diffs in the terminal.
+- **Pick up where you left off.** Resume a saved session with `anvil -c`. Long sessions can compact earlier messages, while project memory and a task list carry useful context forward.
+- **Delegate and extend.** Run background subagents, define reusable skills and slash commands, connect MCP servers, and configure lifecycle hooks and plugins.
+- **Choose your model.** Use a built-in provider or an OpenAI-compatible gateway. Review account and model selection, token usage, and cost from the terminal.
+- **Stay in the terminal.** Navigate slash commands and file suggestions with the keyboard, reference files with `@`, interrupt a turn with Esc, or run a one-shot task from a script.
 
-## Features
+## Installation
 
-- **Multi-Agent Architecture** - Coordinator, Reader, Coder, Reviewer agents working together
-- **Smart Routing** - Automatically routes tasks to the most suitable agent
-- **Skills System** - Extensible skills for specialized tasks (code review, git commit, PDF analysis, etc.)
-- **Interactive UI** - `/` command menu and `@` file browser for easy interaction
-- **Web Scraping** - Built-in Playwright integration for web content extraction
-- **Deep Research** - Dify-powered comprehensive research workflow
+### From a Git checkout
 
-## Skills
+Use Node.js **22 or later**, npm, Git, and an API key for your chosen provider. From a checkout of `main`, build and install the CLI globally:
 
-Built-in skills that extend the agent's capabilities:
-
-| Skill | Description | Agent |
-|-------|-------------|-------|
-| `/code-review` | Analyze code quality, find bugs, security issues | Reviewer |
-| `/git-commit` | Create well-structured conventional commits | Coder |
-| `/pdf-analyze` | Extract text/tables from PDFs, fill forms | Reader |
-| `/web-scrape` | Scrape web content with Playwright (internal) | Coordinator |
-| `/deep-research` | Comprehensive research via Dify workflow (internal) | Coordinator |
-
-### Create Custom Skills
-
-Create skills in `.claude/skills/<skill-name>/SKILL.md`:
-
-```markdown
----
-name: my-skill
-description: Description of what this skill does
-version: 1.0.0
-allowed-tools:
-  - Read
-  - Write
-  - Bash
----
-
-# My Custom Skill
-
-Instructions for Claude on how to execute this skill...
+```sh
+git clone --branch main https://github.com/21pounder/terminalAgent.git
+cd terminalAgent/v2
+npm ci
+npm pack
+npm install -g ./21pounder-anvil-2.0.0.tgz
+anvil --version
 ```
 
-## Quick Start
+For development, run `npm run dev` in `v2/`. If another executable is named `anvil`, check which one your shell resolves with `Get-Command anvil -All` in PowerShell or `command -v anvil` in a Unix shell.
 
-### 1. Clone and Install
+### Which installation method should I use?
 
-```bash
-git clone https://github.com/yourusername/terminalAgent.git
-cd terminalAgent
-npm run install:all
+| Method | When to use it | Where the command comes from |
+| --- | --- | --- |
+| Git clone + npm pack | Install from the repository today, use a specific commit, or build your own changes | npm installs a local build of the checked-out source |
+| npm registry | Install on another machine without cloning or building, once a public package is available | npm downloads `@21pounder/anvil` from the registry |
+
+### Install from npm
+
+```sh
+npm install -g @21pounder/anvil
+anvil --version
 ```
 
-### 2. Configure Environment
+The registry package is currently unpublished. Use the Git clone method above for a working installation today.
 
-Copy the example environment file and add your API key:
+### Updates and removal
 
-```bash
-cp deepresearch/.env.example deepresearch/.env
-```
+For a later source update, pull the desired branch, run `npm ci` and `npm pack` again, then install the newly generated tarball using its printed filename. After a registry release, rerun the registry command to update. Run `npm uninstall -g @21pounder/anvil` to remove the executable. Local session and account files remain on disk.
 
-Edit `deepresearch/.env`:
-
-```env
-ANTHROPIC_API_KEY=your-api-key-here
-ANTHROPIC_BASE_URL=https://api.anthropic.com
-```
-
-Supports custom API endpoints (e.g., API proxy services).
-
-### 3. Run
-
-```bash
-# Development mode
-npm run dev
-
-# Or build and run
-npm run build
-npm start
-```
-
-### 4. Global CLI (Optional)
-
-```bash
-cd deepresearch
-npm link
-
-# Now you can use from anywhere:
-agent                    # Interactive mode
-agent "your question"    # Single query
-agent /code-review       # Invoke a skill
-```
+The same Git clone steps work with `--branch v2`. Both branches use the same Anvil documentation. Run npm commands from `terminalAgent/v2`; the repository root also contains the original implementation.
 
 ## Usage
 
-### Commands
+Open the project directory you want Anvil to work in and run `anvil`. On first launch, choose a provider and enter your API key. For a compatible gateway, choose **Custom gateway (OpenAI-compatible)** and enter the provider's API base URL and model. Review the folder trust prompt before loading project settings and hooks.
 
-| Command | Description |
-|---------|-------------|
-| `/help` | Show help |
-| `/mode` | Switch permission mode (safe/unsafe) |
-| `/clear` | Start new session |
-| `/exit` | Exit program |
-| `@` | Open file browser |
-| `@file.ts` | Attach file to context |
-
-## Architecture
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    User Input                                │
-└─────────────────────────┬───────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────────┐
-│                  Smart Router                                │
-│         (Keyword matching, Skill detection)                  │
-└───────┬─────────┬─────────┬─────────┬───────────────────────┘
-        │         │         │         │
-        ▼         ▼         ▼         ▼
-    ┌───────┐ ┌───────┐ ┌───────┐ ┌───────────┐
-    │Reader │ │ Coder │ │Review │ │Coordinator│
-    │  📖   │ │  💻   │ │  🔍   │ │    🎯     │
-    └───────┘ └───────┘ └───────┘ └───────────┘
-        │         │         │         │
-        └─────────┴─────────┴─────────┘
-                          │
-                          ▼
-              ┌───────────────────────┐
-              │   [DISPATCH:agent]    │
-              │   Inter-agent calls   │
-              └───────────────────────┘
+```sh
+anvil
+anvil -c
+anvil --help
+anvil "Run the tests and explain any failures without editing files."
 ```
 
-### Agent Types
+| Input | What it does |
+| --- | --- |
+| `/help` | Lists supported commands |
+| `/account`, `/model` | Opens account or model selection |
+| `/resume`, `/compact` | Opens a saved session or compresses current context |
+| `/memory`, `/cost` | Shows project memory or usage |
+| `@path` | Finds and inserts a file reference |
+| `Esc` | Interrupts the current turn |
 
-| Agent | Icon | Role |
-|-------|------|------|
-| **Coordinator** | 🎯 | Task decomposition, multi-agent dispatch |
-| **Reader** | 📖 | Code reading, analysis, understanding |
-| **Coder** | 💻 | Code writing, modification, implementation |
-| **Reviewer** | 🔍 | Code review, quality checks, bug detection |
+Type `/` to browse commands or filter by prefix, then select with the arrow keys and confirm with Enter. For `@` file suggestions, use Left/Right to select and Tab to complete. `ANVIL.md` holds project instructions. Settings and hooks live under `.anvil/`; user configuration lives under `~/.anvil/`. See the [security policy](https://github.com/21pounder/terminalAgent/blob/main/v2/SECURITY.md) for folder trust and permissions.
 
-### Available Tools
+### A first coding session
 
-| Tool | Description |
-|------|-------------|
-| `Read` | Read file contents |
-| `Write` | Create/overwrite files |
-| `Edit` | Edit existing files |
-| `Bash` | Execute shell commands |
-| `Glob` | Find files by pattern |
-| `Grep` | Search text in files |
-| `LSP` | Language Server Protocol integration |
-| `WebFetch` | Fetch web content |
-| `WebSearch` | Search the web |
-| `Skill` | Invoke skills |
+1. Start `anvil` in the repository. Ask it to locate the entry point, summarize the relevant files, and identify the test command.
+2. Give it a concrete task and acceptance criteria. For example, ask it to fix empty-input handling, preserve the public API, and run the relevant tests.
+3. Use `@src/` to add a file reference as you compose a message. Use `/diff` to inspect changes and ask for the exact checks run and their results.
+4. Use `/exit` to leave. Return to the same directory and run `anvil -c` to continue the latest session, or use `anvil --continue <id>` to select one.
 
-## Deep Research (Dify Integration)
+### Configuration and extensions
 
-This project integrates Dify workflows for deep research capabilities.
+| What you want to configure | Where to do it |
+| --- | --- |
+| Model accounts and API credentials | Onboarding or `/account`. The system keychain is preferred where available, with a local configuration fallback |
+| Shared and personal project instructions | `ANVIL.md`, `ANVIL.local.md`, and `~/.anvil/ANVIL.md`. Anvil collects instructions from the Git root toward the current directory |
+| Permission rules | `~/.anvil/settings.json`, `.anvil/settings.json`, and `.anvil/settings.local.json`. Inspect active settings with `/config` or `/permissions` |
+| MCP servers | User or project `.anvil/mcp.json` with an `mcpServers` object. Inspect status with `/mcp` |
+| Hooks, custom agents, skills, and commands | `.anvil/hooks.json`, `.anvil/agents/`, `.anvil/skills/<name>/SKILL.md`, and `.anvil/commands/` |
+| Plugins | Manage local or Git-based plugins with `anvil plugin add <git-url-or-path>` and `anvil plugin list` |
 
-<p align="center">
-  <img src="./docs/images/dify-workflow.png" alt="Dify Workflow" width="800">
-</p>
+Review the scope of the default mode before delegating edits. Ordinary commands and in-workspace edits can run directly. Defined cases such as out-of-workspace file writes, credential-file access, and MCP calls are subject to permission rules. Shift+Tab toggles default and bypass mode. The optional OS shell sandbox is available on macOS and Linux. See the [security policy](https://github.com/21pounder/terminalAgent/blob/main/v2/SECURITY.md).
 
-### Workflow Architecture
+### Troubleshooting
 
-```
-Start → Background Search → Task Analysis → Research Loop → Implementation Guide → End
-                                 ↓
-                      [DeepSeek Reasoner]
-                                 ↓
-              ┌──────────────────────────┐
-              │   Research Loop (1-5x)   │
-              │  ┌─────────────────────┐ │
-              │  │ Plan → Search → Reason│ │
-              │  └─────────────────────┘ │
-              └──────────────────────────┘
-```
+| Symptom | What to check |
+| --- | --- |
+| `anvil` is missing or opens a different program | Check `npm prefix -g` and shell command resolution. On Windows the npm prefix should be in PATH. On Unix, check the prefix's `bin` directory |
+| npm returns E404 for the scoped package | Use the Git clone and local tarball method until the package is publicly available |
+| Model list is empty or authentication fails | Check the provider, key, and base URL in `/account`. For a custom gateway, verify the OpenAI-compatible endpoint and the exact model ID it accepts |
+| A saved session is missing | Run `anvil` from the same workspace and check `/resume`. Sessions are stored under the workspace's `.anvil/sessions/` |
+| A skill, hook, or MCP tool is unavailable | Use `/skills`, `/hooks`, `/mcp`, and `/doctor` to check what loaded. Confirm the configuration path and workspace trust |
 
-### Models Used
+## Architecture and technology stack
 
-| Node | Model | Purpose |
-|------|-------|---------|
-| Task Analysis | DeepSeek Reasoner | Deep analysis of coding tasks |
-| Query Planner | GPT-5 | Generate precise search queries |
-| Code Reasoning | DeepSeek Reasoner | Extract actionable code info |
-| Implementation Guide | GPT-5 | Generate complete implementation |
+The terminal UI streams model responses from the agent loop. When a model requests a tool, the runtime checks permissions, executes the tool, and feeds the result back to the model. Session events are saved locally for resumption.
 
-### Configure Dify
+| Layer | Technology and source |
+| --- | --- |
+| CLI and runtime | Node.js 22+, strict TypeScript with ES modules, `tsx` for local development, `tsc` for builds · [`src/index.ts`](https://github.com/21pounder/terminalAgent/blob/main/v2/src/index.ts), [`src/cli/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/cli/) |
+| Terminal UI | React and Ink for rendering, input, pickers, streaming output, and diffs · [`src/tui/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/tui/) |
+| Agent and model clients | Streaming model adapters, tool-call loop, background tasks, context compaction · [`src/client/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/client/), [`src/agent/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/agent/) |
+| Tools and integrations | Zod schemas, MCP SDK, and JSON-RPC for language servers · [`src/tools/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/tools/), [`src/mcp/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/mcp/), [`src/lsp/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/lsp/) |
+| Local state | JSONL session events, JSON state snapshots, and Markdown memory · [`src/session/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/session/), [`src/memory/`](https://github.com/21pounder/terminalAgent/tree/main/v2/src/memory/) |
+| Tests and lint | Vitest, ink-testing-library, and ESLint · [`tests/`](https://github.com/21pounder/terminalAgent/tree/main/v2/tests/), [`eslint.config.js`](https://github.com/21pounder/terminalAgent/blob/main/v2/eslint.config.js) |
 
-1. Create an account at [Dify](https://dify.ai)
-2. Import the `dify/code-research-skill.yml` workflow
-3. Configure in `.env`:
+### How a turn runs
 
-```env
-DIFY_API_KEY=your-dify-api-key
-DIFY_BASE_URL=https://api.dify.ai/v1
-```
+1. The CLI resolves the working directory, credentials, and enabled extensions. It loads project instructions and locates any session being resumed.
+2. The agent builds the request from instructions, conversation history, and available tools. Model output is streamed to the TUI or printed in one-shot mode.
+3. The runtime validates tool inputs and checks permissions. File, shell, and external-tool results are added to the conversation so the model can act on them or report an error.
+4. Session state records progress. Context compaction summarizes older material as the session grows, and large outputs can be saved to disk for later retrieval. Background results can return to the main session while work continues.
 
-## Project Structure
+The source tree also includes `src/permissions/` for approval decisions, `src/hooks/` for lifecycle integration, `src/config/` for accounts and settings, and `src/commands/` for slash commands. Benchmarks and their runners are kept in `evals/`; their results depend on the selected model and test environment.
 
-```
-terminalAgent/
-├── deepresearch/
-│   ├── src/
-│   │   ├── index.ts              # Main entry point
-│   │   ├── agents/               # Agent implementations
-│   │   │   ├── base.ts           # BaseAgent class
-│   │   │   ├── coordinator.ts    # Coordinator agent
-│   │   │   ├── reader.ts         # Reader agent
-│   │   │   ├── coder.ts          # Coder agent
-│   │   │   └── reviewer.ts       # Reviewer agent
-│   │   ├── core/
-│   │   │   ├── router.ts         # Smart routing logic
-│   │   │   └── session.ts        # Session management
-│   │   ├── config/
-│   │   │   ├── agents.ts         # Agent configurations
-│   │   │   └── constants.ts      # Constants
-│   │   ├── ui/
-│   │   │   ├── smart-input.ts    # Input with "/" and "@"
-│   │   │   ├── commands.ts       # Command picker
-│   │   │   └── file-browser.ts   # File browser
-│   │   └── prompts/              # Agent system prompts
-│   ├── .claude/
-│   │   └── skills/               # Skill definitions
-│   ├── bin/agent.cjs             # CLI entry point
-│   └── package.json
-├── dify/                         # Dify workflow configs
-│   └── code-research-skill.yml   # Deep research workflow DSL
-├── docs/images/                  # Documentation images
-├── CLAUDE.md                     # Instructions for Claude Code
-└── README.md
-```
+See the [architecture overview](https://github.com/21pounder/terminalAgent/blob/main/v2/docs/architecture/overview.md), [runtime documentation](https://github.com/21pounder/terminalAgent/blob/main/v2/docs/harness/README.md), and [evaluation suite](https://github.com/21pounder/terminalAgent/blob/main/v2/evals/README.md).
 
-## Environment Variables
+## Contributing and reporting issues
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `ANTHROPIC_API_KEY` | Your Anthropic API key | Yes |
-| `ANTHROPIC_BASE_URL` | API endpoint (default: api.anthropic.com) | No |
-| `ANTHROPIC_MODEL` | Model to use (default: claude-sonnet-4-20250514) | No |
-| `DIFY_API_KEY` | Dify API key for deep-research skill | No |
-| `DIFY_BASE_URL` | Dify API endpoint | No |
+1. Create a branch from `main`, install dependencies in `v2/` with `npm ci`, and launch the CLI with `npm run dev`.
+2. Run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`. For a focused run, use `npm test -- src/cli/help.test.ts`.
+3. Open a focused pull request. Explain the change and how you tested it, link the related issue, and include a terminal screenshot or recording for visible UI changes.
 
-## Tech Stack
+Search [existing issues](https://github.com/21pounder/terminalAgent/issues) before [opening one](https://github.com/21pounder/terminalAgent/issues/new). For a bug, include the Anvil and Node.js versions, OS, terminal, reproduction steps, and expected and actual behavior. Remove API keys and private data from logs. For a feature request, describe the workflow and where you get stuck. Send security reports through the channel in the [security policy](https://github.com/21pounder/terminalAgent/blob/main/v2/SECURITY.md). See the [contributing guide](https://github.com/21pounder/terminalAgent/blob/main/v2/CONTRIBUTING.md) and [code of conduct](https://github.com/21pounder/terminalAgent/blob/main/v2/CODE_OF_CONDUCT.md).
 
-<p align="center">
-  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript"></a>
-  <a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js"></a>
-  <a href="https://github.com/anthropics/claude-agent-sdk"><img src="https://img.shields.io/badge/Claude_SDK-FF6B35?style=for-the-badge&logo=anthropic&logoColor=white" alt="Claude SDK"></a>
-  <a href="https://playwright.dev"><img src="https://img.shields.io/badge/Playwright-2EAD33?style=for-the-badge&logo=playwright&logoColor=white" alt="Playwright"></a>
-  <a href="https://dify.ai"><img src="https://img.shields.io/badge/Dify-1C64F2?style=for-the-badge" alt="Dify"></a>
-  <a href="https://cheerio.js.org/"><img src="https://img.shields.io/badge/Cheerio-E88C1F?style=for-the-badge" alt="Cheerio"></a>
-</p>
+## Repository versions
 
-- **TypeScript** - Type-safe development
-- **@anthropic-ai/claude-agent-sdk** - Claude Agent SDK for multi-agent orchestration
-- **Playwright** - Web automation and scraping
-- **Cheerio** - HTML parsing and manipulation
-- **Dify** - Deep research workflow engine
-- **dotenv** - Environment configuration
+| Version | Source and documentation |
+| --- | --- |
+| **Anvil v2** | The terminal coding agent documented here. The TypeScript package lives in `v2/` on [main](https://github.com/21pounder/terminalAgent/tree/main/v2) and [v2](https://github.com/21pounder/terminalAgent/tree/v2/v2) |
+| **Terminal Coding Agent v1** | The original TypeScript agent based on Claude Agent SDK. See the [original source and English README](https://github.com/21pounder/terminalAgent/tree/aa1ce171668aa5a5b3e8d9a536f615a82503358f) or [original Chinese README](https://github.com/21pounder/terminalAgent/blob/aa1ce171668aa5a5b3e8d9a536f615a82503358f/README_CN.md) |
+| **Rust edition** | [rust-terminal-coding-agent](https://github.com/21pounder/rust-terminal-coding-agent) |
 
-## Development
+## Support Anvil
 
-```bash
-# Install dependencies
-npm run install:all
+If Anvil helps with your work, you can support its development via **TRON (TRC20)**.
 
-# Development mode with hot reload
-npm run dev
+`TN9o73UstatMsiLTxrrbityhpv43WV8EsJ`
 
-# Build TypeScript
-npm run build
-
-# Run compiled version
-npm start
-
-# Test UI components
-cd deepresearch && npm run test:ui
-```
+<img src="https://raw.githubusercontent.com/21pounder/terminalAgent/main/v2/assets/trc20-qr.png" alt="Anvil donation address QR code for TRON (TRC20)" width="180" />
 
 ## License
 
-MIT
-
-## Contributing
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'feat: add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+[MIT](https://github.com/21pounder/terminalAgent/blob/main/v2/LICENSE).
