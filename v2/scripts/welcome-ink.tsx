@@ -17,7 +17,7 @@ const flag = (name: string): string | undefined => {
 const forcedTier = flag("--tier") as ColorTier | undefined;
 const forcedBg = flag("--bg") as Background | undefined;
 
-// 不在 render 前做 OSC 探测(会和 Ink 抢 stdin 致闪退)。用 --bg / DAO_THEME / COLORFGBG / 默认。
+// 不在 render 前做 OSC 探测(会和 Ink 抢 stdin 致闪退)。用 --bg / ANVIL_THEME / COLORFGBG / 默认。
 const bg: Background = forcedBg ?? bgFromEnv(process.env) ?? "dark";
 const real = detectCapabilities(process.env, !!process.stdout.isTTY, process.stdout.columns);
 const caps = forcedTier ? { ...real, tier: forcedTier } : real;

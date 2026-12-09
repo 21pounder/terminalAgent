@@ -90,7 +90,7 @@ const REAL_TOKEN_CONTEXT =
   "     - pip install --upgrade pip setuptools wheel\\n";
 const diffValue = REAL_PREFIX + FILLER + REAL_TOKEN_CONTEXT;
 
-const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), "dao-sanitize-replay-"));
+const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-sanitize-replay-"));
 const targetDir = path.join(tmpRoot, "exp_data", "datasets", "tokenized");
 await fs.mkdir(targetDir, { recursive: true });
 const targetFile = path.join(targetDir, "rw_v2_fasttext_openhermes_vs_rw_v2_bigram_0.1_arcade100k.json");

@@ -17,9 +17,9 @@ describe("tool_audit sink", () => {
     expect((ev[0] as { args: string }).args.length).toBeLessThanOrEqual(120);
   });
 
-  it("DAO_TOOL_AUDIT=0 → no-op", () => {
+  it("ANVIL_TOOL_AUDIT=0 → no-op", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "tool-a-"));
-    const s = createToolAuditSink(dir, { DAO_TOOL_AUDIT: "0" } as unknown as NodeJS.ProcessEnv);
+    const s = createToolAuditSink(dir, { ANVIL_TOOL_AUDIT: "0" } as unknown as NodeJS.ProcessEnv);
     s.call("x", "read", true, 1, "");
     expect(existsSync(path.join(dir, "tool-trace.jsonl"))).toBe(false);
   });

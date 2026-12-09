@@ -23,7 +23,7 @@ async function waitExited(id: string, timeoutMs = 3000) {
 let workDir: string;
 
 beforeEach(async () => {
-  workDir = await fs.mkdtemp(path.join(os.tmpdir(), "dao-bgproc-"));
+  workDir = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-bgproc-"));
 });
 
 afterEach(async () => {
@@ -85,9 +85,9 @@ describe("processManager", () => {
     expect(() => processManager.kill("proc-999")).toThrow(/未知后台进程/);
   });
 
-  // 回归测试:此前用 pipe 收集 stdout/stderr,父进程(DAO 自身)退出时 pipe 被关闭,
-  // 子进程下次写 stdout 就会 SIGPIPE 死掉——这是"服务在 DAO 自测时活着、退出后再连就没了"的真实成因。
-  // 这里真实起一个独立子进程(模拟 DAO 自身的一次调用),让它内部再起一个后台孙进程后自己正常退出,
+  // 回归测试:此前用 pipe 收集 stdout/stderr,父进程(ANVIL 自身)退出时 pipe 被关闭,
+  // 子进程下次写 stdout 就会 SIGPIPE 死掉——这是"服务在 ANVIL 自测时活着、退出后再连就没了"的真实成因。
+  // 这里真实起一个独立子进程(模拟 ANVIL 自身的一次调用),让它内部再起一个后台孙进程后自己正常退出,
   // 断言孙进程在"父进程"(这个独立子进程)已经彻底退出之后依然存活、且日志仍在持续写入。
   it("后台进程在启动它的父进程退出后依然存活(真实跨进程验证,不只是本进程内的 mock)", async () => {
     const script = path.join(workDir, "spawn-and-exit.ts");
@@ -105,7 +105,7 @@ describe("processManager", () => {
         const p = (processManager as any).procs.get(id);
         writeFileSync(${JSON.stringify(pidFile)}, String(p.child.pid));
         writeFileSync(${JSON.stringify(logFile)}, p.stdoutPath);
-        process.exit(0); // 模拟 DAO 自身这一轮调用正常结束退出
+        process.exit(0); // 模拟 ANVIL 自身这一轮调用正常结束退出
       })();
       `,
     );

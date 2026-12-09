@@ -43,7 +43,7 @@ export function sessionCommands(deps: SlashDeps): SlashCommand[] {
     },
     { name: "compact", help: "cmd.compact", pauses: true, run: async () => ({ handled: true, compact: true }) },
     // TODO(跨会话 usage 聚合,先不做):现 /cost 只给【本会话】token+命中率。跨会话趋势未做;
-    //   数据已在各会话 cache.jsonl 里,可加个 `dao usage` 脚本聚合,非核心。
+    //   数据已在各会话 cache.jsonl 里,可加个 `anvil usage` 脚本聚合,非核心。
     { name: "cost", help: "cmd.cost", run: async () => ({ handled: true, output: session.usageSummary() }) },
     {
       name: "resume", help: "cmd.resume", pauses: "withArgs",
@@ -119,7 +119,7 @@ export function sessionCommands(deps: SlashDeps): SlashCommand[] {
       name: "export", help: "cmd.export",
       run: async () => {
         const ts = new Date().toISOString().replace(/[:.]/g, "-");
-        const dir = path.join(deps.workspaceRoot, ".dao", "exports");
+        const dir = path.join(deps.workspaceRoot, ".anvil", "exports");
         mkdirSync(dir, { recursive: true });
         const file = path.join(dir, `session-${ts}.md`);
         const md = session.messages

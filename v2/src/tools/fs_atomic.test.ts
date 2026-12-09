@@ -6,7 +6,7 @@ import { atomicWrite } from "./fs_atomic.js";
 
 let root: string;
 beforeEach(() => {
-  root = mkdtempSync(path.join(os.tmpdir(), "dao-atomic-"));
+  root = mkdtempSync(path.join(os.tmpdir(), "anvil-atomic-"));
 });
 
 describe("atomicWrite", () => {

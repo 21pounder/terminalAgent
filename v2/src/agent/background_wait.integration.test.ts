@@ -191,7 +191,7 @@ describe('background wake end to end', () => {
     expect(results[1]?.content).toBe('pong'); expect(ran).toBe(1); runtime.dispose();
   });
   it('real shell close wakes once, logs are complete and event delivery does not consume output cursor', async () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'dao-wait-shell-')); const runtime = new BackgroundRuntime([processManager], root);
+    const root = mkdtempSync(path.join(tmpdir(), 'anvil-wait-shell-')); const runtime = new BackgroundRuntime([processManager], root);
     try {
       const id = processManager.start("printf 'first\\nlast\\n'", root);
       const h = harness(runtime, [{ role: 'assistant', content: '后台已启动' }, { role: 'assistant', content: 'done' }]);
@@ -201,7 +201,7 @@ describe('background wake end to end', () => {
     } finally { runtime.dispose(); processManager.reset(); rmSync(root, { recursive: true, force: true }); }
   });
   it('executor reset confirms cancellation of old run without overwriting a reused shell ID', async () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'dao-wait-reset-')); const runtime = new BackgroundRuntime([processManager], root);
+    const root = mkdtempSync(path.join(tmpdir(), 'anvil-wait-reset-')); const runtime = new BackgroundRuntime([processManager], root);
     try {
       const old = processManager.start('sleep 30', root);
       const oldWait = runtime.prepare({ ids: [old], mode: 'any' }).handle;

@@ -1,6 +1,6 @@
 // 信息类斜杠命令:上下文/后台任务/MCP/改动/自检/记忆/权限/配置/状态/插件/钩子/子代理/已读文件。
 import { readFileSync } from "node:fs";
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import path from "node:path";
 import { estimateTokens } from "../agent/compact.js";
 import { jobRows } from "../tools/job_output.js";
@@ -126,7 +126,7 @@ export function infoCommands(deps: SlashDeps): SlashCommand[] {
         }
         // /mcp(无子命令)-- 列表展示
         const statuses = deps.mcp.getServerStatus();
-        if (statuses.length === 0) return { handled: true, output: "未配置 MCP 服务器。在 ~/.dao/mcp.json 或 <项目>/.dao/mcp.json 写 mcpServers 即可。" };
+        if (statuses.length === 0) return { handled: true, output: "未配置 MCP 服务器。在 ~/.anvil/mcp.json 或 <项目>/.anvil/mcp.json 写 mcpServers 即可。" };
         return { handled: true, output: "MCP 服务器:\n" + statuses.map((s) => `  ${s.disabled ? "⊘" : s.ok ? "✓" : "✗"} ${s.name} · ${s.tools} 工具${s.error ? ` · ${s.error}` : ""}${s.disabled ? " · 已禁用" : ""}`).join("\n") + "\n\n用法: /mcp reconnect <name> | /mcp toggle <name> [on|off] | /mcp add <name> <command> [args...]" };
       },
     },
@@ -146,14 +146,19 @@ export function infoCommands(deps: SlashDeps): SlashCommand[] {
       run: async (_args, line) => {
         const checks: string[] = [];
         checks.push(deps.cfg.apiKey ? `✓ API key 已配置(来源 ${state.keySource})` : "✗ 缺 API key，请用 /account add 添加账户");
-        try { checks.push(`✓ dao 在 PATH:${execSync("command -v dao", { encoding: "utf8" }).trim()}`); }
-        catch { checks.push("✗ dao 不在 PATH(把 ~/.local/bin 加进 PATH)"); }
+        try {
+          const commandPath = process.platform === "win32"
+            ? execFileSync("where.exe", ["anvil"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+            : execSync("command -v anvil", { encoding: "utf8" });
+          checks.push(`✓ anvil 在 PATH:${commandPath.trim()}`);
+        }
+        catch { checks.push("✗ anvil 不在 PATH(把 ~/.local/bin 加进 PATH)"); }
         if (process.platform === "darwin") {
           try { execSync(`codesign -v "${process.execPath}" 2>&1`); checks.push("✓ 二进制签名有效"); }
           catch { checks.push("✗ 二进制签名无效 → 重装:npm run bundle:install"); }
         }
         checks.push(`· 工作区 ${deps.workspaceRoot} · 模型 ${session.model} · ${deps.mcp.getServerStatus().length} 个 MCP 服务器`);
-        return { handled: true, output: "dao doctor:\n" + checks.map((c) => "  " + c).join("\n") };
+        return { handled: true, output: "anvil doctor:\n" + checks.map((c) => "  " + c).join("\n") };
       },
     },
     {
@@ -196,7 +201,7 @@ export function infoCommands(deps: SlashDeps): SlashCommand[] {
     {
       name: "config", aliases: ["Config"], help: "cmd.config",
       run: async (_args, line) => {
-        return { handled: true, output: `配置:\n  模型 ${deps.cfg.model} · baseUrl ${deps.cfg.baseUrl} · 权限模式 ${deps.getMode()}\n  账户 profile ${state.activeProfile} · key 来源 ${state.keySource}(/account 管理多 key)\n  设置文件:~/.dao/settings.json(用户)· <项目>/.dao/settings.json · .dao/settings.local.json\n(编辑这些文件改配置;权限规则见 /permissions,MCP 见 ~/.dao/mcp.json)` };
+        return { handled: true, output: `配置:\n  模型 ${deps.cfg.model} · baseUrl ${deps.cfg.baseUrl} · 权限模式 ${deps.getMode()}\n  账户 profile ${state.activeProfile} · key 来源 ${state.keySource}(/account 管理多 key)\n  设置文件:~/.anvil/settings.json(用户)· <项目>/.anvil/settings.json · .anvil/settings.local.json\n(编辑这些文件改配置;权限规则见 /permissions,MCP 见 ~/.anvil/mcp.json)` };
       },
     },
     {
@@ -204,25 +209,25 @@ export function infoCommands(deps: SlashDeps): SlashCommand[] {
       run: async (_args, line) => {
         const pct = Math.round((deps.contextTokens() / state.contextWindow) * 100);
         const flags = [state.yolo ? "免审批" : "", state.longTask ? "长任务" : ""].filter(Boolean).join("/") || "—";
-        return { handled: true, output: `状态:模型 ${session.model} · 模式 ${deps.getMode()} · 开关 ${flags} · 上下文 ${pct}% · 思考 ${process.env.DAO_REASONING_EFFORT || "max"}\n${session.usageSummary()}` };
+        return { handled: true, output: `状态:模型 ${session.model} · 模式 ${deps.getMode()} · 开关 ${flags} · 上下文 ${pct}% · 思考 ${process.env.ANVIL_REASONING_EFFORT || "max"}\n${session.usageSummary()}` };
       },
     },
     {
       name: "plugin", help: "cmd.plugin",
       run: async (_args, line) => {
-        if (deps.installedPlugins.length === 0) return { handled: true, output: "未装插件。装:dao plugin add <git-url|路径>(插件根需 plugin.json + skills/)。" };
+        if (deps.installedPlugins.length === 0) return { handled: true, output: "未装插件。装:anvil plugin add <git-url|路径>(插件根需 plugin.json + skills/)。" };
         const lines = deps.installedPlugins.map((p) => {
           const n = deps.diskSkills.filter((s) => s.dir.startsWith(p.dir)).length;
           return `  ${p.name} · ${n} 技能 · ${p.description}`;
         });
-        return { handled: true, output: `已装插件(${deps.installedPlugins.length}):\n` + lines.join("\n") + "\n(增删:dao plugin add/remove,重启生效)" };
+        return { handled: true, output: `已装插件(${deps.installedPlugins.length}):\n` + lines.join("\n") + "\n(增删:anvil plugin add/remove,重启生效)" };
       },
     },
     {
       name: "hooks", help: "cmd.hooks",
       run: async (_args, line) => {
         const lines = deps.hooks.map((h) => `  ${h.event}${h.matcher ? `[${h.matcher}]` : ""}: ${h.type === "command" ? h.command : h.type}`);
-        if (lines.length === 0) return { handled: true, output: "未配置 hooks。在 ~/.dao/hooks.json 或 <项目>/.dao/hooks.json 配(事件:PreToolUse/PostToolUse/UserPromptSubmit/SessionStart/SessionEnd)。" };
+        if (lines.length === 0) return { handled: true, output: "未配置 hooks。在 ~/.anvil/hooks.json 或 <项目>/.anvil/hooks.json 配(事件:PreToolUse/PostToolUse/UserPromptSubmit/SessionStart/SessionEnd)。" };
         return { handled: true, output: `已配置 hooks:\n${lines.join("\n")}` };
       },
     },
@@ -230,7 +235,7 @@ export function infoCommands(deps: SlashDeps): SlashCommand[] {
       name: "agents", help: "cmd.agents",
       run: async (_args, line) => {
         const types = (deps.ctx.agentDefinitions ?? []).filter((d) => d.source !== "built-in");
-        if (types.length === 0) return { handled: true, output: "无自定义子代理类型(默认通用子代理可用)。在 .dao/agents/ 定义后用 agent 工具的 agent_type 调。" };
+        if (types.length === 0) return { handled: true, output: "无自定义子代理类型(默认通用子代理可用)。在 .anvil/agents/ 定义后用 agent 工具的 agent_type 调。" };
         return { handled: true, output: `可用子代理类型(${types.length}):\n` + types.map((t) => `  ${t.agentType} — ${t.whenToUse}`).join("\n") };
       },
     },

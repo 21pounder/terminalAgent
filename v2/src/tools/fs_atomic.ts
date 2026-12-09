@@ -7,7 +7,7 @@ let tmpSeq = 0; // 单调序号:并行/同毫秒写也不会撞临时文件名
 
 export async function atomicWrite(abs: string, content: string): Promise<void> {
   await fs.mkdir(path.dirname(abs), { recursive: true });
-  const tmp = `${abs}.dao-${process.pid}-${Date.now()}-${tmpSeq++}.tmp`;
+  const tmp = `${abs}.anvil-${process.pid}-${Date.now()}-${tmpSeq++}.tmp`;
   try {
     await fs.writeFile(tmp, content, "utf8");
     await fs.rename(tmp, abs);

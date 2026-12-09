@@ -1,7 +1,7 @@
 export function greet(name: string): string {
   return `hello ${name}`;
 }
-export const msg = greet("dao");
+export const msg = greet("anvil");
 
 export interface Greeter {
   say(name: string): string;

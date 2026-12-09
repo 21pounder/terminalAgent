@@ -3,7 +3,7 @@ import path from "node:path";
 
 // 开箱即用 Skill(参考):markdown(frontmatter name/description + 正文指令)。
 // 渐进式披露:启动只把 name+description 列进上下文,模型用 skill 工具按需加载正文。
-// 来源:.dao/skills/<name>.md 或 .dao/skills/<name>/SKILL.md(+ 用户 ~/.dao/skills/)。
+// 来源:.anvil/skills/<name>.md 或 .anvil/skills/<name>/SKILL.md(+ 用户 ~/.anvil/skills/)。
 
 export interface Skill {
   name: string;
@@ -186,8 +186,8 @@ export function skillsSection(skills: Parameters<typeof skillCatalogLines>[0], l
       `加载后,skill 正文是【必须照做的流程】(含其中"给用户选项/确认/分阶段"的步骤),不是参考——优先级高于你的默认习惯,仅让位于用户当前明确指令与安全/证据。\n`;
   // 装第三方技能:由用户审批的 Bash 跑安装命令,原样复制;不要逐个抓网页手抄(会丢细节、引入转写错误)。
   const install = lang === "en"
-    ? `\nTo install a third-party skill set, run \`dao skill add <git-url|path> [--project]\` via Bash (copies it verbatim; available from the next message). Don't fetch and hand-copy skills.`
-    : `\n装第三方技能:用 Bash 跑 \`dao skill add <git地址|本地路径> [--project]\`(原样复制,下一条消息起可用),不要逐个抓网页手抄。`;
+    ? `\nTo install a third-party skill set, run \`anvil skill add <git-url|path> [--project]\` via Bash (copies it verbatim; available from the next message). Don't fetch and hand-copy skills.`
+    : `\n装第三方技能:用 Bash 跑 \`anvil skill add <git地址|本地路径> [--project]\`(原样复制,下一条消息起可用),不要逐个抓网页手抄。`;
   return header + lines + install;
 }
 

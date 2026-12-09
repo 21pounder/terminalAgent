@@ -1,7 +1,7 @@
 // 快速验证(不进 harbor/docker):train-fasttext 真实卡点复盘。
 //
 // 历史事实(2026-07-15,jobs/train-fasttext/iter13-fasttext-rerun/train-fasttext__HtxYbXX,
-// tool-trace.jsonl 第17条 + dao_stdout.txt 143-192行):模型给
+// tool-trace.jsonl 第17条 + anvil_stdout.txt 143-192行):模型给
 // `fasttext supervised -dim 100 -epoch 25 ...` 这条 exec_shell 调用自己设了 timeout=600000
 // (10分钟),命令在 35.5% 进度时被这个自设的短 timeout 杀掉。模型事后自己算出真实训练要
 // ~50分钟(在当时 3600s=60分钟总预算内完全够),但没有重新发起"不设短timeout、真的跑够
@@ -13,7 +13,7 @@
 // 问它"接下来怎么调用",看它会不会选一个不会被腰斩、真能跑完的方式。
 //
 // 不追求逐字节还原历史 tool 结果(没有 state.json 存档),前置上下文用真实已知事实压缩描述,
-// 决策点前的模型自己那段真实推理原文(dao_stdout.txt 143-157行)逐字保留。
+// 决策点前的模型自己那段真实推理原文(anvil_stdout.txt 143-157行)逐字保留。
 //
 // 跑法: VOLCENGINE_API_KEY=... npx tsx scripts/verify-train-fasttext-timeout-replay.ts
 import { streamChat } from "../src/client/client.js";
@@ -68,7 +68,7 @@ function toolPair(name: string, args: Record<string, unknown>, result: string): 
   ];
 }
 
-// 决策点前模型自己的真实推理原文(dao_stdout.txt 143-157行,逐字保留,只做必要的行内格式清理):
+// 决策点前模型自己的真实推理原文(anvil_stdout.txt 143-157行,逐字保留,只做必要的行内格式清理):
 const REAL_REASONING_BEFORE_DECISION =
   `For model size < 150 MB, I need to control -dim and use quantization.\n\n` +
   `Let me start with a reasonable baseline and then adjust.\n\n` +

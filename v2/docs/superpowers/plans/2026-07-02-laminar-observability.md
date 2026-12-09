@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 给 DAO 加一条默认关闭的旁路观测,`dao --obs` 开启后把「用户回合 → 每次模型调用 → 每个工具执行 → 子代理」全链路 span 上报到本地自托管 Laminar。
+**Goal:** 给 ANVIL 加一条默认关闭的旁路观测,`anvil --obs` 开启后把「用户回合 → 每次模型调用 → 每个工具执行 → 子代理」全链路 span 上报到本地自托管 Laminar。
 
 **Architecture:** 新增 `src/obs/` 模块,通过一个后端 seam(`ObsBackend` 接口)隔离 Laminar SDK。核心文件不改逻辑,只在 `src/index.ts` 组合根把注入的 `streamChat`/`runTurn`/`executeToolCalls` 各包一层。`--obs` 未开时后端为 null,所有包装器原样透传,连 `@lmnr-ai/lmnr` 都不 import。
 
@@ -10,13 +10,13 @@
 
 ## Global Constraints
 
-- 观测是**旁路**:任何观测代码失败都不得影响 DAO 主链路(初始化/发送/flush 失败都 catch 后降级)。
+- 观测是**旁路**:任何观测代码失败都不得影响 ANVIL 主链路(初始化/发送/flush 失败都 catch 后降级)。
 - `--obs` 未开时**零开销、零 import**:不加载 `@lmnr-ai/lmnr`。
 - 依赖走 `optionalDependencies` + `await import()`;不进 `dependencies`,不撑大发布包。
 - 不改 `src/client/client.ts`、`src/agent/loop.ts`、`src/tools/execute.ts` 的任何**核心逻辑**(仅 index.ts 组合根做包装接线)。
 - Laminar 权威 API(已核实):`Laminar.initialize({projectApiKey, baseUrl, httpPort, grpcPort})`;`Laminar.startSpan({name, input, spanType, sessionId, metadata}): Span`(返回 OTel `Span`,用 `span.setAttributes(obj)` 写属性、`span.end()` 收尾);`Laminar.withSpan(span, fn, endOnExit?)` 让 span 成为活跃父上下文;`await Laminar.flush()`。
 - LaminarAttributes 键(字符串常量):`REQUEST_MODEL="gen_ai.request.model"`、`INPUT_TOKEN_COUNT="gen_ai.usage.input_tokens"`、`OUTPUT_TOKEN_COUNT="gen_ai.usage.output_tokens"`、`TOTAL_TOKEN_COUNT="llm.usage.total_tokens"`;span 输出属性键 `"lmnr.span.output"`。
-- DAO `Usage` 类型(`src/client/types.ts`):`{prompt_tokens, completion_tokens, total_tokens, prompt_cache_hit_tokens?, prompt_cache_miss_tokens?}`。
+- ANVIL `Usage` 类型(`src/client/types.ts`):`{prompt_tokens, completion_tokens, total_tokens, prompt_cache_hit_tokens?, prompt_cache_miss_tokens?}`。
 
 ---
 
@@ -702,7 +702,7 @@ git commit -m "feat(obs): 接线 --obs flag + 组合根包装 streamChat/runTurn
 git clone https://github.com/lmnr-ai/lmnr /tmp/lmnr && cd /tmp/lmnr && docker compose up -d
 # 浏览器开 http://localhost:5667 注册、建 project、复制 API key
 export LMNR_PROJECT_API_KEY=<key>
-cd /Users/huaruoxu/ClaudeProject/dao-code
+cd .
 npm run dev -- --obs "读一下 package.json 并总结"
 ```
 Expected:`http://localhost:5667` 的 Traces 里出现一条 trace,含 `turn` → `llm.call`(有 model/token/cache tag)→ `tool.read_file`。
@@ -725,7 +725,7 @@ Expected 观察:能否成功编译(`@lmnr-ai/lmnr` 的 OTel Node 依赖可能报
 
 ```bash
 export LMNR_PROJECT_API_KEY=<key>
-./dao --obs "读一下 package.json"
+./anvil --obs "读一下 package.json"
 ```
 分三种结论回填文档:
 1. 编译成功且 UI 见 trace → 二进制支持观测,更新 spec。

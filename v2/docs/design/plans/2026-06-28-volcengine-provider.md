@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 给 DAO 接火山方舟 Coding Plan——新增 `volcengine` provider,使一个火山 ARK coding-plan key 能跑 DeepSeek v4 pro/flash。
+**Goal:** 给 ANVIL 接火山方舟 Coding Plan——新增 `volcengine` provider,使一个火山 ARK coding-plan key 能跑 DeepSeek v4 pro/flash。
 
-**Architecture:** 火山 coding plan 的 `deepseek-v4-pro`/`deepseek-v4-flash` 串与 DAO 现用串完全一致,OpenAI 兼容协议,故 client/模型串零改动。改动仅 3 处:`profiles.ts`(provider 枚举 + DEFAULTS + `ARK_API_KEY` env 源)、`validate_key.ts`(按 provider 选校验探针)、两处 validate 调用点转发 provider。
+**Architecture:** 火山 coding plan 的 `deepseek-v4-pro`/`deepseek-v4-flash` 串与 ANVIL 现用串完全一致,OpenAI 兼容协议,故 client/模型串零改动。改动仅 3 处:`profiles.ts`(provider 枚举 + DEFAULTS + `ARK_API_KEY` env 源)、`validate_key.ts`(按 provider 选校验探针)、两处 validate 调用点转发 provider。
 
 **Tech Stack:** TypeScript (ESM, `.js` import 后缀)、vitest(`npm test` = `vitest run`)、注入式 fetch 假实现做单测。
 

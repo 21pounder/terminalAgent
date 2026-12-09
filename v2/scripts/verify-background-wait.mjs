@@ -8,9 +8,9 @@ import { spawn, execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 const stdinMode = process.argv.includes('--stdin');
 // Exercise the installed Bun executable (including its self-spawn path) when supplied.
-const binary = process.env.DAO_WAIT_TEST_BINARY;
+const binary = process.env.ANVIL_WAIT_TEST_BINARY;
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const fixture = mkdtempSync(path.join(tmpdir(), 'dao-wait-cli-'));
+const fixture = mkdtempSync(path.join(tmpdir(), 'anvil-wait-cli-'));
 try {
   execFileSync('mkfifo', [path.join(fixture, 'gate')]);
   const preload = path.join(fixture, 'model.mjs');
@@ -53,7 +53,7 @@ globalThis.fetch = async (_url, options) => {
     const child = spawn(binary || process.execPath, [...entryArgs,
       '--api-key', 'test-only-no-credentials', '--provider', 'deepseek', '--eval', '--no-skills', '--no-hooks', '--yolo', ...(stdinMode ? [] : ['verify background wait'])],
       { cwd: fixture, env: { ...process.env,
-        ...(process.env.DAO_WAIT_TEST_TMPDIR ? { TMPDIR: process.env.DAO_WAIT_TEST_TMPDIR } : {}),
+        ...(process.env.ANVIL_WAIT_TEST_TMPDIR ? { TMPDIR: process.env.ANVIL_WAIT_TEST_TMPDIR } : {}),
         ...(binary ? { BUN_OPTIONS: `--preload ${preload}` } : {}) }, stdio: ['pipe', 'pipe', 'pipe'] });
     child.stdin.end(stdinMode ? 'verify background wait\n' : '');
     let output = ''; child.stdout.on('data', d => { output += d; }); child.stderr.on('data', d => { output += d; });
@@ -63,7 +63,7 @@ globalThis.fetch = async (_url, options) => {
   assert.equal(result.code, 0, result.output);
   assert.match(result.output, /CLI_WAIT_OK/);
   assert.deepEqual(JSON.parse(readFileSync(path.join(fixture, 'requests.json'), 'utf8')), { requests: 3, released: true });
-  const sessions = path.join(fixture, '.dao', 'sessions');
+  const sessions = path.join(fixture, '.anvil', 'sessions');
   const runs = readdirSync(sessions).flatMap(id => {
     const dir = path.join(sessions, id, 'runs');
     return existsSync(dir) ? readdirSync(dir).map(run => path.join(dir, run)) : [];
@@ -74,7 +74,7 @@ globalThis.fetch = async (_url, options) => {
   assert.equal(receipt.exitCode, 0);
   assert.equal(readFileSync(path.join(runs[0], 'stdout.log'), 'utf8'), 'shell completed\n');
   assert(existsSync(path.join(runs[0], 'runner.log')), 'Missing startup diagnostics');
-  if (process.env.DAO_WAIT_TEST_TMPDIR) {
+  if (process.env.ANVIL_WAIT_TEST_TMPDIR) {
     const manifest = JSON.parse(readFileSync(path.join(runs[0], 'manifest.json'), 'utf8'));
     assert.equal(path.dirname(manifest.endpoint), '/tmp', 'Expected fallback from unusable TMPDIR');
   }

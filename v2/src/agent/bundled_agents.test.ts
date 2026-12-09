@@ -25,11 +25,11 @@ describe("EXPLORE_AGENT", () => {
     expect(EXPLORE_AGENT.omitClaudeMd).toBe(true);
   });
   it("未配置模型时继承主模型，不猜测网关支持的模型名", () => {
-    vi.stubEnv("DAO_EXPLORE_MODEL", "");
+    vi.stubEnv("ANVIL_EXPLORE_MODEL", "");
     expect(EXPLORE_AGENT.model).toBe("inherit");
   });
   it("显式模型配置保留完整网关 ID", () => {
-    vi.stubEnv("DAO_EXPLORE_MODEL", " GLM-5.3-Flash-joybuilder ");
+    vi.stubEnv("ANVIL_EXPLORE_MODEL", " GLM-5.3-Flash-joybuilder ");
     expect(EXPLORE_AGENT.model).toBe("GLM-5.3-Flash-joybuilder");
   });
 });

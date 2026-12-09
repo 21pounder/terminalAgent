@@ -27,7 +27,7 @@ export interface InteractiveOptions {
   firstRun: boolean;
 }
 
-// 续写:给了明确 id(dao -c <id>)就精确续写那一个会话;没给才退回"最近一个可续写的会话"。
+// 续写:给了明确 id(anvil -c <id>)就精确续写那一个会话;没给才退回"最近一个可续写的会话"。
 function resumePrevious(rt: Runtime): { resumeId?: string; items: TranscriptItem[]; title?: string; taskTitle?: string } {
   const { session, opts } = rt;
   if (!opts.continue) return { items: [] };
@@ -126,7 +126,7 @@ export async function runInteractive(rt: Runtime, { welcome, firstRun }: Interac
     welcome,
     skipBanner: firstRun,
     verbose: rt.opts.verbose,
-    notify, // 审批/提问弹窗时桌面通知,用户切走也能知道 dao 在等确认
+    notify, // 审批/提问弹窗时桌面通知,用户切走也能知道 anvil 在等确认
     getTabName: () => state.sessionTitle || state.taskTitle,
     scheduler,
     bindEvents: (events) => { uiEvents = events; },
@@ -183,5 +183,5 @@ export async function runInteractive(rt: Runtime, { welcome, firstRun }: Interac
   rt.lspManager.disposeAll();
   state.store.markDone(); // 干净退出 → 标记会话完成(不再被 findResumable 当崩溃会话)
   if (session.usage.promptTokens > 0) write(`\n${session.usageSummary()}\n`);
-  if (state.exitSessionId) write(`会话 ${state.exitSessionId} · 续写:dao -c ${state.exitSessionId}(或省略 id 续写最近一个)或启动后 /resume ${state.exitSessionId}\n`);
+  if (state.exitSessionId) write(`会话 ${state.exitSessionId} · 续写:anvil -c ${state.exitSessionId}(或省略 id 续写最近一个)或启动后 /resume ${state.exitSessionId}\n`);
 }

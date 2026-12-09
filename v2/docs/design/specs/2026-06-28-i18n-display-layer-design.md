@@ -1,14 +1,13 @@
 # i18n 展示层 — 设计定稿(子项目 B)
 
-> 给 DAO 的【关键路径 UI 文案】做中英双语:启动按系统 locale 检测语言(检测不到默认英文),onboarding / 首启引导 / 目录信任 / 凭证报错 / Ink 欢迎屏页脚 跟随语言切换。**不碰模型输出语言**(系统提示词「跟随用户最新消息语言」一行不改),**不译全量 UI**(~976 条只动几十条关键路径),道家美学元素(名句/落款/太极)保留中文作为品牌。
 
-定稿日期 2026-06-28。三件套(初次登录重做)的**子项目 B**,顺序 C→B→A;C(火山 provider)已合入 master。B 为 A(道家 onboarding 重做)提供 locale 设施。
+定稿日期 2026-06-28。三件套(初次登录重做)的**子项目 B**,顺序 C→B→A;C(火山 provider)已合入 master。B 为 A(首启向导 重做)提供 locale 设施。
 
 ---
 
 ## 0. 一句话
 
-新增 `src/i18n/`(`resolveLang` + `t()` + zh/en 两套扁平字典),启动定一次语言;把 `index.ts`/`auth_wizard.ts`/`Welcome.tsx`/`tips.ts` 里的关键路径中文串换成 `t(key)`;名句/太极不动;模型输出语言不动。
+新增 `src/i18n/`(`resolveLang` + `t()` + zh/en 两套扁平字典),启动定一次语言;把 `index.ts`/`auth_wizard.ts`/`Welcome.tsx`/`tips.ts` 里的关键路径中文串换成 `t(key)`;模型输出语言不动。
 
 ## 1. 动机与现状
 
@@ -17,7 +16,7 @@
 调研结论(已查代码):
 - **无现成 i18n 设施**(`App.tsx` 的 `LANG` 是语法高亮映射、`bash_safety` 的 `locale` 是命令名,均无关)。B 是全新 greenfield。
 - **唯一强制中文输出点**=`system_prompt.ts:202` 的隐式默认语言,用户已明确**不动**(跟随用户消息的行为没问题)。故 B **不碰系统提示词**。
-- **用户级设置**已有 `~/.dao/settings.json`(`src/permissions/settings.ts` 解析 `permissions` 块),`lang` 字段挂这里。
+- **用户级设置**已有 `~/.anvil/settings.json`(`src/permissions/settings.ts` 解析 `permissions` 块),`lang` 字段挂这里。
 - **关键路径文案**集中三处:`src/index.ts`、`src/config/auth_wizard.ts`、`src/tui/Welcome.tsx`(+`tips.ts`)。
 
 ## 2. 架构
@@ -35,9 +34,9 @@ src/i18n/
 ```ts
 export type Lang = "zh" | "en";
 
-// 优先级:DAO_LANG(显式) > settingsLang > 系统 locale > 默认 "en"。
+// 优先级:ANVIL_LANG(显式) > settingsLang > 系统 locale > 默认 "en"。
 // 系统 locale 取 LC_ALL||LC_MESSAGES||LANG 的首段,zh* → zh,其余 → en。
-// DAO_LANG/settingsLang 只认 "zh"/"en"(及 "zh-CN"/"zh_CN" → zh);非法值忽略,继续向下。
+// ANVIL_LANG/settingsLang 只认 "zh"/"en"(及 "zh-CN"/"zh_CN" → zh);非法值忽略,继续向下。
 export function resolveLang(
   env: Record<string, string | undefined>,
   settingsLang?: string,
@@ -61,10 +60,10 @@ export function tips(): string[];
 
 ### 2.2 settings 读 `lang`(独立读取,不碰 permissions 链)
 
-B 只需**用户级** `~/.dao/settings.json` 的顶层 `lang`(项目级不参与语言决策,避免仓库改用户界面语言)。**不改** `src/permissions/settings.ts` 的 `parseSettings`/合并链;而是在 i18n 模块里加一个独立函数:
+B 只需**用户级** `~/.anvil/settings.json` 的顶层 `lang`(项目级不参与语言决策,避免仓库改用户界面语言)。**不改** `src/permissions/settings.ts` 的 `parseSettings`/合并链;而是在 i18n 模块里加一个独立函数:
 
 ```ts
-// 读 ~/.dao/settings.json 顶层 lang 字段;文件缺失/损坏/无字段 → undefined(容错)。
+// 读 ~/.anvil/settings.json 顶层 lang 字段;文件缺失/损坏/无字段 → undefined(容错)。
 export async function readUserLang(): Promise<string | undefined>;
 ```
 
@@ -75,7 +74,7 @@ export async function readUserLang(): Promise<string | undefined>;
 在**任何 onboarding 输出之前**:
 
 ```ts
-const settingsLang = await readUserLang();          // 读 ~/.dao/settings.json 顶层 lang,容错
+const settingsLang = await readUserLang();          // 读 ~/.anvil/settings.json 顶层 lang,容错
 setLang(resolveLang(process.env, settingsLang));
 ```
 
@@ -97,34 +96,31 @@ setLang(resolveLang(process.env, settingsLang));
 | `Welcome.tsx:104-130` | 页脚 模型/目录/快速开始 + 提示行 | `welcome.*` |
 | `tips.ts` | 引导提示数组 | `tips()` |
 
-**不动**:`Welcome.tsx` 的名句 `maxim`、落款 `DAO CODE`、太极 `taiji`、词标 `WORDMARK`(品牌/道家美学,保留中文/原样)。
 
 ## 3. 不做什么(YAGNI)
 
 - 不译全量 ~976 条 UI(仅关键路径几十条)。
 - 不做 `/lang` 运行时切换命令(启动定一次;改 settings/env 后重启生效)。
 - 不碰系统提示词 / 模型输出语言。
-- 不译名句/落款/太极。
 - 不引入第三方 i18n 库(两套扁平字典 + 位置插值足够)。
 - 项目级 settings 不参与语言决策(只用户级)。
 
 ## 4. 数据流
 
 ```
-启动 → readUserLang(~/.dao/settings.json) ─┐
+启动 → readUserLang(~/.anvil/settings.json) ─┐
                                             ├→ resolveLang(env, settingsLang) → setLang(lang)
-process.env(DAO_LANG / LC_*/LANG) ──────────┘
+process.env(ANVIL_LANG / LC_*/LANG) ──────────┘
 之后:t("onboard.welcome") → messages[getLang()]["onboard.welcome"]
 ```
 
 ## 5. 测试
 
 - `i18n.test.ts`:
-  - `resolveLang` 优先级:`DAO_LANG=zh` 压过 `settingsLang=en` 压过系统 `LANG=zh_CN`;
-  - 归一化:`zh_CN.UTF-8`→zh、`en_US`→en、`fr_FR`→en、空→en、非法 `DAO_LANG=xx` 忽略后向下取;
+  - `resolveLang` 优先级:`ANVIL_LANG=zh` 压过 `settingsLang=en` 压过系统 `LANG=zh_CN`;
+  - 归一化:`zh_CN.UTF-8`→zh、`en_US`→en、`fr_FR`→en、空→en、非法 `ANVIL_LANG=xx` 忽略后向下取;
   - `t()`:zh/en 各取对串;占位 `t("trust.prompt","/repo")` 正确插值;缺 key → 返回 key;
   - `tips()` 跟随 lang。
-- **回归**:现有断言中文 onboarding/welcome 文案的测试(`auth_wizard.test.ts`、`Welcome`/`banner`/`maxim` 相关、以及任何断 onboarding 串的 `index` 级测试)改为显式 `setLang("zh")` 后断言、或改断 `t(key)`,保持全绿。实施时先跑全套定位受影响用例,逐一改。
 
 ## 6. 风险
 
@@ -136,4 +132,4 @@ process.env(DAO_LANG / LC_*/LANG) ──────────┘
 
 ## 7. 与 A 的接口
 
-A(道家 onboarding 重做)直接消费 `getLang()`/`t()`:首启「选语言」可写回 `~/.dao/settings.json` 的 `lang`;A 的 Ink 流文案全部走 `t(key)`。B 已把字典与解析备好,A 只增量加 key。
+A(首启向导 重做)直接消费 `getLang()`/`t()`:首启「选语言」可写回 `~/.anvil/settings.json` 的 `lang`;A 的 Ink 流文案全部走 `t(key)`。B 已把字典与解析备好,A 只增量加 key。

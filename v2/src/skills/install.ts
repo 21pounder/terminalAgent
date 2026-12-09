@@ -8,7 +8,7 @@ import { BUNDLED_SKILLS } from "./bundled.js";
 const exec = promisify(execFile);
 
 // 安装技能:从 git URL 或本地路径,把含 SKILL.md 的技能目录复制到目标层(user 跨项目 / project 仅本项目),
-// 校验 frontmatter,报告跳过项与覆盖内置的同名技能。操作员命令 `dao skill add` 用。
+// 校验 frontmatter,报告跳过项与覆盖内置的同名技能。操作员命令 `anvil skill add` 用。
 export async function installSkills(
   source: string,
   scope: "user" | "project",
@@ -16,13 +16,13 @@ export async function installSkills(
   write: (s: string) => void,
 ): Promise<void> {
   const dest = scope === "user"
-    ? path.join(os.homedir(), ".dao", "skills")
-    : path.join(workspaceRoot, ".dao", "skills");
+    ? path.join(os.homedir(), ".anvil", "skills")
+    : path.join(workspaceRoot, ".anvil", "skills");
 
   let srcRoot = source;
   let tmp: string | undefined;
   if (/^(https?:|git@)/.test(source)) {
-    const t = await fs.mkdtemp(path.join(os.tmpdir(), "dao-skill-"));
+    const t = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-skill-"));
     tmp = t;
     write(`拉取 ${source} …\n`);
     await exec("git", ["clone", "--depth", "1", source, t]);

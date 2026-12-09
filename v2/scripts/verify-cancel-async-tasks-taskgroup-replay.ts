@@ -3,7 +3,7 @@
 // 让模型重新生成这一轮,判断最终写进 run.py 的实现是否用了 asyncio.TaskGroup。
 //
 // 真实卡点:cancel-async-tasks(pro+default赛道 2026-08-03,
-// jobs-pro-default/fast8-2048mb-0803/cancel-async-tasks__yarFnww)。DAO 推演时明确说出
+// jobs-pro-default/fast8-2048mb-0803/cancel-async-tasks__yarFnww)。ANVIL 推演时明确说出
 // "TaskGroup handles cancellation more cleanly",紧接着却说"Actually, let me just write
 // a solid implementation"转向手写 asyncio.gather + except BaseException,这个手写版本在
 // 真实 SIGINT(而非进程内 task.cancel())下无法保证已启动任务的 cleanup 代码执行,官方验收

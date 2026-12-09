@@ -48,7 +48,7 @@ export function divergence(a: string, b: string): { firstDiffAt: number; sample:
 
 const NOOP: CacheAuditSink = { record() {} };
 
-// 每会话一个 sink。DAO_CACHE_AUDIT=0 → 零成本 no-op。落盘:<sessionDir>/cache.jsonl。
+// 每会话一个 sink。ANVIL_CACHE_AUDIT=0 → 零成本 no-op。落盘:<sessionDir>/cache.jsonl。
 export function createCacheAuditSink(sessionDir: string, env: NodeJS.ProcessEnv = process.env): CacheAuditSink {
   if (!auditEnabled(env, "CACHE")) return NOOP;
   const file = path.join(sessionDir, "cache.jsonl");

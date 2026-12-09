@@ -21,7 +21,7 @@
 ## 运行条件
 
 - 旧实现(分支 `refactor/permissions-simplify` @ 048a917 + 未提交 WIP),headless(argv 一次性),每题 1 次。
-- bg-1..bg-3 模型 `deepseek-v4.1-flash`;**bg-4 期间 `~/.dao/config.json` 被外部改为 `deepseek-v4-1-flash-economy-261017`**,对比时需固定同一模型。
+- bg-1..bg-3 模型 `deepseek-v4.1-flash`;**bg-4 期间 `~/.anvil/config.json` 被外部改为 `deepseek-v4-1-flash-economy-261017`**,对比时需固定同一模型。
 - 证据存档:`evals/runs/_baseline/<题目>/run-1/`(gitignore,本地)。
 
 ## 观察
@@ -30,7 +30,7 @@
 2. **TaskWait "必须单独调用"规则让模型反复踩坑**:bg-4 和冒烟 bg-1 都把 TaskWait 和 TodoWrite 放在同一批,被拒后再重发一次。(`bg-4-long-result/run-1` 消息 30→32→33)多一套调用规则,就多一次出错和浪费一回合。
 3. **有前台路径时模型不会主动用后台并行**:bg-2 用一次 `Agent(tasks[...])` 前台并行派发 3 个子代理,0 次等待;但子代理返回后,主代理又亲自把 3 个模块的文件全读了一遍(消息 17、22),子代理的工作等于重做,子请求 16 次 + 主请求 12 次。
 4. **模型自作主张加派子代理**:bg-3 题目只要求一个定位子代理,主代理修完后又在后台派了 2 个 `verify` 子代理做"独立验证",还为它们 TaskWait 了 2 次(消息 27、34)。内置的 verify 类型和"拿到结果要复核"的提示词共同诱发了这个行为——计划删掉 verify 类型。
-5. **墙钟的大头是提供方卡顿,不是子代理机制**:bg-3 的 1083 秒里,有 3 次模型请求流式无输出,各卡满 240 秒(`DAO_STREAM_IDLE_MS` 默认值)后才重试。另外 run.mjs 的超时只杀掉了 tsx 外壳,dao 成了孤儿,又多挂了约 10 分钟——已在 b944c8d 修复。
+5. **墙钟的大头是提供方卡顿,不是子代理机制**:bg-3 的 1083 秒里,有 3 次模型请求流式无输出,各卡满 240 秒(`ANVIL_STREAM_IDLE_MS` 默认值)后才重试。另外 run.mjs 的超时只杀掉了 tsx 外壳,anvil 成了孤儿,又多挂了约 10 分钟——已在 b944c8d 修复。
 6. Bash 里的 `sleep` 轮询:0 次。
 
 ## 对重构的含义

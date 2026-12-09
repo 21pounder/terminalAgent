@@ -56,7 +56,7 @@ export function isCredentialError(e: unknown): boolean {
 // 千帆冒烟测试实测发现:千帆代理层的 usage.prompt_tokens_details.cached_tokens(OpenAI 标准形状)
 // 才是真实缓存命中数,DeepSeek 原生的 prompt_cache_hit_tokens/prompt_cache_miss_tokens 这两个扁平
 // 字段千帆压根不返回——不是没有缓存(实测同前缀重复调用有 ~96% 命中),是字段名对不上,之前
-// DAO 一直把 hit 读成 0。这里做归一化:原生字段缺失但 details.cached_tokens 存在时用后者补齐,
+// ANVIL 一直把 hit 读成 0。这里做归一化:原生字段缺失但 details.cached_tokens 存在时用后者补齐,
 // 不改变已经有原生字段的响应(DeepSeek 直连不受影响)。
 function normalizeUsage(raw: Usage): Usage {
   if (raw.prompt_cache_hit_tokens !== undefined) return raw; // 已有原生字段,不覆盖
@@ -110,10 +110,10 @@ export async function* streamChat(
   // 128000 起步(2026-08-01 由 64000 再上调一档——真实撞见:adaptive-rejection-sampler
   // flash 模型复测,第一轮纯文字推导直接吐满 64000 上限才被截断,没留下任何工具调用,
   // 说明 64000 对"高频撞见需要大段代数推导/长脚本"的任务仍不够宽松;配合 loop.ts 把空响应
-  // 重试档同步上调到 256000,保持重试档相对基线的翻倍余量不塌缩)、可用 DAO_MAX_OUTPUT_TOKENS
+  // 重试档同步上调到 256000,保持重试档相对基线的翻倍余量不塌缩)、可用 ANVIL_MAX_OUTPUT_TOKENS
   // 覆盖;调用方也可用 opts.maxTokens 单次覆盖(如权限分类器这类只需要几个字的场景,虽然不设
   // 也无妨——上限只是天花板,不影响实际生成量)。
-  const maxTokens = outputLimitFor(opts.model, opts.maxTokens ?? (Number(process.env.DAO_MAX_OUTPUT_TOKENS) || 128000));
+  const maxTokens = outputLimitFor(opts.model, opts.maxTokens ?? (Number(process.env.ANVIL_MAX_OUTPUT_TOKENS) || 128000));
   // OpenAI 的推理层模型(o1 系列、gpt-5 等)把 max_tokens 参数换成了 max_completion_tokens,
   // 传旧字段名会直接 400;其余(DeepSeek/火山方舟/千帆等 OpenAI-legacy 兼容网关)仍用 max_tokens。
   const maxTokensField = /^(gpt-[56]|o1|o3|o4)/i.test(opts.model) ? "max_completion_tokens" : "max_tokens";
@@ -136,7 +136,7 @@ export async function* streamChat(
   // 4~5 万字符的大文件真实耗时 ~125s——不是网络抖动,是这类重负载任务本身就逼近旧阈值,
   // 只要某一次数据块间隔恰好越过 120s 就会被误判成"卡死"。240s 给这类任务翻倍余量,
   // 真正卡死的连接(间隔以分钟计)依然会被正常捕获,只是发现得稍慢一点。
-  const idleMs = opts.idleTimeoutMs ?? (Number(process.env.DAO_STREAM_IDLE_MS) || 240000);
+  const idleMs = opts.idleTimeoutMs ?? (Number(process.env.ANVIL_STREAM_IDLE_MS) || 240000);
   const idleErrMsg = `模型流空闲超时(${Math.round(idleMs / 1000)}s 未收到数据),已停止本回合`;
   const maxRetries = opts.maxRetries ?? 2;
   const retryDelayMs = opts.retryDelayMs ?? 600;
@@ -398,8 +398,8 @@ export async function* streamChat(
     }));
 
   // max_output_tokens 续写恢复:输出被 max_tokens 截断(finish_reason=length)、且是纯文本(无工具调用)、
-  // 非首问 → 注入"继续"补完剩余,拼接成完整回答(参考 多轮续写)。最多 DAO_MAX_CONTINUE 次。
-  const maxContinue = Number(process.env.DAO_MAX_CONTINUE) || 3;
+  // 非首问 → 注入"继续"补完剩余,拼接成完整回答(参考 多轮续写)。最多 ANVIL_MAX_CONTINUE 次。
+  const maxContinue = Number(process.env.ANVIL_MAX_CONTINUE) || 3;
   let conts = 0;
   while (finishReason === "length" && tool_calls.length === 0 && content && conts < maxContinue && !opts.signal?.aborted) {
     conts++;

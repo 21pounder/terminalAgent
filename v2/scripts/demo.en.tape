@@ -1,5 +1,5 @@
-# DAO CODE demo (English): default start -> /mode auto -> /init -> feature dev (memory-driven) -> review -> exit
-Output docs/demo-en.gif
+# ANVIL demo (English): default start -> /mode auto -> /init -> feature dev (memory-driven) -> review -> exit
+Output docs/assets/demo-en.gif
 Set Shell "zsh"
 Set FontSize 15
 Set Width 1200
@@ -13,7 +13,7 @@ Type "cd /tmp/dde && clear"
 Enter
 Show
 
-Type "dao"
+Type "anvil"
 Enter
 Sleep 4s
 Type "/mode auto"

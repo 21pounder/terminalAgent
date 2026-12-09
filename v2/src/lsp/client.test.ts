@@ -25,7 +25,7 @@ describe.skipIf(process.env.CI === "1")("LspClient(真实 typescript-language-se
   });
 
   it("definition:在调用处(第4行 greet)跳到定义处(第1行)", async () => {
-    // "export const msg = greet(\"dao\");" —— g 在第 20 个字符(1-based)。
+    // "export const msg = greet(\"anvil\");" —— g 在第 20 个字符(1-based)。
     const out = await client.definition(FILE, 4, 20);
     expect(out).toContain("sample.ts:1:");
   }, 30000);

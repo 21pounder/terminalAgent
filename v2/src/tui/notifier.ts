@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 
 // P3-63 桌面通知:长任务/回合完成时弹系统通知(你走开了也能知道)。best-effort,无 GUI/binary 静默失败。
-// DAO_NO_NOTIFY=1 关闭。
+// ANVIL_NO_NOTIFY=1 关闭。
 
 // TERM_PROGRAM → 常见终端应用的 macOS bundle id,给 terminal-notifier 的 -activate 用,让点击通知
 // 精确聚焦回你实际在用的那个终端。
@@ -28,7 +28,7 @@ export function notify(
   opts?: { exec?: typeof execFile; env?: NodeJS.ProcessEnv; platform?: NodeJS.Platform },
 ): void {
   const env = opts?.env ?? process.env;
-  if (env.DAO_NO_NOTIFY === "1") return;
+  if (env.ANVIL_NO_NOTIFY === "1") return;
   const exec = opts?.exec ?? execFile;
   const platform = opts?.platform ?? process.platform;
   const cb = () => {}; // 忽略一切错误

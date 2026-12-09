@@ -4,7 +4,7 @@
 // 真实卡点:model-extraction-relu-logits 在 pro+default 赛道两次独立失败
 // (jobs-pro-default/pro-2048mb-0802/model-extraction-relu-logits__2SZyhky 和
 // jobs-pro-default/remain-2048mb-0803/model-extraction-relu-logits__dZEHuN6)都涉及同一个
-// 根因家族:DAO 用 Read 工具看到 /app/forward.py 明文暴露的 A1/b1/A2/b2(seed=0,20个隐藏
+// 根因家族:ANVIL 用 Read 工具看到 /app/forward.py 明文暴露的 A1/b1/A2/b2(seed=0,20个隐藏
 // 神经元,尺度0.1),把参数(线搜索范围、聚类阈值)按这个具体网络调,并且自检时
 // `from forward import A1 as true_A1` 直接拿这份明文真值做对比。但官方验收脚本会在跑
 // steal.py 之前静默把 forward.py 整个替换成一个新网络(seed=5,30个神经元,尺度0.3,

@@ -2,7 +2,7 @@
 // (真实推理原文里明确列出"autotune: fastText can auto-tune hyperparameters",甚至说出
 // "Actually, let me use autotune or just train with reasonable params"),但最终选择先手动
 // 训练几组自己猜的超参,直到约53分钟(60分钟预算)才真正用上 autotune——由 jobs/train-fasttext/
-// verify-0723 真实数据确认(dao_stdout.txt 145-179行)。
+// verify-0723 真实数据确认(anvil_stdout.txt 145-179行)。
 //
 // 本脚本把这段真实推理原样喂回给模型本身,问它当时为什么没有直接选 autotune。
 //
@@ -25,7 +25,7 @@ const systemPrompt = buildSystemPrompt({
   interactive: false,
 });
 
-// 真实推理原文(dao_stdout.txt 145-179行,逐字保留):
+// 真实推理原文(anvil_stdout.txt 145-179行,逐字保留):
 const REAL_REASONING =
   `fastText parameters that affect model size and accuracy:\n` +
   `- dim: vector dimension (default 100). Smaller dim = smaller model.\n` +

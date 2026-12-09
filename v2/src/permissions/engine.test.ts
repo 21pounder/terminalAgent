@@ -7,8 +7,8 @@ import { decide, rememberKey, matchesIfClause, type DecideParams } from "./engin
 let root: string;
 let other: string;
 beforeAll(() => {
-  root = fs.realpathSync(fs.mkdtempSync(path.join(os.homedir(), ".dao-engine-test-ws-")));
-  other = fs.realpathSync(fs.mkdtempSync(path.join(os.homedir(), ".dao-engine-test-other-")));
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.homedir(), ".anvil-engine-test-ws-")));
+  other = fs.realpathSync(fs.mkdtempSync(path.join(os.homedir(), ".anvil-engine-test-other-")));
   fs.mkdirSync(path.join(other, "repo", ".git"), { recursive: true });
   fs.mkdirSync(path.join(other, "repo", "src"), { recursive: true });
 });

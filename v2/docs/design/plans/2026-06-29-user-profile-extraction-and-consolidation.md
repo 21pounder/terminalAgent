@@ -12,7 +12,7 @@
 
 - 语言 TypeScript,源码 import 必须带 `.js` 后缀(ESM);注释用中文,匹配现有风格。
 - 不增加 LLM 调用数到主回路:提取仍是 REFLECT_TAIL 一次;合并 pass 是启动期低频、三作用域各自 gated。
-- 合并模型默认主模型:`process.env.DAO_CONSOLIDATE_MODEL || cfg.model`(dao-code 无单独便宜档,distill 本身就走主模型 v4 pro;provider 安全,不硬编码 deepseek-v4-flash)。
+- 合并模型默认主模型:`process.env.ANVIL_CONSOLIDATE_MODEL || cfg.model`(anvil 无单独便宜档,distill 本身就走主模型 v4 pro;provider 安全,不硬编码 deepseek-v4-flash)。
 - 被并源一律 **supersede 软删**(`status: superseded` + `supersededBy`,`validUntil = today`),不硬删。
 - git commit message 不加任何 AI 署名。
 - 每个 Task 结束:`npx tsc --noEmit -p tsconfig.json` 干净 + 相关 vitest 绿。
@@ -725,8 +725,8 @@ import { maybeConsolidate } from "./memory/consolidate.js";
 
 ```ts
   // 启动期合并 pass:GC 后、注入算定前。三作用域各自 gated(天数+条数),失败不影响启动。
-  if (process.env.DAO_NO_MEMORY !== "1" && !argvPrompt) {
-    const consolModel = process.env.DAO_CONSOLIDATE_MODEL || cfg.model;
+  if (process.env.ANVIL_NO_MEMORY !== "1" && !argvPrompt) {
+    const consolModel = process.env.ANVIL_CONSOLIDATE_MODEL || cfg.model;
     const now = Date.now();
     const common = { today, now, streamChat, config: { baseUrl: cfg.baseUrl, apiKey: cfg.apiKey }, model: consolModel,
       onAudit: (e: { scope: string; groups: number; superseded: number; reasons: string[] }) => memoryAudit.consolidated(e) };
@@ -745,7 +745,7 @@ Expected: tsc 无输出;全部测试绿。
 
 - [ ] **Step 4: 手动冒烟(可选但建议)**
 
-构造一个 ≥12 条 user 记忆、`.last-consolidation` 不存在的临时 home,设 `DAO_CONSOLIDATE_MODEL` 指向可用模型,启动一次,确认:`~/.dao/memory` 出现合并、`.last-consolidation` 写入、`memory-trace.jsonl` 有 `consolidated` 行。
+构造一个 ≥12 条 user 记忆、`.last-consolidation` 不存在的临时 home,设 `ANVIL_CONSOLIDATE_MODEL` 指向可用模型,启动一次,确认:`~/.anvil/memory` 出现合并、`.last-consolidation` 写入、`memory-trace.jsonl` 有 `consolidated` 行。
 
 - [ ] **Step 5: Commit**
 

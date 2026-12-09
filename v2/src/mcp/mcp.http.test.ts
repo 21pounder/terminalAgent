@@ -10,7 +10,7 @@ import { startMgr } from "./__fixtures__/start-mgr.js";
 
 const ctx = {} as ToolContext;
 
-// 进程内起一个 Streamable HTTP 的 MCP server,返回其 url 与关闭器。用来测 dao 的 HTTP 传输路径(真往返)。
+// 进程内起一个 Streamable HTTP 的 MCP server,返回其 url 与关闭器。用来测 anvil 的 HTTP 传输路径(真往返)。
 async function startHttpMcp(): Promise<{ url: string; close: () => Promise<void> }> {
   const server = new McpServer({ name: "http-fake", version: "0.0.1" });
   server.registerTool(

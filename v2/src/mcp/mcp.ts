@@ -10,9 +10,10 @@ import { ElicitRequestSchema, ToolListChangedNotificationSchema } from "@modelco
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { Tool } from "../tools/types.js";
 import type { ToolRegistry } from "../tools/registry.js";
+import { VERSION } from "../version.js";
 
 // MCP(Model Context Protocol)集成:连配置里的 MCP server,发现其工具/资源/提示并注册进工具表,
-// 让 dao 能用生态里的 MCP server(GitHub/DB/浏览器等)。配置 .dao/mcp.json(Claude Desktop 同格式):
+// 让 anvil 能用生态里的 MCP server(GitHub/DB/浏览器等)。配置 .anvil/mcp.json(Claude Desktop 同格式):
 //   stdio:{ "github": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"], "env": {...} } }
 //   http :{ "remote": { "type": "http", "url": "https://…/mcp", "headers": { "Authorization": "Bearer …" } } }
 //   sse  :{ "remote": { "type": "sse",  "url": "https://…/sse" } }
@@ -44,7 +45,7 @@ export async function loadMcpConfig(files: string[]): Promise<McpConfig> {
   return { mcpServers: servers };
 }
 
-// elicitation:server 中途要用户提供结构化输入。dao 把它转给 onElicit 回调(接 ask 层);未提供则婉拒。
+// elicitation:server 中途要用户提供结构化输入。anvil 把它转给 onElicit 回调(接 ask 层);未提供则婉拒。
 export interface ElicitResponse {
   action: "accept" | "decline" | "cancel";
   content?: Record<string, unknown>;
@@ -111,7 +112,7 @@ export function unpackPrompt(res: unknown): string {
   return lines.join("\n").trim() || "(空模板)";
 }
 
-// disabled 状态持久化文件路径(~/.dao/mcp_state.json)。
+// disabled 状态持久化文件路径(~/.anvil/mcp_state.json)。
 async function loadDisabledSet(file: string): Promise<Set<string>> {
   try {
     const raw = JSON.parse(await fs.readFile(file, "utf8")) as { disabled?: string[] };
@@ -120,7 +121,7 @@ async function loadDisabledSet(file: string): Promise<Set<string>> {
 }
 async function saveDisabledSet(file: string, set: Set<string>): Promise<void> {
   try {
-    await fs.mkdir(path.dirname(file), { recursive: true }); // 全新环境 ~/.dao 可能还不存在
+    await fs.mkdir(path.dirname(file), { recursive: true }); // 全新环境 ~/.anvil 可能还不存在
     await fs.writeFile(file, JSON.stringify({ disabled: [...set] }, null, 2));
   } catch { /* 写不了就算了 */ }
 }
@@ -166,7 +167,7 @@ export class McpManager {
     this.registry = registry;
     this.config = config;
     this.onElicit = opts?.onElicit;
-    this.disabledFile = opts?.disabledFile ?? path.join(process.env.HOME ?? "", ".dao", "mcp_state.json");
+    this.disabledFile = opts?.disabledFile ?? path.join(process.env.HOME ?? "", ".anvil", "mcp_state.json");
   }
 
   /** 已连接的 server 数 */
@@ -199,7 +200,7 @@ export class McpManager {
   }
 
   private async makeClient(sc: McpServerConfig): Promise<Client> {
-    const client = new Client({ name: "dao-code", version: "0.1.1" }, { capabilities: { elicitation: {} } });
+    const client = new Client({ name: "anvil", version: VERSION }, { capabilities: { elicitation: {} } });
     if (this.onElicit) {
       const onElicit = this.onElicit;
       client.setRequestHandler(ElicitRequestSchema, async (req) => {
@@ -253,7 +254,7 @@ export class McpManager {
     }
   }
 
-  // 为一个 server 构建 dao 工具(原生 tools + 按能力合成的 resource/prompt 工具)。
+  // 为一个 server 构建 anvil 工具(原生 tools + 按能力合成的 resource/prompt 工具)。
   private async buildTools(h: Holder): Promise<Tool[]> {
     const server = h.name;
     const caps = h.client.getServerCapabilities();

@@ -54,7 +54,7 @@ describe("Onboarding state machine", () => {
     stdin.write("sk-x"); await delay(); stdin.write(ENTER); await delay(200); // key 校验通过 → persist 抛错
     await waitForCall(onFinish);
     expect(onFinish).toHaveBeenCalledWith(null);        // 不冻屏:干净退出
-    expect(lastFrame()).toContain("disk full");         // 朱砂错误行可见
+    expect(lastFrame()).toContain("disk full");         // 错误提示可见
   }, 30000);
   it("finishTrust rejecting (writeLang) → shows error + onFinish(null)", async () => {
     const onFinish = vi.fn();

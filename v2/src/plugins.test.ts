@@ -6,8 +6,8 @@ import { loadPlugins, installPlugin, removePlugin, pluginComponentDirs } from ".
 
 let root: string, src: string;
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "dao-plugins-"));
-  src = await fs.mkdtemp(path.join(os.tmpdir(), "dao-plugsrc-"));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-plugins-"));
+  src = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-plugsrc-"));
 });
 afterEach(async () => {
   await fs.rm(root, { recursive: true, force: true });

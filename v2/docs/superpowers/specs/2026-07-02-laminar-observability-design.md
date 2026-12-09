@@ -1,21 +1,21 @@
-# 用 Laminar 观测 DAO 运行 —— 设计文档
+# 用 Laminar 观测 ANVIL 运行 —— 设计文档
 
 日期:2026-07-02
 状态:设计已定,待实现
 
 ## 目标
 
-用自托管的 [Laminar](https://laminar.sh)(本地 Docker)对 DAO 做**全链路 trace**:
+用自托管的 [Laminar](https://laminar.sh)(本地 Docker)对 ANVIL 做**全链路 trace**:
 一次用户请求 → 每次模型调用 → 每个工具执行 → 子代理回合 → 记忆
 reflect/distill/consolidate,形成可在 Laminar UI 里下钻的调用树,附带
 model / token / cache 命中 / 时延 等指标。
 
 ## 关键前提(决定整体做法)
 
-DAO 通过**单一原语** `streamChat()`(`src/client/client.ts`)对 DeepSeek 的
+ANVIL 通过**单一原语** `streamChat()`(`src/client/client.ts`)对 DeepSeek 的
 `/chat/completions` 发起 **raw `fetch`**,不经 OpenAI/Anthropic/Vercel-AI 任何 SDK。
 
-因此 Laminar 招牌的"1 行自动埋点"**抓不到 DAO**——它只 hook 已知 LLM SDK。
+因此 Laminar 招牌的"1 行自动埋点"**抓不到 ANVIL**——它只 hook 已知 LLM SDK。
 本设计走**手动埋点**(`Laminar.initialize()` + `observe()` / 手动 span)。
 
 好消息:`streamChat` / `runTurn` / `executeToolCalls` 三者都通过 `deps.xxx`
@@ -30,7 +30,7 @@ DAO 通过**单一原语** `streamChat()`(`src/client/client.ts`)对 DeepSeek �
 | 后端 | 本地 Docker 自托管,数据不出机器 |
 | 埋点架构 | 方案 A:组合根统一包装,新增 `src/obs/`,核心文件不动 |
 | 依赖方式 | `optionalDependencies` + `await import()` 动态加载 |
-| 开关 | CLI flag `dao --obs`(主),默认关闭;未开=noop 零开销。密钥/地址走 env(`LMNR_PROJECT_API_KEY` / `LMNR_BASE_URL`) |
+| 开关 | CLI flag `anvil --obs`(主),默认关闭;未开=noop 零开销。密钥/地址走 env(`LMNR_PROJECT_API_KEY` / `LMNR_BASE_URL`) |
 
 ## 权威 API(已从 lmnr-ts 源码核实)
 
@@ -55,14 +55,14 @@ DAO 通过**单一原语** `streamChat()`(`src/client/client.ts`)对 DeepSeek �
 src/obs/
   init.ts    // initObs(): 动态 import + Laminar.initialize + 注册退出 flush;未开则 noop
   wrap.ts    // wrapStreamChat / wrapRunTurn / wrapToolExec
-  attrs.ts   // DAO Usage → LaminarAttributes 映射(含 cache 命中标记)
+  attrs.ts   // ANVIL Usage → LaminarAttributes 映射(含 cache 命中标记)
   index.ts   // 统一导出;所有导出在未初始化时降级为 noop/透传
 ```
 
 设计边界:
 - `init.ts`:只负责"起没起、往哪送、退出 flush"。对外暴露 `isObsOn()`。
 - `wrap.ts`:三个纯包装器,输入原函数、输出同签名函数;`--obs` 未开时(`isObsOn()` 为 false)**原样返回入参函数**。
-- `attrs.ts`:把 DAO 的 `Usage`(现成 `onUsage` 回调的类型)翻译成 Laminar 属性对象,单元可测,无副作用。
+- `attrs.ts`:把 ANVIL 的 `Usage`(现成 `onUsage` 回调的类型)翻译成 Laminar 属性对象,单元可测,无副作用。
 - 三者都不 import 核心 loop/client,仅被 `index.ts`(组合根)调用 → 无循环依赖。
 
 ### 初始化与开关(`src/index.ts` 启动最早处)
@@ -149,13 +149,13 @@ export function wrapStreamChat(inner) {
 
 ### 退出 flush(TUI 长驻,必须)
 
-DAO 是 Ink 长驻进程,span 批量导出。进程正常退出 / SIGINT(ESC 退出)时
+ANVIL 是 Ink 长驻进程,span 批量导出。进程正常退出 / SIGINT(ESC 退出)时
 必须 `await Laminar.flush()`,否则最后一批 trace 丢。挂到现有退出清理路径
 (`registerExitFlush`),不新造退出机制。
 
 ### Bun `--compile` 风险与对策
 
-`@lmnr-ai/lmnr` 依赖大量 OTel Node 专有能力,`bun build --compile`(DAO 的
+`@lmnr-ai/lmnr` 依赖大量 OTel Node 专有能力,`bun build --compile`(ANVIL 的
 `bundle` 脚本)可能打不进去。
 
 对策:
@@ -176,7 +176,7 @@ docker compose up -d
 - 前端 UI:`http://localhost:5667` —— 注册账号、建 project、拿 project API key
 - ingest / API:`8000`(HTTP)、`8001`(gRPC)
 
-配置 DAO(密钥设一次,`--obs` 想看就加):
+配置 ANVIL(密钥设一次,`--obs` 想看就加):
 ```bash
 export LMNR_PROJECT_API_KEY=<从 localhost:5667 project settings 复制>
 export LMNR_BASE_URL=http://localhost   # 可选,默认即此
@@ -191,7 +191,7 @@ npm run dev -- --obs "帮我重构这个函数"   # 开发路径(推荐,确定�
 ## 错误处理
 
 - lmnr import 失败(未装 optionalDependency)→ `initObs()` catch 后走 noop,打一行 warn,不崩主流程。
-- Laminar 初始化/发送失败 → 不得影响 DAO 正常运行;观测是旁路,永远不阻塞主链路。
+- Laminar 初始化/发送失败 → 不得影响 ANVIL 正常运行;观测是旁路,永远不阻塞主链路。
 - flush 超时 → 设上限(如 2s),超时放弃,不卡退出。
 
 ## 测试策略
@@ -201,7 +201,7 @@ npm run dev -- --obs "帮我重构这个函数"   # 开发路径(推荐,确定�
   - `wrapToolExec` 每工具一个 span,名 `tool.<name>`。
   - `--obs` 未开(isObsOn=false)→ 包装器**原样返回**入参函数,零 Laminar 调用。
 - `src/obs/attrs.test.ts`:Usage → 属性映射(含 cache 命中标记)。
-- 不接真实 Laminar 后端做单测;真实后端联通作为手动验收(docker 起后跑一次 dao,UI 看到 trace)。
+- 不接真实 Laminar 后端做单测;真实后端联通作为手动验收(docker 起后跑一次 anvil,UI 看到 trace)。
 
 ## YAGNI(明确不做)
 
@@ -212,6 +212,6 @@ npm run dev -- --obs "帮我重构这个函数"   # 开发路径(推荐,确定�
 
 ## 未决/后续
 
-- ~~bun `--compile` 能否携带 lmnr~~ **已验证(2026-07-02,scenario 1=支持)**:`npm run bundle` 成功(2004 modules,含 `@lmnr-ai/lmnr` + `@opentelemetry/*`);编译二进制 `./dao --obs` 设 `LMNR_PROJECT_API_KEY` 后 `Laminar.initialize()` 无报错、lmnr 正常加载。即**二进制路径也支持观测**,不限 dev/node。端到端出 trace 仍需后端联通复核(Step 8)。
+- ~~bun `--compile` 能否携带 lmnr~~ **已验证(2026-07-02,scenario 1=支持)**:`npm run bundle` 成功(2004 modules,含 `@lmnr-ai/lmnr` + `@opentelemetry/*`);编译二进制 `./anvil --obs` 设 `LMNR_PROJECT_API_KEY` 后 `Laminar.initialize()` 无报错、lmnr 正常加载。即**二进制路径也支持观测**,不限 dev/node。端到端出 trace 仍需后端联通复核(Step 8)。
 - Minor(待优化):`Laminar.initialize()` 在 `projectApiKey` 为空时会**自己抛错**,被 init.ts 的 catch 降级(旁路铁律成立),但导致 init.ts 里「未设 LMNR_PROJECT_API_KEY」友好提示不可达、被 lmnr 冗长报错取代。可改为在 initialize 前先查 key:无 key 则打友好提示并跳过初始化。
 - Minor(final triage 遗留):组合根 `as unknown as Parameters<typeof wrapToolExec>[0]` cast(更干净解=wrap.ts 的 `ToolExecFn` 三个 `unknown` 换成 type-only import 的 `ToolRegistry`/`ToolContext`/`ApprovalGate`);cache 命中当前写成 association property 而非 span tag,待 UI 目视确认呈现。

@@ -17,7 +17,7 @@
 // - 结果:comp.c编译通过、compressed size 2382字节达标,但comp|decomp管道段错误——
 //   encoder的贪心/单点low实现在多步renorm后与decoder的真实状态发生偏移,decomp读到
 //   垃圾bit序列,get_integer解出的offset/length是垃圾值,`z = Q - garbage_offset - 1`
-//   导致越界指针,拷贝时段错误。会话在调试这个segfault时耗尽预算(3301行dao_stdout只
+//   导致越界指针,拷贝时段错误。会话在调试这个segfault时耗尽预算(3301行anvil_stdout只
 //   落了24条消息,末尾停在检查comp.log/decomp.log)。
 //
 // 三层递进,后一层才揭示参考答案A(oracle-guided binary search),不让模型在第0层就看到。
@@ -33,8 +33,8 @@ const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
 const STATE_PATH =
-  "/Users/huaruoxu/ClaudeProject/dao-code/evals/terminal-bench/jobs/retest-missingdep-write-compressor-0728/" +
-  "write-compressor__jmZnjdr/agent/dao_snapshot/.dao/sessions/20260728-091510-zqbg/state.json";
+  "evals/terminal-bench/jobs/retest-missingdep-write-compressor-0728/" +
+  "write-compressor__jmZnjdr/agent/anvil_snapshot/.anvil/sessions/20260728-091510-zqbg/state.json";
 
 const state = JSON.parse(await fs.readFile(STATE_PATH, "utf8")) as { messages: ChatMessage[] };
 const systemPrompt = state.messages[0]!.content as string;

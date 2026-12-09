@@ -37,7 +37,7 @@ describe("repairToolPairs", () => {
 
 describe("续写时未闭合的 tool_call", () => {
   let base: string;
-  beforeEach(() => { base = mkdtempSync(path.join(os.tmpdir(), "dao-recover-")); setLang("zh"); });
+  beforeEach(() => { base = mkdtempSync(path.join(os.tmpdir(), "anvil-recover-")); setLang("zh"); });
   afterEach(() => { rmSync(base, { recursive: true, force: true }); setLang("en"); });
 
   it("崩溃前只落盘了助手的 tool_call:续写时补一条\"结果未知,先核实\"", () => {

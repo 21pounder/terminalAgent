@@ -46,9 +46,9 @@ describe("cache_audit sink", () => {
     expect(ev[2]!.changed).toEqual([]); // main 的 sys 没变,不受中间 sub 的 SUB 影响
   });
 
-  it("DAO_CACHE_AUDIT=0 produces a no-op sink (no file written)", () => {
+  it("ANVIL_CACHE_AUDIT=0 produces a no-op sink (no file written)", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "ca-"));
-    const sink = createCacheAuditSink(dir, { DAO_CACHE_AUDIT: "0" });
+    const sink = createCacheAuditSink(dir, { ANVIL_CACHE_AUDIT: "0" });
     sink.record({ agent: "main", depth: 0, turn: 0, model: "pro", usage: usage(1000, 900), sys: "S", tools: "T", tail: "" });
     expect(existsSync(path.join(dir, "cache.jsonl"))).toBe(false);
   });

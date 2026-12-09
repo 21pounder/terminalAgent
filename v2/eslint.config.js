@@ -5,7 +5,7 @@ import globals from "globals";
 
 // 务实配置:抓真问题(未用变量/不可达/重复 case…),但不强加风格、不为既有代码大改而设噪音规则。
 export default tseslint.config(
-  { ignores: ["dist/**", "dao", "evals/**", "scripts/**", "**/*.config.js", "**/*.config.ts", "node_modules/**"] },
+  { ignores: ["dist/**", "anvil", "evals/**", "scripts/**", "**/*.config.js", "**/*.config.ts", "node_modules/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

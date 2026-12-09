@@ -34,7 +34,7 @@ export interface RunAgentParams {
   availableTools?: ToolRegistry;
   /** 任务描述(持久化用) */
   description?: string;
-  /** 项目指令原文(CLAUDE.md/DAO.md/AGENTS.md + 用户级),不是主代理的整份系统提示词;
+  /** 项目指令原文(CLAUDE.md/ANVIL.md/AGENTS.md + 用户级),不是主代理的整份系统提示词;
    *  agentDef.omitClaudeMd!==true 时作为独立段落拼进子代理 system prompt(explore 不拼)。 */
   projectInstructions?: string;
   /** 每条消息回调(活性检测用) */
@@ -154,7 +154,7 @@ export async function* runAgent(params: RunAgentParams): AsyncGenerator<ChatMess
   const own = agentDef.source === "built-in" ? agentDef.getSystemPrompt({ toolUseContext }) : agentDef.getSystemPrompt();
   let agentSystemPrompt = agentDef.omitClaudeMd || !projectInstructions
     ? own
-    : `${own}\n\n# 项目指令(CLAUDE.md / DAO.md 等)\n${projectInstructions}`;
+    : `${own}\n\n# 项目指令(CLAUDE.md / ANVIL.md 等)\n${projectInstructions}`;
 
   // 环境信息追加(参考 enhanceSystemPromptWithEnvDetails):子代理需要知道 cwd/platform/工具列表,
   // 否则它不知道自己在哪个目录、用什么命令。

@@ -9,7 +9,7 @@
 // 参数不是回避的理由。
 //
 // 本脚本 A/B 对比:对照组(当前真实系统提示词,不改)vs 实验组(第108行后追加候选措辞),
-// 用同一个真实决策点(dao_stdout.txt 145-179行原文,逐字保留)重放,看模型是否更倾向直接
+// 用同一个真实决策点(anvil_stdout.txt 145-179行原文,逐字保留)重放,看模型是否更倾向直接
 // 调用/研究 autotune,而不是"let me just train a baseline"式手动试错。各采样3次。
 //
 // 跑法: VOLCENGINE_API_KEY=... npx tsx scripts/verify-autotune-preference.ts

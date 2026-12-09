@@ -1,8 +1,8 @@
 # 火山引擎 coding plan provider — 设计定稿(子项目 C)
 
-> 给 DAO 接火山方舟 Coding Plan:新增 `volcengine` provider。**关键事实**:火山 coding plan 的 Model Name 列表里 DeepSeek 两档的精确串就是 `deepseek-v4-pro` / `deepseek-v4-flash`——与 DAO 现用串**完全一致**,唯一区别是 `baseUrl`。因此**无需任何模型映射/分档表**,client/协议零改动(OpenAI 兼容)。
+> 给 ANVIL 接火山方舟 Coding Plan:新增 `volcengine` provider。**关键事实**:火山 coding plan 的 Model Name 列表里 DeepSeek 两档的精确串就是 `deepseek-v4-pro` / `deepseek-v4-flash`——与 ANVIL 现用串**完全一致**,唯一区别是 `baseUrl`。因此**无需任何模型映射/分档表**,client/协议零改动(OpenAI 兼容)。
 
-定稿日期 2026-06-28。这是「初次登录重做 + 英文支持 + 火山引擎」三件套里的**子项目 C**,推进顺序 **C→B→A**(C 最小、可独立实测,先降风险;B=i18n 展示层;A=道家 onboarding 整合层,依赖 B/C)。
+定稿日期 2026-06-28。这是「初次登录重做 + 英文支持 + 火山引擎」三件套里的**子项目 C**,推进顺序 **C→B→A**(C 最小、可独立实测,先降风险;B=i18n 展示层;A=首启向导 整合层,依赖 B/C)。
 
 ---
 
@@ -15,9 +15,9 @@
 用户要支持火山方舟 Coding Plan,**仅需 DeepSeek 的 v4 pro 与 flash 两档**,coding plan 里其它模型(Doubao/GLM/Kimi/MiniMax)不支持。
 
 调研(2026-06,以火山官方文档「模型配置」页截图为准):
-- **协议**:coding plan OpenAI 兼容 base `https://ark.cn-beijing.volces.com/api/coding/v3`。DAO 的 client 是 `${baseUrl}/chat/completions` + `Authorization: Bearer`,**正好对上,协议层零改动**。
-- **模型(已用官方文档截图确认)**:coding plan「配置 Model Name」支持列表含 `deepseek-v4-pro` 与 `deepseek-v4-flash`(并支持全小写)。**这两个串与 DAO 现用的完全相同**(DAO 对 `api.deepseek.com` 也用这两个串)。另有 `ark-code-latest` 作为"控制台里切 latest"的别名,本子项目不用。
-- **关键推论**:DeepSeek 与火山,DAO 用到的模型串**一字不差**。切 provider = **只换 baseUrl + key**。之前担心的"火山无 flash 档 / id 不同"已被截图证伪。
+- **协议**:coding plan OpenAI 兼容 base `https://ark.cn-beijing.volces.com/api/coding/v3`。ANVIL 的 client 是 `${baseUrl}/chat/completions` + `Authorization: Bearer`,**正好对上,协议层零改动**。
+- **模型(已用官方文档截图确认)**:coding plan「配置 Model Name」支持列表含 `deepseek-v4-pro` 与 `deepseek-v4-flash`(并支持全小写)。**这两个串与 ANVIL 现用的完全相同**(ANVIL 对 `api.deepseek.com` 也用这两个串)。另有 `ark-code-latest` 作为"控制台里切 latest"的别名,本子项目不用。
+- **关键推论**:DeepSeek 与火山,ANVIL 用到的模型串**一字不差**。切 provider = **只换 baseUrl + key**。之前担心的"火山无 flash 档 / id 不同"已被截图证伪。
 - **Key 来源**:火山方舟控制台 → API Key 管理页。
 - **套餐**:Lite(约 1200 次/5h、9000 次/周、18000 次/月)与 Pro(5× Lite 额度与 TPM),自然月计费,额度按 5h/周/月 周期刷新。
 
@@ -44,7 +44,7 @@ export const DEFAULTS: Record<Provider, { baseUrl: string; model: string }> = {
 
 新增 `ARK_API_KEY`(+ 可选 `ARK_BASE_URL` / `ARK_MODEL`)作为一种 env 源,与现有 `DEEPSEEK_API_KEY` 并列,解析为 `provider: "volcengine"`、baseUrl 默认 `DEFAULTS.volcengine.baseUrl`、model 默认 `DEFAULTS.volcengine.model`。来源串 `env:ARK_API_KEY` 仍显式呈现(杜绝静默计费惊吓)。
 
-> 完整首启"选 provider"的连贯交互属 A(道家 onboarding),不在 C。C 只保证火山能被配置、能跑通。
+> 完整首启"选 provider"的连贯交互属 A(首启向导),不在 C。C 只保证火山能被配置、能跑通。
 
 ### 2.3 校验探针(`src/config/validate_key.ts`)
 
@@ -58,7 +58,7 @@ export const DEFAULTS: Record<Provider, { baseUrl: string; model: string }> = {
 
 - **不引入分档表 / 模型映射层**(截图证明两边串一致)。
 - 不支持 coding plan 里 Doubao/GLM/Kimi/MiniMax 等非 DeepSeek 模型。
-- 不接 Anthropic 兼容协议路径(DAO 是 OpenAI 兼容)。
+- 不接 Anthropic 兼容协议路径(ANVIL 是 OpenAI 兼容)。
 - 不用 `ark-code-latest` 别名(直连具体 `deepseek-v4-*` 串更可控)。
 - 不引入 endpoint id(`ep-xxx`)模式——coding plan 用 model name 直连。
 - 不动 i18n / onboarding 交互(分别属 B / A)。

@@ -1,6 +1,6 @@
 # 贡献指南 / Contributing
 
-感谢参与 Dao Code!本文是上手与提 PR 的最短路径。
+感谢参与 Anvil!本文是上手与提 PR 的最短路径。
 
 ## 环境
 - Node.js **≥ 20**(见 `.nvmrc`)
@@ -8,8 +8,8 @@
 
 ## 上手
 ```bash
-git clone https://github.com/tigicion/dao-code.git
-cd dao-code
+git clone --branch v2 https://github.com/21pounder/terminalAgent.git
+cd terminalAgent/v2
 npm ci
 ```
 
@@ -21,7 +21,7 @@ npm ci
 | `npm run typecheck` | `tsc --noEmit` 类型检查 |
 | `npm run lint` | ESLint 检查 |
 | `npm run build` | 编译到 `dist/` |
-| `npm run bundle:install` | bun 编译单文件二进制并装到 `~/.local/bin/dao` |
+| `npm run bundle:install` | bun 编译单文件二进制并装到 `~/.local/bin/anvil` |
 
 ## 提交前必过(CI 也会跑)
 ```bash

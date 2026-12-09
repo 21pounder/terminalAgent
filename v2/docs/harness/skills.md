@@ -11,15 +11,15 @@
 | 文件 | 职责 |
 |---|---|
 | `src/skills/skills.ts` | 解析 frontmatter、从目录加载、`callName`(调用名)、`findSkill`(模型与用户共用的查找)、`slashMatches`(斜杠补全)、`userSkillPrompt`、`skillCatalogLines`(常驻目录行) |
-| `src/skills/registry.ts` | 开关:内置 + 磁盘技能的启用状态,持久化到 `~/.dao/skills-disabled.json`;`/skills` 文本命令、TUI 选择器、启动组装、`/context` 统计都走这里 |
+| `src/skills/registry.ts` | 开关:内置 + 磁盘技能的启用状态,持久化到 `~/.anvil/skills-disabled.json`;`/skills` 文本命令、TUI 选择器、启动组装、`/context` 统计都走这里 |
 | `src/skills/bundled.ts` | 内置技能(正文写在源码里) |
-| `src/skills/install.ts` | `dao skill add` 的安装逻辑(模型经 Bash 调用,不单设工具) |
+| `src/skills/install.ts` | `anvil skill add` 的安装逻辑(模型经 Bash 调用,不单设工具) |
 | `src/skills/skill_audit.ts` | 加载审计:每轮记录模型加载了哪个技能 |
 | `src/tools/skill.ts` | `Skill` 工具 |
 
 ## 存放与覆盖
 
-来源:内置、用户级 `~/.dao/skills/`、项目级 `.dao/skills/`(`<name>.md` 或 `<name>/SKILL.md`)、插件 `skills/`(带插件名命名空间,调用名 `插件名:slug`)。同名时后加载的覆盖先加载的,同一物理文件按 realpath 去重;同名磁盘技能覆盖内置。
+来源:内置、用户级 `~/.anvil/skills/`、项目级 `.anvil/skills/`(`<name>.md` 或 `<name>/SKILL.md`)、插件 `skills/`(带插件名命名空间,调用名 `插件名:slug`)。同名时后加载的覆盖先加载的,同一物理文件按 realpath 去重;同名磁盘技能覆盖内置。
 
 ## frontmatter
 
@@ -41,10 +41,10 @@
 
 ## 会话中途变化
 
-每条用户消息前重扫技能目录(用户、项目、已装插件的 `skills/`),`replaceDisk` 整体替换后走同一个 `syncSkills`:新增、删除、改名的技能各追加一条尾部 system 消息,系统提示不动、缓存前缀不受影响。只改描述不通知,重启后同步。正文不缓存:`Skill` 工具与 `/技能名` 每次调用都经 `readSkillBody` 现读文件,文件没了退回启动时的内容。因此 `dao skill add`、`/skillify`、手写 SKILL.md 都从下一条消息起生效。新装插件(`dao plugin add`)仍需重启。
+每条用户消息前重扫技能目录(用户、项目、已装插件的 `skills/`),`replaceDisk` 整体替换后走同一个 `syncSkills`:新增、删除、改名的技能各追加一条尾部 system 消息,系统提示不动、缓存前缀不受影响。只改描述不通知,重启后同步。正文不缓存:`Skill` 工具与 `/技能名` 每次调用都经 `readSkillBody` 现读文件,文件没了退回启动时的内容。因此 `anvil skill add`、`/skillify`、手写 SKILL.md 都从下一条消息起生效。新装插件(`anvil plugin add`)仍需重启。
 
-模型不能自行安装技能:没有安装工具,装第三方技能要经 Bash 跑 `dao skill add`,走正常审批。
+模型不能自行安装技能:没有安装工具,装第三方技能要经 Bash 跑 `anvil skill add`,走正常审批。
 
 ## 审计
 
-`<sessionDir>/skill-trace.jsonl` 记每轮加载了哪个技能,`DAO_SKILL_AUDIT=0` 关闭。只记"加载了什么",不判断"该加载没加载"。
+`<sessionDir>/skill-trace.jsonl` 记每轮加载了哪个技能,`ANVIL_SKILL_AUDIT=0` 关闭。只记"加载了什么",不判断"该加载没加载"。

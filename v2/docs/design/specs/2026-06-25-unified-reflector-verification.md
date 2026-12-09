@@ -21,7 +21,7 @@
 
 **判读**:`onTrack=false` 正确识别打转+纠正;advisory 精准点出"根因可能不在你以为的那行,别反复改同一处"——正是挑战者意图;记忆抽出。✅ 真模型 → 合法 JSON → 解析 → 过滤,全链路成立。
 
-## 2. 全链路集成验证(真实 `dao` 会话,`DAO_REFLECT_SYNC=1`)
+## 2. 全链路集成验证(真实 `anvil` 会话,`ANVIL_REFLECT_SYNC=1`)
 
 隔离 HOME/cwd,两轮对话(自我介绍 → "以后回复用中文、提交不加 AI 署名,记住")。
 
@@ -33,7 +33,7 @@
 {"kind":"reflected","ran":false,"onTrack":true,"advisoryInjected":false,"memAdded":0,"memMerged":0,"interval":2}
 ```
 
-落盘的记忆文件(`~/.dao/memory/回复用中文-提交不加ai署名.md`):
+落盘的记忆文件(`~/.anvil/memory/回复用中文-提交不加ai署名.md`):
 
 ```markdown
 ---
@@ -57,9 +57,9 @@ importance: 8
 | | 首行 | 体量 |
 |---|---|---|
 | **有记忆** | `✅ 可靠，但光有防抖不够。` | **6 行 / 288 字符** |
-| **无记忆**(`DAO_NO_MEMORY=1`) | `` `setTimeout` 做防抖在"减少请求次数"这个层面可靠，但… `` | **58 行 / 1389 字符** |
+| **无记忆**(`ANVIL_NO_MEMORY=1`) | `` `setTimeout` 做防抖在"减少请求次数"这个层面可靠，但… `` | **58 行 / 1389 字符** |
 
-跨会话偏好被自动召回 → 6 行 vs 58 行的体量差。gif:[`docs/assets/demo-reflect.gif`](../../assets/demo-reflect.gif)(逐帧核过:存储证明 / 极简✅ / 长篇对照 / 字幕干净)。
+跨会话偏好被自动召回，历史对照为 6 行与 58 行。
 
 ## 4. 观察到的 prompt 小瑕疵(待收紧,非 bug)
 
@@ -72,6 +72,6 @@ importance: 8
 
 ```bash
 DEEPSEEK_API_KEY=... npx tsx scripts/verify-reflect.ts   # §1 孤立件
-vhs scripts/demo-reflect.tape                            # §3 demo(key 放被 gitignore 的 .env)
-# §2 集成:隔离 HOME + cwd 跑真实 dao 多轮,DAO_REFLECT_SYNC=1 防后台与退出竞争,查 memory-trace.jsonl
+
+# §2 集成:隔离 HOME + cwd 跑真实 anvil 多轮,ANVIL_REFLECT_SYNC=1 防后台与退出竞争,查 memory-trace.jsonl
 ```

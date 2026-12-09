@@ -40,7 +40,7 @@ describe("ruleMatches", () => {
 });
 
 describe("toCcIdentity", () => {
-  it("DAO 工具映射到规则名 + 取匹配参数", () => {
+  it("ANVIL 工具映射到规则名 + 取匹配参数", () => {
     expect(toCcIdentity("Bash", JSON.stringify({ command: "ls" }))).toEqual({ ccTool: "Bash", value: "ls" });
     expect(toCcIdentity("mcp__s__t", "{}")).toEqual({ ccTool: "mcp__s__t", value: "" });
     expect(toCcIdentity("TodoWrite", "{}")).toBeNull();

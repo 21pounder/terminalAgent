@@ -40,7 +40,7 @@ export class LspClient {
   constructor(command: string, args: string[], private rootUri: string) {
     this.child = spawn(command, args, { stdio: "pipe" });
     // 进程/管道错误(如 dispose 杀了进程后还有排队的写入 → EPIPE)必须有监听器,否则是未捕获异常、
-    // 能直接崩掉整个 dao 进程——这里只吞掉(dispose 之后的错误无意义,之前的错误由各请求自己的
+    // 能直接崩掉整个 anvil 进程——这里只吞掉(dispose 之后的错误无意义,之前的错误由各请求自己的
     // catch/reject 表达)。
     this.child.on("error", () => {});
     this.child.stdin.on("error", () => {});
@@ -70,7 +70,7 @@ export class LspClient {
     await this.initPromise;
   }
 
-  // 打开或同步一个文档:未打开过 → didOpen;已打开但磁盘内容变了(mtime 变化,如 dao 自己编辑过)
+  // 打开或同步一个文档:未打开过 → didOpen;已打开但磁盘内容变了(mtime 变化,如 anvil 自己编辑过)
   // → didChange 全量同步(整篇内容,版本号自增)——防止 server 侧看到的还是编辑前的旧内容。
   private async ensureSynced(filePath: string): Promise<string> {
     const abs = path.resolve(filePath);

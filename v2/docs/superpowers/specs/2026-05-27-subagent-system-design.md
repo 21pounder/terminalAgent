@@ -1,10 +1,10 @@
-# DAO 子代理系统全面对齐 Claude Code 设计文档
+# ANVIL 子代理系统全面对齐 Claude Code 设计文档
 
 ## 背景
 
-DAO CODE 现有子代理系统是单文件 `agent/subagent.ts`(~80 行),`runSubagent(deps): Promise<string>` 接口,功能仅覆盖基础派发。Claude Code(CC)的子代理系统是 `tools/AgentTool/` 下 10+ 文件的完整框架,包含执行引擎、定义加载、工具过滤、恢复、Fork、Hooks、Memory、MCP、摘要、Handoff 等子系统。
+ANVIL 现有子代理系统是单文件 `agent/subagent.ts`(~80 行),`runSubagent(deps): Promise<string>` 接口,功能仅覆盖基础派发。Claude Code(CC)的子代理系统是 `tools/AgentTool/` 下 10+ 文件的完整框架,包含执行引擎、定义加载、工具过滤、恢复、Fork、Hooks、Memory、MCP、摘要、Handoff 等子系统。
 
-本设计将 DAO 子代理系统全面重写,采用平移移植方案:按 CC 文件结构 1:1 拆分,字段名/函数签名/执行流程尽可能对齐,DAO 特有逻辑(缓存审计/profile 系统/中文 prompt)保留。
+本设计将 ANVIL 子代理系统全面重写,采用平移移植方案:按 CC 文件结构 1:1 拆分,字段名/函数签名/执行流程尽可能对齐,ANVIL 特有逻辑(缓存审计/profile 系统/中文 prompt)保留。
 
 **不兼容变更**:现有 `AgentDef` 接口(5 字段)直接替换为新 schema,不做兼容映射。
 
@@ -47,7 +47,7 @@ agent/
 
 ## 2. Agent 定义模型
 
-统一 `BaseAgentDefinition`，DAO `AgentDef` 替换为完整 union 类型。
+统一 `BaseAgentDefinition`，ANVIL `AgentDef` 替换为完整 union 类型。
 
 ### 基础字段
 
@@ -68,7 +68,7 @@ export interface BaseAgentDef {
   background?: boolean;           // 强制后台运行
   isolation?: 'worktree';         // git worktree 隔离(CC 的 remote 不做)
   color?: string;                 // UI 颜色
-  omitClaudeMd?: boolean;         // 省略 DAO.md 注入(省 token,只读 agent 用)
+  omitClaudeMd?: boolean;         // 省略 ANVIL.md 注入(省 token,只读 agent 用)
   initialPrompt?: string;         // 首轮前置 prompt
   mcpServers?: AgentMcpServerSpec[];      // agent 专属 MCP 服务器
   requiredMcpServers?: string[];          // 必须可用的 MCP 名称
@@ -85,7 +85,7 @@ export interface BuiltInAgentDef extends BaseAgentDef {
   getSystemPrompt: (params: { toolUseContext: ToolContext }) => string;
 }
 
-// 自定义 agent(从 .dao/agents/*.md 加载)
+// 自定义 agent(从 .anvil/agents/*.md 加载)
 export interface CustomAgentDef extends BaseAgentDef {
   source: 'userSettings' | 'projectSettings';
   getSystemPrompt: () => string;
@@ -101,7 +101,7 @@ export interface PluginAgentDef extends BaseAgentDef {
 export type AgentDef = BuiltInAgentDef | CustomAgentDef | PluginAgentDef;
 ```
 
-### Frontmatter schema(.dao/agents/*.md)
+### Frontmatter schema(.anvil/agents/*.md)
 
 字段名与 CC 完全一致:
 
@@ -137,7 +137,7 @@ mcpServers:
 
 ### 加载优先级
 
-与 CC 一致:built-in < plugin < user(`~/.dao/agents/`) < project(`.dao/agents/`),同名后者覆盖前者。
+与 CC 一致:built-in < plugin < user(`~/.anvil/agents/`) < project(`.anvil/agents/`),同名后者覆盖前者。
 
 ### 内置 Agent
 
@@ -185,7 +185,7 @@ export async function* runAgent({
 
 #### 阶段 2:上下文构建
 - System prompt:内置 agent 用 `getSystemPrompt()` 闭包;自定义用 frontmatter content;fork 用父的 rendered prompt
-- `omitClaudeMd=true` 的 agent 省略 DAO.md 注入(Explore/Plan)
+- `omitClaudeMd=true` 的 agent 省略 ANVIL.md 注入(Explore/Plan)
 - Explore/Plan 省略 gitStatus
 - fork 路径:克隆父的 readFileState;非 fork 新建
 - 消息组装:`[...forkContextMessages, ...promptMessages]`
@@ -209,7 +209,7 @@ sub.messages = initialMessages;
 for await (const message of runTurn({ session: sub, ... })) {
   onQueryProgress?.();
   yield message;
-  // sidechain 转录持久化(逐条写 .dao/subagents/<agentId>.jsonl)
+  // sidechain 转录持久化(逐条写 .anvil/subagents/<agentId>.jsonl)
 }
 ```
 
@@ -258,14 +258,14 @@ for await (const message of runTurn({ session: sub, ... })) {
   输出: 该 agent 最终可用的工具池
 ```
 
-### DAO 工具禁用/允许清单
+### ANVIL 工具禁用/允许清单
 
 ```typescript
 // agent/agent_tools.ts
 
 // ① 所有子代理禁用
 export const ALL_AGENT_DISALLOWED_TOOLS = new Set([
-  "agent",       // 子代理不能再派子代理(DAO 与 CC 非 ant 模式一致)
+  "agent",       // 子代理不能再派子代理(ANVIL 与 CC 非 ant 模式一致)
   "ask_user",    // 子代理不能向用户提问
   "task_stop",   // 子代理不能停别的任务
 ]);
@@ -409,7 +409,7 @@ export async function runAsyncAgentLifecycle({
 逐条写入,带 agentId 和 parentUuid 链:
 
 ```
-.dao/subagents/
+.anvil/subagents/
 ├── <agentId>.jsonl          # 逐条消息(每行一条,含 uuid/parentUuid)
 ├── <agentId>.meta.json      # 元数据(agentType/description/model/worktreePath/startTime)
 ```
@@ -487,7 +487,7 @@ export function clearAgentHooks(
 - 阶段 3:注册 hooks,执行 SubagentStart,收集 additionalContext 作为 initial message 注入
 - 阶段 7(finally):执行 SubagentStop,清理 hooks
 
-复用 DAO 现有 `runHooks()` 执行机制。`PreToolUse`/`PostToolUse` 在子代理内自然生效(通过 `ctx.preToolHook`/`ctx.postToolHook` 注入)。
+复用 ANVIL 现有 `runHooks()` 执行机制。`PreToolUse`/`PostToolUse` 在子代理内自然生效(通过 `ctx.preToolHook`/`ctx.postToolHook` 注入)。
 
 ## 8. Agent Memory
 
@@ -495,14 +495,14 @@ export function clearAgentHooks(
 
 | Scope | 存储路径 | 含义 |
 |-------|---------|------|
-| `user` | `~/.dao/agents/memory/<agentType>/` | 跨项目,agent 的全局记忆 |
-| `project` | `.dao/agents/memory/<agentType>/` | 本项目内,agent 的项目记忆 |
-| `local` | `.dao/agents/memory/<agentType>/local/` | 本地(不入 git) |
+| `user` | `~/.anvil/agents/memory/<agentType>/` | 跨项目,agent 的全局记忆 |
+| `project` | `.anvil/agents/memory/<agentType>/` | 本项目内,agent 的项目记忆 |
+| `local` | `.anvil/agents/memory/<agentType>/local/` | 本地(不入 git) |
 
 ### 存储格式
 
 ```
-~/.dao/agents/memory/<agentType>/
+~/.anvil/agents/memory/<agentType>/
 ├── memory.md          # 记忆正文(agent 可读可写)
 ├── snapshot.json      # 快照(时间戳 + 内容摘要,跨项目同步用)
 ```
@@ -669,7 +669,7 @@ auto 权限模式下,子代理结束后、结果交回父代理前,用 flash 分
 
 ### 复用现有分类器
 
-DAO 已有 auto 模式分类器(`src/approval/classifier.ts`)。Handoff classifier 复用同一 flash 模型调用通道和 fail-closed 策略,区别是:现有分类器判断单个工具调用;handoff 判断整段子代理 transcript。
+ANVIL 已有 auto 模式分类器(`src/approval/classifier.ts`)。Handoff classifier 复用同一 flash 模型调用通道和 fail-closed 策略,区别是:现有分类器判断单个工具调用;handoff 判断整段子代理 transcript。
 
 ### 触发条件
 
@@ -711,7 +711,7 @@ export const FORK_AGENT: BuiltInAgentDef = {
 
 ### 与 CC 的差异
 
-| 维度 | CC | DAO |
+| 维度 | CC | ANVIL |
 |------|-----|-----|
 | 触发方式 | 省略 subagent_type(实验 gate) | `fork: true` 参数(显式) |
 | 全部异步 | 是(forceAsync) | 否,可前台可后台 |

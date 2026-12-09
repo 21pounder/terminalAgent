@@ -24,9 +24,9 @@ const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
 const STATE_PATH =
-  "/Users/huaruoxu/ClaudeProject/dao-code/evals/terminal-bench/jobs/" +
+  "evals/terminal-bench/jobs/" +
   "retest-antistall-feal-differential-cryptanalysis-0727/feal-differential-cryptanalysis__CdyHc3f/" +
-  "agent/dao_snapshot/.dao/sessions/20260728-012100-cg47/state.json";
+  "agent/anvil_snapshot/.anvil/sessions/20260728-012100-cg47/state.json";
 
 const state = JSON.parse(await fs.readFile(STATE_PATH, "utf8")) as { messages: ChatMessage[] };
 const baseMessages: ChatMessage[] = state.messages; // 8条,到"256/256确认"的tool result为止

@@ -5,22 +5,22 @@
 
 ## 1. 目标
 
-把 DAO 的 hook 子系统从"CC 的简化子集"提升为 **CC 兼容的 hook 宿主**,使得为 CC/marketplace 写的 hook(superpowers、security-guidance 等)**不改一行即可在 DAO 运行**。
+把 ANVIL 的 hook 子系统从"CC 的简化子集"提升为 **CC 兼容的 hook 宿主**,使得为 CC/marketplace 写的 hook(superpowers、security-guidance 等)**不改一行即可在 ANVIL 运行**。
 
 直接动机(已实证,见 `2026-06-16-subsystem-audit-design.md` 的 skill 审计分析):
 - superpowers 通过 **SessionStart hook 注入 `using-superpowers` bootstrap**(per-message skill 门 + 指令优先级)使 CC 的 skill 识别准确。
-- DAO 的 hook 实现与 CC **五处不兼容**(配置 schema / 输出协议 / SessionStart 不注入 / matcher 语义 / 插件环境变量),导致这套纪律从未抵达模型。
-- 顺带获得 CC 用 B 类输出搭的两项 **DAO 当前没有的能力**:`permissionDecision`(可扩展权限"最后一公里")、`updatedInput`(工具入参改写)。
+- ANVIL 的 hook 实现与 CC **五处不兼容**(配置 schema / 输出协议 / SessionStart 不注入 / matcher 语义 / 插件环境变量),导致这套纪律从未抵达模型。
+- 顺带获得 CC 用 B 类输出搭的两项 **ANVIL 当前没有的能力**:`permissionDecision`(可扩展权限"最后一公里")、`updatedInput`(工具入参改写)。
 
 ### 现状(已核实)
 - `src/hooks/hooks.ts`(81 行):扁平配置 `{matcher, command}`、原始 stdout 当 context、不解析 JSON。
 - `src/index.ts:563` SessionStart 结果**丢弃**;`:932` 仅 UserPromptSubmit 注入。
-- DAO **已加载插件 hooks**(`index.ts:552` `pluginComp.hookFiles`),但格式不认。
-- DAO **有 MCP 客户端**(`src/mcp/mcp.ts`,官方 SDK + stdio),缺 elicitation。
-- DAO 有这些 hook 事件依附的子系统:压缩、子代理、权限门、worktree、后台任务、回合循环。
+- ANVIL **已加载插件 hooks**(`index.ts:552` `pluginComp.hookFiles`),但格式不认。
+- ANVIL **有 MCP 客户端**(`src/mcp/mcp.ts`,官方 SDK + stdio),缺 elicitation。
+- ANVIL 有这些 hook 事件依附的子系统:压缩、子代理、权限门、worktree、后台任务、回合循环。
 
 ### 用户决定(范围)
-- **配置格式纯按 CC,不兼容 DAO 旧扁平格式**(现有 DAO hook 需改写为 CC 格式)。
+- **配置格式纯按 CC,不兼容 ANVIL 旧扁平格式**(现有 ANVIL hook 需改写为 CC 格式)。
 - **全部 A 类事件 + MCP Elicitation**(给现有 MCP 加);Team 类(TeammateIdle)不做。
 - **B 类输出协议全做**:additionalContext / permissionDecision / updatedInput。
 - **全 6 种 hook 类型**:command / prompt / agent / http / callback / function。
@@ -45,7 +45,7 @@
 ```
 
 ### 2.1 配置 schema(CC 嵌套格式)
-文件形如(`~/.dao/hooks.json`、项目 `.dao/hooks.json`、插件 `hooks/hooks.json`):
+文件形如(`~/.anvil/hooks.json`、项目 `.anvil/hooks.json`、插件 `hooks/hooks.json`):
 ```jsonc
 { "hooks": {
   "SessionStart": [
@@ -57,8 +57,8 @@
 ```
 - 解外层 `{"hooks": {...}}` 包(插件文件如此;裸 `{event:[...]}` 也接受以兼容简单写法)。
 - 规范化为内部 `HookSpec { event, matcher?, if?, type, command?, prompt?, url?, ..., async, timeout }`。
-- **去 DAO 旧扁平格式**:`loadHooks` 只认嵌套 `hooks[]` 结构。
-- 环境变量:运行插件 hook 时提供 `CLAUDE_PLUGIN_ROOT`(=该插件根目录)、`DAO_PLUGIN_ROOT`(别名)、`CLAUDE_PROJECT_DIR`(=workspaceRoot),保留 `DAO_HOOK_EVENT`/`DAO_TOOL_NAME`。
+- **去 ANVIL 旧扁平格式**:`loadHooks` 只认嵌套 `hooks[]` 结构。
+- 环境变量:运行插件 hook 时提供 `CLAUDE_PLUGIN_ROOT`(=该插件根目录)、`ANVIL_PLUGIN_ROOT`(别名)、`CLAUDE_PROJECT_DIR`(=workspaceRoot),保留 `ANVIL_HOOK_EVENT`/`ANVIL_TOOL_NAME`。
 
 ### 2.2 输出协议(exit code + JSON)
 - **exit 0**:stdout 尝试 JSON 解析:
@@ -74,7 +74,7 @@
 - **工具类事件**(Pre/PostToolUse、PermissionRequest、PostToolUseFailure):matcher 匹配**工具名**。
 - **SessionStart**:matcher 匹配**来源** `startup|resume|clear|compact`(runHooks 传入 source)。
 - 其余事件:无 matcher 或匹配相应维度。
-- **`if`**:权限规则语法(`Bash(git push *)` 形)匹配工具名+参数,spawn 前预过滤——复用 DAO 现有权限规则匹配器(`src/permissions/`)。
+- **`if`**:权限规则语法(`Bash(git push *)` 形)匹配工具名+参数,spawn 前预过滤——复用 ANVIL 现有权限规则匹配器(`src/permissions/`)。
 
 ### 2.4 执行类型(6 种,P1 只做 command,P3 补其余)
 | type | 执行 | 实现依赖 |
@@ -92,10 +92,10 @@
 - `src/index.ts`:**SessionStart 注入**(捕获 outcome.additionalContext → 一次性作 system 消息注入,缓存安全见 §4);UserPromptSubmit/PreToolUse additionalContext 注入;SessionStart 传 source(startup/resume/clear/compact)。
 - `src/tools/execute.ts`:PreToolUse 的 `permissionDecision` 接进裁决(在规则之后、作"最后一公里",deny>ask>allow 合成;敏感安全检查 bypass-immune 保留);`updatedInput` 在执行前替换 `tc.function.arguments`。
 - **交付**:superpowers 的 using-superpowers bootstrap 注入跑通(skill 纪律修复)、security-guidance 的 SessionStart/UserPromptSubmit/PostToolUse 跑通、permissionDecision/updatedInput 两项新能力可用。
-- **破坏性**:现有 DAO 扁平格式 hook 失效,需改写为 CC 格式(hooks 罕用、用户配置,风险低;`/doctor` 或启动给一次性提示)。
+- **破坏性**:现有 ANVIL 扁平格式 hook 失效,需改写为 CC 格式(hooks 罕用、用户配置,风险低;`/doctor` 或启动给一次性提示)。
 
 ### P2 · A 类事件铺开(依赖 P1 引擎)
-在 DAO 已有生命周期点 fire 事件并接 outcome:
+在 ANVIL 已有生命周期点 fire 事件并接 outcome:
 - **Stop / StopFailure**:主回合模型响应结束前 / API 错误结束(loop.ts 回合收尾;Stop 的 additionalContext 可注入、可用于 ralph-loop 式续跑)。
 - **PreCompact / PostCompact**:压缩前后(`runCompaction`)。
 - **SubagentStart / SubagentStop**:`runSubagent` 起止。
@@ -118,7 +118,7 @@
 
 ## 4. 缓存安全(关键约束)
 - **SessionStart additionalContext**:**一次性**注入——作为紧随系统提示后的 system 消息,整会话不变 → 进稳定前缀,第一次调用付一次 token,之后全命中。superpowers bootstrap 虽大但只付一次。
-- **UserPromptSubmit / PreToolUse / Stop additionalContext**:**追加到 `session.messages` 尾部**(append-only),不动已缓存前缀(DAO 现有 `index.ts:932` 即此模式,实测零破缓存)。
+- **UserPromptSubmit / PreToolUse / Stop additionalContext**:**追加到 `session.messages` 尾部**(append-only),不动已缓存前缀(ANVIL 现有 `index.ts:932` 即此模式,实测零破缓存)。
 - **铁律**:绝不把**逐轮变化**的内容注入**稳定前缀中段**(discovery 当年之错)。
 - 已落地的**缓存审计**(`cache.jsonl` + `/audit cache`)自动检测任何破缓存回归——实现后跑一轮带 superpowers 的会话验证 0 破。
 

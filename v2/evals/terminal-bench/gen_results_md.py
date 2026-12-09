@@ -72,7 +72,7 @@ lines = []
 lines.append("# Terminal-Bench 结果汇总")
 lines.append("")
 lines.append(f"最后更新: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-lines.append(f"DAO版本: {os.popen('git log --oneline -1').read().strip()}")
+lines.append(f"ANVIL版本: {os.popen('git log --oneline -1').read().strip()}")
 lines.append(f"二进制commit: {os.popen('git rev-parse --short HEAD').read().strip()}")
 lines.append("")
 lines.append(f"**总计 {len(results)} 题 | 通过 {len(passed)} | 未通过 {len(failed)} | 无结果 {len(no_result)}**")

@@ -6,14 +6,14 @@ let hasProjectConfig: typeof import("./trust.js").hasProjectConfig, isTrusted: t
 
 let home: string, root: string, prevTrust: string | undefined;
 beforeEach(async () => {
-  home = await fs.mkdtemp(path.join(os.tmpdir(), "dao-home-"));
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "dao-proj-"));
-  prevTrust = process.env.DAO_TRUST; delete process.env.DAO_TRUST;
+  home = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-home-"));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-proj-"));
+  prevTrust = process.env.ANVIL_TRUST; delete process.env.ANVIL_TRUST;
   vi.spyOn(os,"homedir").mockReturnValue(home);vi.resetModules();
   ({hasProjectConfig,isTrusted,addTrusted,shouldTrustProject}=await import("./trust.js"));
 });
 afterEach(async () => {
-  vi.restoreAllMocks();if (prevTrust !== undefined) process.env.DAO_TRUST = prevTrust; else delete process.env.DAO_TRUST;
+  vi.restoreAllMocks();if (prevTrust !== undefined) process.env.ANVIL_TRUST = prevTrust; else delete process.env.ANVIL_TRUST;
   await fs.rm(home, { recursive: true, force: true });
   await fs.rm(root, { recursive: true, force: true });
 });
@@ -25,8 +25,8 @@ describe("目录信任", () => {
   });
 
   it("有项目配置但未信任 → 不可信;trust 后可信", async () => {
-    await fs.mkdir(path.join(root, ".dao"), { recursive: true });
-    await fs.writeFile(path.join(root, ".dao", "hooks.json"), "{}");
+    await fs.mkdir(path.join(root, ".anvil"), { recursive: true });
+    await fs.writeFile(path.join(root, ".anvil", "hooks.json"), "{}");
     expect(hasProjectConfig(root)).toBe(true);
     expect(await isTrusted(root)).toBe(false);
     expect(await shouldTrustProject(root)).toBe(false);
@@ -35,10 +35,10 @@ describe("目录信任", () => {
     expect(await shouldTrustProject(root)).toBe(true);
   });
 
-  it("DAO_TRUST=1 → 强制可信(headless)", async () => {
-    await fs.mkdir(path.join(root, ".dao"), { recursive: true });
-    await fs.writeFile(path.join(root, ".dao", "settings.json"), "{}");
-    process.env.DAO_TRUST = "1";
+  it("ANVIL_TRUST=1 → 强制可信(headless)", async () => {
+    await fs.mkdir(path.join(root, ".anvil"), { recursive: true });
+    await fs.writeFile(path.join(root, ".anvil", "settings.json"), "{}");
+    process.env.ANVIL_TRUST = "1";
     expect(await shouldTrustProject(root)).toBe(true);
   });
 });

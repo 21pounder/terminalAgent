@@ -28,7 +28,7 @@ export function parseTodoResult(content: string): TodoItem[] {
 // 取末 n 行(流式动态区用,完成后整段会以 markdown 提交进 Static)。
 // 取字符串末尾、【软换行后】不超过 n 个可见行的部分。
 // 关键:动态区限高按【视觉行】算——一条逻辑长行在窄终端会折成 ceil(宽/列) 个视觉行。
-// 只数 \n(旧实现)会漏算软换行,长行溢出动态区 → 触发 <Static> 重画 → 整屏闪 + 太极闪现。
+// 只数 \n(旧实现)会漏算软换行,长行溢出动态区 → 触发 <Static> 重画 → 整屏闪。
 // 从末尾往回累积视觉行,够 n 即停;命中上限时行首补 "…" 提示有截断。
 export function tail(s: string, n: number, cols = 80): string {
   const w = Math.max(1, cols);

@@ -131,7 +131,7 @@ export const execShellTool = defineTool({
     description: z.string().optional().describe("一句话说明这条命令做什么"),
     background: z.boolean().optional().describe("后台运行"),
     service: z.boolean().optional().describe("配合 background:要一直运行的服务(开发服务器、数据库);构建、测试不要设"),
-    dangerouslyDisableSandbox: z.boolean().optional().describe("绕过沙箱(仅 DAO_SANDBOX=1 时有意义,确认是沙箱导致失败才用,会要求审批)"),
+    dangerouslyDisableSandbox: z.boolean().optional().describe("绕过沙箱(仅 ANVIL_SANDBOX=1 时有意义,确认是沙箱导致失败才用,会要求审批)"),
   }),
   // 参数级自检(只能收紧):隐藏 Unicode、绕过沙箱 → 强制确认。灾难命令由 permissions/hardline.ts 统一判定。
   checkPermissions: (argsJson) => {
@@ -158,7 +158,7 @@ export const execShellTool = defineTool({
           `把不依赖结果的事做完,一句话说明状态后结束回合,结果会作为新消息送达。\n` +
           `如果你确实需要等待(如等端口可用、等容器启动),用 Bash 的 background 参数起后台命令,` +
           `然后结束回合,完成后会自动唤醒你,无需重复查询。\n` +
-          `你刚才的命令等了 ${seconds} 秒--这段时间整个 dao 会话被完全阻塞,无法响应用户输入。`;
+          `你刚才的命令等了 ${seconds} 秒--这段时间整个 anvil 会话被完全阻塞,无法响应用户输入。`;
       }
     }
     if (args.service && !args.background) return "service=true 只能和 background=true 一起用(常驻服务要在后台跑)。命令未执行。";

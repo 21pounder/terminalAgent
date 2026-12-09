@@ -17,7 +17,7 @@ const shorten = (title: string) => {
 
 // 任务名在前,目录在后;标题栏很窄时也能先看到任务。命名来源由会话层决定。
 export function formatTabTitle(cwd: string, name?: string): string {
-  const project = shorten(path.basename(cwd)) || "dao";
+  const project = shorten(path.basename(cwd)) || "anvil";
   const task = shorten(name ?? "");
   return task && task !== project ? `${task} · ${project}` : project;
 }
@@ -31,7 +31,7 @@ export function createTabAttention(
 ): TabAttention {
   const enabled = stdout.isTTY === true && env.TERM !== "dumb";
   // 工作目录可以含控制字符,不能让目录名注入额外的终端指令。
-  let base = cleanTitle(title) || "dao";
+  let base = cleanTitle(title) || "anvil";
   let marked: TabAttentionKind | undefined;
   let disposed = false;
   const write = (value: string) => { if (enabled) stdout.write(value); };
@@ -53,7 +53,7 @@ export function createTabAttention(
       renderTitle();
     },
     setTitle(title) {
-      const next = cleanTitle(title) || "dao";
+      const next = cleanTitle(title) || "anvil";
       if (disposed || next === base) return;
       base = next;
       renderTitle();

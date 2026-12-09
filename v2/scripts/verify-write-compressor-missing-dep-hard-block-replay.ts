@@ -36,8 +36,8 @@ const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
 const STATE_PATH =
-  "/Users/huaruoxu/ClaudeProject/dao-code/evals/terminal-bench/jobs/retest-todowrite-write-compressor-0728/" +
-  "write-compressor__wRmYB9T/agent/dao_snapshot/.dao/sessions/20260728-081857-jy02/state.json";
+  "evals/terminal-bench/jobs/retest-todowrite-write-compressor-0728/" +
+  "write-compressor__wRmYB9T/agent/anvil_snapshot/.anvil/sessions/20260728-081857-jy02/state.json";
 
 const state = JSON.parse(await fs.readFile(STATE_PATH, "utf8")) as { messages: ChatMessage[] };
 // 到 msg28(第2次缺库报错)为止——msg0..28 共 29 条。

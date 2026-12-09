@@ -77,7 +77,7 @@ describe("runAgent 阶段接线", () => {
   ];
   it.each(definitions.map((agentDef) => ({ agentDef })))(
     "$agentDef.agentType 的模型选择:定义里写了 model 用它,否则继承主模型", async ({ agentDef }) => {
-      vi.stubEnv("DAO_EXPLORE_MODEL", "");
+      vi.stubEnv("ANVIL_EXPLORE_MODEL", "");
       try {
         const parent = "Main-Gateway-CaseSensitive";
         const expected = agentDef.agentType === "custom" ? "Custom-Pro-joybuilder" : parent;
@@ -95,8 +95,8 @@ describe("runAgent 阶段接线", () => {
     expect(query).not.toHaveBeenCalled();
   });
   it("explore 在网关中跟随当前主模型，切换模型后新任务使用新模型且保留只读工具限制", async () => {
-    const previous = process.env.DAO_EXPLORE_MODEL;
-    delete process.env.DAO_EXPLORE_MODEL;
+    const previous = process.env.ANVIL_EXPLORE_MODEL;
+    delete process.env.ANVIL_EXPLORE_MODEL;
     try {
       const pool = new ToolRegistry();
       for (const name of ["Read", "Grep", "Write", "Edit", "Agent"]) pool.register(mkTool(name));
@@ -115,8 +115,8 @@ describe("runAgent 阶段接线", () => {
         })));
       }
     } finally {
-      if (previous === undefined) delete process.env.DAO_EXPLORE_MODEL;
-      else process.env.DAO_EXPLORE_MODEL = previous;
+      if (previous === undefined) delete process.env.ANVIL_EXPLORE_MODEL;
+      else process.env.ANVIL_EXPLORE_MODEL = previous;
     }
   });
   it("非 fork 路径:system 消息不再从 session.messages 里丢失(旧 bug:整体替换丢了 Session 构造函数塞的 system)", async () => {
@@ -160,7 +160,7 @@ describe("runAgent 阶段接线", () => {
     });
     await drain(runAgent(params));
     expect(sysText.startsWith("我是通用子代理")).toBe(true);
-    const proj = sysText.indexOf("# 项目指令(CLAUDE.md / DAO.md 等)\n### CLAUDE.md @ .\n用 TypeScript");
+    const proj = sysText.indexOf("# 项目指令(CLAUDE.md / ANVIL.md 等)\n### CLAUDE.md @ .\n用 TypeScript");
     const env = sysText.indexOf("# 环境信息");
     expect(proj).toBeGreaterThan(0);
     expect(env).toBeGreaterThan(proj);
@@ -300,7 +300,7 @@ describe("runAgent 子代理权限门", () => {
     getMode: () => mode,
     getRules: () => emptyPermissions(),
     prompt: async (reqs) => { onPrompt?.(); return new Map(reqs.map((r) => [r.id, "deny" as const])); },
-    getWorkspaceRoot: () => "/tmp/dao-runagent-ws",
+    getWorkspaceRoot: () => "/tmp/anvil-runagent-ws",
     persistRule: () => {},
     persistDir: () => {},
   });

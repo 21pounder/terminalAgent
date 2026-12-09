@@ -10,7 +10,7 @@ const FAKE = fileURLToPath(new URL("./__fixtures__/fake-mcp-server.mjs", import.
 
 describe("McpManager.toggle — 持久化", () => {
   it("disabledFile 所在目录不存在时,toggle 仍能把文件写下来(不静默丢失)", async () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), "dao-mcp-mgr-"));
+    const dir = mkdtempSync(path.join(os.tmpdir(), "anvil-mcp-mgr-"));
     const disabledFile = path.join(dir, "nested", "does", "not", "exist", "mcp_state.json");
     expect(existsSync(path.dirname(disabledFile))).toBe(false);
     const registry = new ToolRegistry();
@@ -24,7 +24,7 @@ describe("McpManager.toggle — 持久化", () => {
 
 describe("McpManager.reconnect — 尊重 disabledSet", () => {
   it("对已禁用的 server 调用 reconnect,不重新连接、也不抛错,只提示先启用", async () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), "dao-mcp-mgr-"));
+    const dir = mkdtempSync(path.join(os.tmpdir(), "anvil-mcp-mgr-"));
     const disabledFile = path.join(dir, "mcp_state.json");
     const registry = new ToolRegistry();
     const mgr = new McpManager(registry, { mcpServers: { fake: { command: "node", args: [FAKE] } } }, { disabledFile });
@@ -37,7 +37,7 @@ describe("McpManager.reconnect — 尊重 disabledSet", () => {
   });
 
   it("对话正常(未禁用)的 server 调用 reconnect,行为不变,能正常重连", async () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), "dao-mcp-mgr-"));
+    const dir = mkdtempSync(path.join(os.tmpdir(), "anvil-mcp-mgr-"));
     const disabledFile = path.join(dir, "mcp_state.json");
     const registry = new ToolRegistry();
     const mgr = new McpManager(registry, { mcpServers: { fake: { command: "node", args: [FAKE] } } }, { disabledFile });
@@ -55,8 +55,8 @@ describe("McpManager.reconnect — 尊重 disabledSet", () => {
 
 describe("McpManager.connectServer — 崩溃自愈后仍可用(回归,不破坏已有能力)", () => {
   it("server 崩溃一次 -> call() 自动重连重试并成功,重连后的工具调用仍正常工作", async () => {
-    const crashFile = path.join(mkdtempSync(path.join(os.tmpdir(), "dao-mcp-mgr-crash-")), "count");
-    const dir = mkdtempSync(path.join(os.tmpdir(), "dao-mcp-mgr-"));
+    const crashFile = path.join(mkdtempSync(path.join(os.tmpdir(), "anvil-mcp-mgr-crash-")), "count");
+    const dir = mkdtempSync(path.join(os.tmpdir(), "anvil-mcp-mgr-"));
     const disabledFile = path.join(dir, "mcp_state.json");
     const registry = new ToolRegistry();
     const mgr = new McpManager(

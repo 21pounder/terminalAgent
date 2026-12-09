@@ -1,4 +1,4 @@
-// 工具选择冒烟:一组提示 → 无人值守跑 dao → 读 tool-trace.jsonl 看模型实际调用了哪些工具、几次失败。
+// 工具选择冒烟:一组提示 → 无人值守跑 anvil → 读 tool-trace.jsonl 看模型实际调用了哪些工具、几次失败。
 // 用于改工具描述/参数前后对比:首选工具命中率不降、失败调用不升、调用次数不涨。
 // 用法:node evals/tool-smoke.mjs [--label 名字] [--runs N] [--conc N]
 // 真实调用模型、产生费用。
@@ -10,7 +10,7 @@ import { exec } from "./exec.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const INDEX = path.resolve(arg("--dao", path.join(here, "..", "src", "index.ts")));
+const INDEX = path.resolve(arg("--anvil", path.join(here, "..", "src", "index.ts")));
 const RUNS = Number(arg("--runs", "2"));
 const LABEL = arg("--label", "run");
 const TIMEOUT = Number(arg("--timeout", "180000"));
@@ -40,7 +40,7 @@ const FILES = {
 };
 
 async function mkWorkspace() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "dao-toolsmoke-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-toolsmoke-"));
   for (const [f, c] of Object.entries(FILES)) {
     await fs.mkdir(path.dirname(path.join(dir, f)), { recursive: true });
     await fs.writeFile(path.join(dir, f), c);
@@ -52,7 +52,7 @@ async function mkWorkspace() {
 }
 
 async function toolCalls(dir) {
-  const root = path.join(dir, ".dao", "sessions");
+  const root = path.join(dir, ".anvil", "sessions");
   const out = [];
   for (const d of await fs.readdir(root).catch(() => [])) {
     const raw = await fs.readFile(path.join(root, d, "tool-trace.jsonl"), "utf8").catch(() => "");
@@ -70,7 +70,7 @@ async function runOne(c, rep) {
   await fs.writeFile(path.join(fakeBin, "crontab"), "#!/bin/sh\n[ \"$1\" = \"-l\" ] && exit 0\ncat > /dev/null; exit 0\n", { mode: 0o755 });
   await exec(TSX, [INDEX, c.prompt], {
     cwd: dir, timeoutMs: TIMEOUT,
-    env: { DAO_AUTO_APPROVE: "1", PATH: `${fakeBin}:${process.env.PATH}` },
+    env: { ANVIL_AUTO_APPROVE: "1", PATH: `${fakeBin}:${process.env.PATH}` },
   });
   const calls = await toolCalls(dir);
   await fs.rm(dir, { recursive: true, force: true });

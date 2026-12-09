@@ -8,7 +8,7 @@
 // 两端各试一次校准直觉。
 //
 // A/B 对比:对照组(当前真实系统提示词)vs 实验组(加候选措辞),用同一个真实决策点重放
-// (dao_stdout.txt 里 dim=50 体积估算那段推理,逐字保留,决策点之前截断),看模型下一步
+// (anvil_stdout.txt 里 dim=50 体积估算那段推理,逐字保留,决策点之前截断),看模型下一步
 // 会不会真的去试一个极小的 dim。
 //
 // 跑法: VOLCENGINE_API_KEY=... npx tsx scripts/verify-extreme-value-probe.ts

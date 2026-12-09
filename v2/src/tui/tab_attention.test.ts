@@ -4,31 +4,31 @@ import { createTabAttention, formatTabTitle } from "./tab_attention.js";
 describe("标签页提示", () => {
   it("圆点保持到确认,重复事件不叠加,退出时恢复标题和焦点模式", () => {
     const write = vi.fn();
-    const tab = createTabAttention("dao · 项目", { isTTY: true, write }, {});
-    expect(write.mock.calls.flat().join("")).toBe("\x1b[22;0t\x1b]0;dao · 项目\x1b\\\x1b[?1004h");
+    const tab = createTabAttention("anvil · 项目", { isTTY: true, write }, {});
+    expect(write.mock.calls.flat().join("")).toBe("\x1b[22;0t\x1b]0;anvil · 项目\x1b\\\x1b[?1004h");
     write.mockClear();
     tab.mark(); tab.mark();
-    expect(write.mock.calls).toEqual([["\x1b]0;🟡 dao · 项目\x1b\\"]]);
+    expect(write.mock.calls).toEqual([["\x1b]0;🟡 anvil · 项目\x1b\\"]]);
     tab.clear(); tab.clear();
-    expect(write.mock.calls.at(-1)).toEqual(["\x1b]0;dao · 项目\x1b\\"]);
+    expect(write.mock.calls.at(-1)).toEqual(["\x1b]0;anvil · 项目\x1b\\"]);
     tab.mark();
     write.mockClear();
     tab.dispose(); tab.dispose(); tab.mark(); tab.clear();
-    expect(write.mock.calls.flat().join("")).toBe("\x1b]0;dao · 项目\x1b\\\x1b[?1004l\x1b[23;0t");
+    expect(write.mock.calls.flat().join("")).toBe("\x1b]0;anvil · 项目\x1b\\\x1b[?1004l\x1b[23;0t");
   });
 
   it.each([{ isTTY: false, env: {} }, { isTTY: true, env: { TERM: "dumb" } }])("非交互输出不混入控制序列: %j", ({ isTTY, env }) => {
     const write = vi.fn();
-    const tab = createTabAttention("dao", { isTTY, write }, env);
+    const tab = createTabAttention("anvil", { isTTY, write }, env);
     tab.mark(); tab.clear(); tab.dispose();
     expect(write).not.toHaveBeenCalled();
   });
 
   it("目录名里的终端控制字符不能注入标题指令", () => {
     const write = vi.fn();
-    const tab = createTabAttention("dao\x07\n\x1b\x9c", { isTTY: true, write }, {});
+    const tab = createTabAttention("anvil\x07\n\x1b\x9c", { isTTY: true, write }, {});
     tab.mark();
-    expect(write.mock.calls.at(-1)).toEqual(["\x1b]0;🟡 dao\x1b\\"]);
+    expect(write.mock.calls.at(-1)).toEqual(["\x1b]0;🟡 anvil\x1b\\"]);
     tab.dispose();
   });
 
@@ -54,11 +54,11 @@ describe("标签页提示", () => {
   });
 
   it("任务在前目录在后,空标题回退目录,超长标题按完整字符截断且压成一行", () => {
-    expect(formatTabTitle("/a/dao-code")).toBe("dao-code");
-    expect(formatTabTitle("/a/dao-code", "修复登录超时")).toBe("修复登录超时 · dao-code");
-    expect(formatTabTitle("/a/dao-code", " \n ")).toBe("dao-code");
-    expect(formatTabTitle("/a/dao-code", "dao-code")).toBe("dao-code");
-    expect(formatTabTitle("/a/dao-code", "修复\n\t登录\x1b\x07")).toBe("修复 登录 · dao-code");
-    expect(formatTabTitle("/a/dao-code", "🟢".repeat(25))).toBe("🟢".repeat(24) + "… · dao-code");
+    expect(formatTabTitle("/a/anvil")).toBe("anvil");
+    expect(formatTabTitle("/a/anvil", "修复登录超时")).toBe("修复登录超时 · anvil");
+    expect(formatTabTitle("/a/anvil", " \n ")).toBe("anvil");
+    expect(formatTabTitle("/a/anvil", "anvil")).toBe("anvil");
+    expect(formatTabTitle("/a/anvil", "修复\n\t登录\x1b\x07")).toBe("修复 登录 · anvil");
+    expect(formatTabTitle("/a/anvil", "🟢".repeat(25))).toBe("🟢".repeat(24) + "… · anvil");
   });
 });

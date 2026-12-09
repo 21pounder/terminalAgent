@@ -7,8 +7,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 const script = fileURLToPath(import.meta.url), repo = path.resolve(path.dirname(script), '..');
-if (process.env.DAO_RECOVERY_CHILD) {
-    const root = process.env.DAO_RECOVERY_CHILD, stage = process.env.DAO_RECOVERY_STAGE;
+if (process.env.ANVIL_RECOVERY_CHILD) {
+    const root = process.env.ANVIL_RECOVERY_CHILD, stage = process.env.ANVIL_RECOVERY_STAGE;
     const log = (type, data = {}) => { const event = { at: Date.now(), stage, type, ...data }; appendFileSync(path.join(root, 'events.jsonl'), JSON.stringify(event) + '\n'); process.send?.(event); };
     const { BackgroundRuntime } = await import(pathToFileURL(path.join(repo, 'src/agent/background_runtime.ts')));
     const { SessionScheduler } = await import(pathToFileURL(path.join(repo, 'src/agent/session_scheduler.ts')));
@@ -35,9 +35,9 @@ if (process.env.DAO_RECOVERY_CHILD) {
 else {
     const scenario = process.argv[2] ?? 'running';
     assert(['running', 'offline', 'all', 'paused', 'agent', 'unknown'].includes(scenario));
-    const config = JSON.parse(readFileSync(path.join(homedir(), '.dao/config.json'), 'utf8'));
+    const config = JSON.parse(readFileSync(path.join(homedir(), '.anvil/config.json'), 'utf8'));
     assert.match(config.profiles[config.activeProfile].model, /glm-5.3-joybuilder/i);
-    const root = mkdtempSync(path.join(tmpdir(), 'dao-glm-recovery-' + scenario + '-')), workspace = path.join(root, 'workspace');
+    const root = mkdtempSync(path.join(tmpdir(), 'anvil-glm-recovery-' + scenario + '-')), workspace = path.join(root, 'workspace');
     mkdirSync(workspace);
     const sockets = new Map(), released = new Set();
     const server = createServer(s => s.once('data', d => { const id = d.toString().trim(); sockets.set(id, s); if (released.has(id))
@@ -55,7 +55,7 @@ else {
         resolve(found);
         return;
     } const entry = { predicate, resolve: e => { clearTimeout(timer); resolve(e); } }; const timer = setTimeout(() => { waiters = waiters.filter(w => w !== entry); reject(Error('event timeout')); }, ms); waiters.push(entry); });
-    const launch = (stage, args) => { const c = spawn(process.execPath, ['--import', path.join(repo, 'node_modules/tsx/dist/loader.mjs'), '--import', script, path.join(repo, 'src/index.ts'), '--eval', '--no-skills', '--no-hooks', '--yolo', ...args], { cwd: workspace, env: { ...process.env, DAO_RECOVERY_CHILD: root, DAO_RECOVERY_STAGE: stage }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], detached: true }); children.push(c); for (const s of [c.stdout, c.stderr])
+    const launch = (stage, args) => { const c = spawn(process.execPath, ['--import', path.join(repo, 'node_modules/tsx/dist/loader.mjs'), '--import', script, path.join(repo, 'src/index.ts'), '--eval', '--no-skills', '--no-hooks', '--yolo', ...args], { cwd: workspace, env: { ...process.env, ANVIL_RECOVERY_CHILD: root, ANVIL_RECOVERY_STAGE: stage }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], detached: true }); children.push(c); for (const s of [c.stdout, c.stderr])
         s.on('data', d => { output += `[${stage}] ${d}`; }); c.on('message', e => { events.push(e); for (const w of [...waiters])
         if (w.predicate(e)) {
             waiters = waiters.filter(x => x !== w);
@@ -78,7 +78,7 @@ else {
                 clearTimeout(t);
                 r();
             } }); const t = setTimeout(() => { w.close(); j(Error('worker not started')); }, 120000); });
-            sessionId = readdirSync(path.join(workspace, '.dao/sessions'))[0];
+            sessionId = readdirSync(path.join(workspace, '.anvil/sessions'))[0];
         }
         else {
             const waited = await waitFor(e => e.type === 'checkpoint_wait' && e.stage === 'before');
@@ -117,8 +117,8 @@ else {
         const exit = await second.done;
         assert.equal(exit.code, 0);
         const { BackgroundStore } = await import(pathToFileURL(path.join(repo, 'src/session/background_store.ts')));
-        const store = new BackgroundStore(path.join(workspace, '.dao/sessions', sessionId), sessionId);
-        const state = JSON.parse(readFileSync(path.join(workspace, '.dao/sessions', sessionId, 'state.json'), 'utf8')), runs = store.runs(), pending = store.pendingEvents();
+        const store = new BackgroundStore(path.join(workspace, '.anvil/sessions', sessionId), sessionId);
+        const state = JSON.parse(readFileSync(path.join(workspace, '.anvil/sessions', sessionId, 'state.json'), 'utf8')), runs = store.runs(), pending = store.pendingEvents();
         store.close();
         const calls = state.messages.flatMap(m => m.tool_calls ?? []).map(t => ({ name: t.function.name, args: JSON.parse(t.function.arguments) }));
         const requests = events.filter(e => e.stage === 'after' && e.type === 'http' && e.isRoot);

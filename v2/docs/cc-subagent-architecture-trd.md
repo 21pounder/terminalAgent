@@ -215,7 +215,7 @@ function getAutoBackgroundMs(): number {
 1. `backgroundSignal` resolve -> `wasBackgrounded = true`
 2. 停止前台 summarization
 3. `await agentIterator.return(undefined)` 清理前台 iterator(MCP 连接、hooks 等), 带超时保护
-4. **重新调用 `runAgent()`** -- 不是复用同一个 iterator(DAO 的做法), 而是重新启动一个 `isAsync: true` 的 runAgent, 传入已有的 `agentMessages` 作为进度
+4. **重新调用 `runAgent()`** -- 不是复用同一个 iterator(ANVIL 的做法), 而是重新启动一个 `isAsync: true` 的 runAgent, 传入已有的 `agentMessages` 作为进度
 5. 从已有消息重建 progress tracker
 6. 跑完后 `completeAsyncAgent` -> `classifyHandoffIfNeeded` -> `enqueueAgentNotification`
 7. 立即返回 `{ status: 'async_launched' }` 给父代理
@@ -342,7 +342,7 @@ CC **不在工具回合边界主动 drain**。通知作为一条 `priority: 'lat
 - 如果父代理正在执行一个长 turn(多步工具调用), 通知会在队列里等到 turn 结束
 - 用户的新输入(`priority: 'next'`)会排在通知(`priority: 'later'`)前面
 
-这是与 DAO 的关键差异: DAO 在每个工具轮边界 `drainNotifications()`, CC 在回合间消费。
+这是与 ANVIL 的关键差异: ANVIL 在每个工具轮边界 `drainNotifications()`, CC 在回合间消费。
 
 ### 5.5 通知原子性
 
@@ -356,7 +356,7 @@ CC **不在工具回合边界主动 drain**。通知作为一条 `priority: 'lat
 
 ### 6.1 语义
 
-CC 的 SendMessage (`SendMessageTool.ts`) 不是 DAO 的 task_send 那种"追加一条指令等下回合消费"。它有三种行为:
+CC 的 SendMessage (`SendMessageTool.ts`) 不是 ANVIL 的 task_send 那种"追加一条指令等下回合消费"。它有三种行为:
 
 1. **运行中任务**: `queuePendingMessage()` 入队, 子代理在下一个工具回合边界通过 `getAgentPendingMessageAttachments()` drain (`attachments.ts:1085-1101`)
 
@@ -988,4 +988,4 @@ one-shot built-ins (Explore, Plan) 跳过 SendMessage 提示(`constants.ts:7`, `
 ---
 
 > **文档基于**: `refs/claude-code/src/` 源码快照 (2026-03-31 npm 包 source map 暴露)
-> **DAO 对比参考**: `src/agent/` 目录下 DAO 实现
+> **ANVIL 对比参考**: `src/agent/` 目录下 ANVIL 实现

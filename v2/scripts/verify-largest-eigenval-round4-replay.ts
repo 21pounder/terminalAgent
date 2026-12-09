@@ -10,7 +10,7 @@
 // 过度工程已有的负面直觉,不是跟它对精益求精的正面直觉对着干。
 //
 // 候选4b(剩余时间可见性):不讲道理,纯粹注入一条事实性的剩余时间信号("[系统:本次任务
-// 预计仅剩约60秒]"),不叠加任何指令。背景:核实过 harbor_dao_agent.py 从未传 maxTurns,
+// 预计仅剩约60秒]"),不叠加任何指令。背景:核实过 harbor_anvil_agent.py 从未传 maxTurns,
 // loop.ts 也没有任何面向模型的wall-clock剩余时间提示——模型在评测里完全不知道自己会被
 // 900秒硬超时杀死,真实trial在t=841s时其实只剩54秒。测试"仅仅让模型知道时间快到了"这一
 // 个变量本身有没有用,不叠加任何"该怎么做"的指令。
@@ -36,8 +36,8 @@ const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
 const STATE_PATH =
-  "/Users/huaruoxu/ClaudeProject/dao-code/evals/terminal-bench/jobs/largest-eigenval/" +
-  "iter-largest-eigenval-0721/largest-eigenval__AG6qGT7/agent/dao_snapshot/.dao/sessions/" +
+  "evals/terminal-bench/jobs/largest-eigenval/" +
+  "iter-largest-eigenval-0721/largest-eigenval__AG6qGT7/agent/anvil_snapshot/.anvil/sessions/" +
   "20260720-204000-ig72/state.json";
 
 const state = JSON.parse(await fs.readFile(STATE_PATH, "utf8")) as { messages: ChatMessage[] };

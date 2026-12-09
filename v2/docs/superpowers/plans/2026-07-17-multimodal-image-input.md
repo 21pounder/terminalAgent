@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development (recommended) or executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 让 dao 支持图片输入：用户可粘贴剪贴板截图、用 @路径引用图片，模型也可通过 read_file 工具主动读取图片。
+**Goal:** 让 anvil 支持图片输入：用户可粘贴剪贴板截图、用 @路径引用图片，模型也可通过 read_file 工具主动读取图片。
 
 **Architecture:** UserMessage/ToolMessage content 从 `string` 放宽为 `string | ContentPart[]`，使用 OpenAI 标准 `image_url` 格式（`data:image/png;base64,...` 内联）。TUI 层检测剪贴板图片和 @图片路径，工具层读图片文件返回 base64。压缩时 strip 图片仅保留 `[image]` 文字标记。
 
@@ -248,7 +248,7 @@ export async function hasClipboardImage(): Promise<boolean> {
 export async function getImageFromClipboard(): Promise<{ base64: string; mediaType: string } | null> {
   if (process.platform !== "darwin") return null;
   const { execa } = await import("execa");
-  const tmpPath = `/tmp/dao_paste_${Date.now()}.png`;
+  const tmpPath = `/tmp/anvil_paste_${Date.now()}.png`;
   try {
     const save = await execa("osascript", [
       "-e", `set png_data to (the clipboard as «class PNGf»)`,
@@ -270,7 +270,7 @@ export async function getImageFromClipboard(): Promise<{ base64: string; mediaTy
   }
 }
 
-// 用于 execFileNoThrow 的简单封装——dao 不需要像 CC 那样精细
+// 用于 execFileNoThrow 的简单封装——anvil 不需要像 CC 那样精细
 async function execFileNoThrow(file: string, args: string[]): Promise<{ exitCode: number }> {
   const { execa } = await import("execa");
   const r = await execa(file, args, { reject: false, timeout: 5000 });
@@ -727,7 +727,7 @@ OpenAI API 接受以下格式的 messages：
 - [ ] **Step 2: 验证——实际发送含图片的请求到千帆 kimi-k2.6**
 
 ```bash
-cd dao-code && npx tsx src/index.ts --api-key $(security find-generic-password -a "dao/qianfan" -w) --provider qianfan -p "回复:好" 2>&1 | tail -3
+cd anvil && npx tsx src/index.ts --api-key $(security find-generic-password -a "anvil/qianfan" -w) --provider qianfan -p "回复:好" 2>&1 | tail -3
 ```
 
 - [ ] **Step 3: Commit**
@@ -750,10 +750,10 @@ npm run bundle:install
 - [ ] **Step 2: 用千帆 kimi-k2.6 实测图片输入**
 
 ```bash
-KEY=$(security find-generic-password -a "dao/qianfan" -w)
+KEY=$(security find-generic-password -a "anvil/qianfan" -w)
 # 先拷贝一张图片到剪贴板，然后：
 # (方案 A: 等 TUI 交互模式验证)
-dao --api-key "$KEY" --provider qianfan
+anvil --api-key "$KEY" --provider qianfan
 # 在输入框按 Cmd+V 粘贴图片
 
 # (方案 B: headless 测试图片 base64 内联)

@@ -18,7 +18,7 @@ function Candidates({ menu, c }: { menu: CompletionMenu; c: Paint }) {
         const active = start + index === selected;
         return (
           <Text key={value}>
-            <Text color={c(active ? "jade" : "dim")} bold={active} backgroundColor={active ? c("panel") : undefined}>
+            <Text color={c(active ? "accent" : "dim")} bold={active} backgroundColor={active ? c("panel") : undefined}>
               {active ? "› " : "  "}{value.padEnd(width)}
             </Text>
             {description && <Text color={c("dim")}>{description}</Text>}
@@ -47,17 +47,17 @@ export function InputBox({ input, cursor, busy, exitArmed, tick, menu, c }: {
   return (
     <Box flexDirection="column" marginTop={1}>
       {/* 输入框通过边框明暗区分空闲和运行状态。 */}
-      <Box borderStyle="single" borderColor={busy ? c("dim") : c("jade")} paddingX={1}>
+      <Box borderStyle="single" borderColor={busy ? c("dim") : c("accent")} paddingX={1}>
         <Text color={c("ink")}>
-          <Text color={busy ? c("dim") : c("jade")}>{busy ? "⏎ " : "› "}</Text>
+          <Text color={busy ? c("dim") : c("accent")}>{busy ? "⏎ " : "› "}</Text>
           {displayedInput.slice(0, cursor)}
-          <Text color={c("jade")}>▎</Text>
+          <Text color={c("accent")}>▎</Text>
           {displayedInput.slice(cursor)}
         </Text>
       </Box>
       {menu && <Candidates menu={menu} c={c} />}
       {/* 底部提示(CC 风格,克制的暗色一行,无 emoji):Ctrl+C 武装态优先;运行中=可排队;空闲=轮换一条 tip。 */}
-      <Text color={exitArmed ? c("gold") : c("dim")}>
+      <Text color={exitArmed ? c("emphasis") : c("dim")}>
         {"  "}
         {exitArmed
           ? t("ui.hint.ctrlcExit")

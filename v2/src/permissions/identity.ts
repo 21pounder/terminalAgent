@@ -1,7 +1,7 @@
 import type { CallIdentity } from "./rules.js";
 
-// DAO 工具名 → CC 工具名 + 取哪个参数作匹配值。让 CC settings.json 的规则原样适用于 DAO 工具。
-// 返回 null = 该工具无 CC 对应(memory/todo/agent 等),退回 DAO 能力默认放行逻辑。
+// ANVIL 工具名 → CC 工具名 + 取哪个参数作匹配值。让 CC settings.json 的规则原样适用于 ANVIL 工具。
+// 返回 null = 该工具无 CC 对应(memory/todo/agent 等),退回 ANVIL 能力默认放行逻辑。
 const MAP: Record<string, { ccTool: string; arg: string }> = {
   Bash: { ccTool: "Bash", arg: "command" },
   Read: { ccTool: "Read", arg: "file_path" },

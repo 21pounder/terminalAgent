@@ -30,7 +30,7 @@ export function useApproval(deps: Pick<AppDeps, "tabAttention" | "notify">, onIn
     if (first) {
       deps.tabAttention?.mark();
       const suffix = next.requests.length > 1 ? `等${next.requests.length}项` : "";
-      deps.notify?.("dao", `待确认:${first.toolName}${suffix}`);
+      deps.notify?.("anvil", `待确认:${first.toolName}${suffix}`);
     }
   };
 
@@ -78,8 +78,8 @@ export function ApprovalModal({ ctl, c }: { ctl: ApprovalCtl; c: Paint }) {
   if (!approval) return null;
   const req = approval.requests[apIdx];
   return (
-    <Box flexDirection="column" marginTop={1} borderStyle="round" borderColor={c("vermilion")} paddingX={1}>
-      <Text color={c("vermilion")}>
+    <Box flexDirection="column" marginTop={1} borderStyle="round" borderColor={c("error")} paddingX={1}>
+      <Text color={c("error")}>
         {t("ui.approval.title", approval.requests.length > 1 ? ` (${apIdx + 1}/${approval.requests.length})` : "")}
       </Text>
       <Text color={c("ink")}>{(req?.summary ?? "").slice(0, 600).replace(/^/gm, "  ")}</Text>

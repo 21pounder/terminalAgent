@@ -10,7 +10,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** 把 DAO 子代理的**派发参数(调用级 model/mode 覆盖)**与**类型注册表(内置 general-purpose/plan、排除式 tools、默认 general-purpose)**统一设计,并把嵌套放开到一层——全程不引入破坏前缀缓存的 bug。
+**Goal:** 把 ANVIL 子代理的**派发参数(调用级 model/mode 覆盖)**与**类型注册表(内置 general-purpose/plan、排除式 tools、默认 general-purpose)**统一设计,并把嵌套放开到一层——全程不引入破坏前缀缓存的 bug。
 
 **Architecture:** 先把 `runSubagent` 从 6+ 位置参重构成 options 对象(无行为变化)打好地基;再依次加 registry 排除能力 → agent_defs 排除式解析 → 内置类型 + 默认 general-purpose + model/mode 解析 → agent 工具 schema 的 model/mode 入参与 fork 护栏 → 嵌套深度与深度感知并发 → 缓存安全/集成测试。
 
@@ -433,11 +433,11 @@ describe("agent 嵌套深度与并发", () => {
       return "已达子代理嵌套上限(2 层):为防递归放大与成本失控,这一层不能再派子代理。请自己完成这件事,或把它拆小后在结论里回报需要继续的部分。";
     }
 ```
-  - 把并发常量(93 行)`const MAX_PARALLEL = Number(process.env.DAO_MAX_PARALLEL_AGENTS) || 10;` 改为深度感知:
+  - 把并发常量(93 行)`const MAX_PARALLEL = Number(process.env.ANVIL_MAX_PARALLEL_AGENTS) || 10;` 改为深度感知:
 ```ts
     // 深度感知并发:depth1 子代理再扇出(→depth2)时收紧到 3,避免 10×10 指数爆;主代理(depth0)用默认 10。
     const depth = ctx.subagentDepth ?? 0;
-    const MAX_PARALLEL = depth >= 1 ? 3 : (Number(process.env.DAO_MAX_PARALLEL_AGENTS) || 10);
+    const MAX_PARALLEL = depth >= 1 ? 3 : (Number(process.env.ANVIL_MAX_PARALLEL_AGENTS) || 10);
 ```
 
 - [ ] **Step 4: 跑确认通过** — `npx vitest run src/tools/agent.test.ts` · `npm run typecheck`。

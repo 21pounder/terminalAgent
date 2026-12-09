@@ -6,16 +6,16 @@
 
 ### 新增
 
-- `--mcp-config <文件>`(可重复)与 `--append-system-prompt-file <文件>`:只对本次会话额外加载 MCP 配置、追加系统提示,不写任何配置文件;与 Claude Code 同名同义。指定文件不存在时报错退出。用于 IDE 终端等外部工具临时给 dao 挂上 MCP 与用法说明。
+- `--mcp-config <文件>`(可重复)与 `--append-system-prompt-file <文件>`:只对本次会话额外加载 MCP 配置、追加系统提示,不写任何配置文件;与 Claude Code 同名同义。指定文件不存在时报错退出。用于 IDE 终端等外部工具临时给 anvil 挂上 MCP 与用法说明。
 
 ### 变更(精简,破坏性)
 
-- 不再自动加载工作区 `.env`(包括 `DEEPSEEK_API_KEY` / `ARK_API_KEY` / `DAO_*`),请改在 shell 里 `export`。原因:不受信任仓库的 `.env` 能在信任检查之前设置 `DAO_TRUST` / `DAO_AUTO_APPROVE`。
+- 不再自动加载工作区 `.env`(包括 `DEEPSEEK_API_KEY` / `ARK_API_KEY` / `ANVIL_*`),请改在 shell 里 `export`。原因:不受信任仓库的 `.env` 能在信任检查之前设置 `ANVIL_TRUST` / `ANVIL_AUTO_APPROVE`。
 - 删除 `--obs`(Laminar 观测旁路),现在是未知参数,退出码 2。
 - 删除 `/recovery`。崩溃后续写时,已发出但没有结果的工具调用补一条"结果未知,先核实"的结果。
-- 删除代码库地图与 `DAO_REPO_MAP_TOKENS`。
+- 删除代码库地图与 `ANVIL_REPO_MAP_TOKENS`。
 - 删除非 TTY 的 readline REPL:管道 stdin 读完后作为一条一次性提示词运行,管道里的 `/命令` 不再分发。
-- 会话改存 `state.json` + `background.json`(会话锁 `owner.lock`),移除 SQLite / `better-sqlite3`。只有 `session.db` 的旧会话续写时只恢复消息,后台运行不恢复;不带 id 的 `dao -c` 找不到本版本之前创建的会话,请用 `dao -c <id>`。
+- 会话改存 `state.json` + `background.json`(会话锁 `owner.lock`),移除 SQLite / `better-sqlite3`。只有 `session.db` 的旧会话续写时只恢复消息,后台运行不恢复;不带 id 的 `anvil -c` 找不到本版本之前创建的会话,请用 `anvil -c <id>`。
 - 系统提示的环境段不再列出工具链版本。
 - 工具参数名对齐 Claude Code:`Glob` 的 `glob` 改为 `pattern`,`Read` / `Write` / `Edit` 的 `path` 改为 `file_path`。原因:模型按 Claude Code 的签名调用,频繁传错参数名。读取这些工具 `tool_input.path` / `tool_input.glob` 的钩子脚本需改用新字段名(与 Claude Code 钩子一致)。
 
@@ -30,7 +30,7 @@
 - 思考块与工具输出默认只显示 3 行(原 6 / 8 行),折叠时每行截到一屏宽;ctrl+o 展开全量。
 - 选择器显示全局行号(滚动不变),数字键可多位输入:能唯一确定时直接选中,否则跳到该行等下一位或回车;≤9 项时与原先一样按下即选。
 - 结果未知或已中断的后台运行不再挡住自动唤醒,作为需要处理的事件交给模型。
-- stdin 是终端而 stdout 被重定向(如 `dao > log`)时,在 stderr 提示正在等输入(Ctrl-D 结束)。
+- stdin 是终端而 stdout 被重定向(如 `anvil > log`)时,在 stderr 提示正在等输入(Ctrl-D 结束)。
 - 提示词不再倾向多派子代理:去掉 explore「可并行派多个」与长任务模式里「善用并行 / 并行派」,只说明可以并行,数量由模型自定。
 - 子代理因限流 / 过载 / 网关并发上限(429、529、`max_concurrency`)失败时,结果里附一句"可能同时派发过多,可减少数量后重派"。
 
@@ -40,7 +40,7 @@
 - `/model` 等列表第 10 项起不显示编号。
 - 切换模型的校验请求超时从 10 秒放宽到 30 秒,超时单独提示"响应超时";慢网关(如京东 llm-gw 上的 GLM)不再被误报为"网络不通"。
 - `/config` 可以正常使用。
-- Ctrl-C / SIGTERM 退出时先把后台状态落成 paused,`dao -c` 不再自动续跑被停掉的轮次。
+- Ctrl-C / SIGTERM 退出时先把后台状态落成 paused,`anvil -c` 不再自动续跑被停掉的轮次。
 
 ### 工程
 
@@ -53,7 +53,7 @@
 ### 变更(破坏性)
 
 - 删除 Anthropic provider;配置里已有的 anthropic 账户在加载时丢弃。
-- 删除价格估算:状态栏与 `/cost` 不再显示 ￥,删除 `DAO_MAX_BUDGET` / `DAO_MAX_BUDGET_HARD` / `DAO_PRICE_*`。`/cost` 保留 token 用量与缓存命中率。
+- 删除价格估算:状态栏与 `/cost` 不再显示 ￥,删除 `ANVIL_MAX_BUDGET` / `ANVIL_MAX_BUDGET_HARD` / `ANVIL_PRICE_*`。`/cost` 保留 token 用量与缓存命中率。
 - 删除写死的模型表。模型清单与属性(上下文窗口、输出上限、图片输入)改为线上获取:当前账户 `/models` > models.dev 全局索引 > 默认值。
 
 ### 变更
@@ -61,7 +61,7 @@
 - 编码套餐的 `/model` 只列套餐清单:火山、智谱取 models.dev 套餐条目,千帆取 tokenplan 端点自己的 `/models`;不再列出火山端点返回的整个方舟平台目录。
 - 账户 `/models` 剔除服务端标明不能调工具、不输出文本或即将退役的条目。
 - 新账户初始模型:编码套餐直接探针渠道默认模型;其它端点目录里有默认模型就用它,不再自动追"最新发布"的模型。
-- models.dev 数据提取后缓存到 `~/.dao/cache/models-dev.json`(6 小时有效,失败退避 10 分钟);安装包内置发版时的快照,内网/离线首次运行也能查到模型属性。快照整体替换不合并,deprecated 的模型不收录。
+- models.dev 数据提取后缓存到 `~/.anvil/cache/models-dev.json`(6 小时有效,失败退避 10 分钟);安装包内置发版时的快照,内网/离线首次运行也能查到模型属性。快照整体替换不合并,deprecated 的模型不收录。
 
 ### 修复
 
@@ -91,7 +91,7 @@
 - 技能:开关即时生效,每轮自动发现技能,`code-review` 合并到 `verify`。
 - MCP:启动时并行连接。
 - 压缩重做,主循环拆分并精简空响应恢复。
-- 新增 `dao --help`;未知 `--参数` 报错退出;`schedule` 子命令支持小写。
+- 新增 `anvil --help`;未知 `--参数` 报错退出;`schedule` 子命令支持小写。
 
 ### 修复
 
@@ -106,8 +106,8 @@
 - `Agent` 一律后台运行,参数只剩 `description` / `prompt` / `agent_type`;删除 `tasks[]`、`background`、`fork`、`isolate`/`isolation`、调用级 `model`/`mode` 与前台转后台。同时运行最多 10 个,超出排队。
 - 删除工具 `TaskWait`、`TaskOutput`、`TaskGet`、`TaskList`、`TaskStop`、`TaskCreate`、`TaskUpdate`、`TaskSend`、`MessageParent`、`BashOutput`、`KillShell`;后台任务统一用 `JobOutput`(无参列出全部)与 `JobStop`。
 - 回合结束时若仍有后台任务,交互模式与 headless 都进入等待,任一完成即注入结果并开新一轮;不再需要也不再提供等待工具。
-- 内置子代理只保留 `general-purpose` 与 `explore`;删除子代理续跑(`/recovery continue`)、子代理 hooks、专属 MCP、skills 预加载、周期摘要与转录落盘。自定义 `.dao/agents/*.md` 只认 name/description/tools/model,旧字段读到忽略。进程重启时被中断的子代理以失败结算。
-- 子代理的系统提示词改为「角色提示词 + 项目指令(CLAUDE.md/DAO.md 等)+ 环境信息」,不再继承主代理的整份系统提示词;`explore` 仍不带项目指令。
+- 内置子代理只保留 `general-purpose` 与 `explore`;删除子代理续跑(`/recovery continue`)、子代理 hooks、专属 MCP、skills 预加载、周期摘要与转录落盘。自定义 `.anvil/agents/*.md` 只认 name/description/tools/model,旧字段读到忽略。进程重启时被中断的子代理以失败结算。
+- 子代理的系统提示词改为「角色提示词 + 项目指令(CLAUDE.md/ANVIL.md 等)+ 环境信息」,不再继承主代理的整份系统提示词;`explore` 仍不带项目指令。
 
 ### 变更
 
@@ -116,7 +116,7 @@
 - 首次配置和添加账户时自动取名、查询模型。密钥输入使用遮罩。`/model` 实时查询当前账户，支持选用新发布的模型及手动填写模型 ID。
 - 回合结束后按事件等待后台任务：任一任务结束即唤醒，不再只等前 32 个，普通进度不唤醒模型。
 - 同一条消息派出的多个后台任务按批交付：全部成功后一次唤醒模型汇总，不再每到一个结果就回一句"继续等"；任一失败、取消或需要处理时立即唤醒，用户输入和其他独立任务照常立即交付。
-- 后台 Bash 可加 `service=true` 标记常驻服务(开发服务器、数据库等)：会话和一次性运行不等它结束，一次性运行退出后服务继续运行，可用 `dao -c <会话>` 续写后按原 id 停止。
+- 后台 Bash 可加 `service=true` 标记常驻服务(开发服务器、数据库等)：会话和一次性运行不等它结束，一次性运行退出后服务继续运行，可用 `anvil -c <会话>` 续写后按原 id 停止。
 - Monitor 直接复用后台 Shell 作业，只有一个 id；持续有输出时也按窗口分批推送，结束通知只有一次。
 - 后台进程按会话归属，切换会话后不会列出或误停上一会话的进程；`/tasks` 与 `JobOutput` 共用同一份清单，能看到后台 Shell，排队中的子代理标为 `queued`。
 - `/mode`、`/tasks` 等查询与未知命令不再打断后台等待；运行中第一次按 Esc 只取消排队的追加输入，当前回合继续。
@@ -177,7 +177,7 @@
 ## [0.5.12] - 2026-10-19
 
 ### 修复
-- `explore` 子代理默认继承当前主模型，不再固定请求 `deepseek-v4-flash`，避免自定义网关报“模型不存在”；仍可通过 `DAO_EXPLORE_MODEL` 显式指定完整模型 ID。
+- `explore` 子代理默认继承当前主模型，不再固定请求 `deepseek-v4-flash`，避免自定义网关报“模型不存在”；仍可通过 `ANVIL_EXPLORE_MODEL` 显式指定完整模型 ID。
 - 子代理调用保留自定义模型 ID 的大小写和渠道后缀，不再将包含 `flash` / `pro` 的名称误改为 DeepSeek 模型；调用级 `inherit` 正确覆盖 agent 定义。
 - 派发时使用当前会话模型快照，模型展示与实际执行选择保持一致；同步更新模型选择提示和文档。
 
@@ -187,7 +187,7 @@
 - **子 agent 执行面板**：按 `Ctrl+T` 查看任务状态、耗时、工具调用次数和最近输出，支持上下选择与历史翻页；关闭面板不会中断任务，查看进度不请求模型。
 
 ### 变更
-- 子 agent 默认轮数上限从 200 提高到 500，新增 `DAO_SUBAGENT_MAX_TURNS` 配置；调用级覆盖和 agent 定义中的 `maxTurns` 优先，主会话预算保持独立。
+- 子 agent 默认轮数上限从 200 提高到 500，新增 `ANVIL_SUBAGENT_MAX_TURNS` 配置；调用级覆盖和 agent 定义中的 `maxTurns` 优先，主会话预算保持独立。
 
 ### 修复
 - 前台子 agent 同步保存中间消息，执行面板可查看其进度。
@@ -214,14 +214,14 @@
   `deepseek-v4-flash`。
 - **GLM 上下文窗口调整**:仅 `glm-5.2` 使用 200K(忽略大小写),其他模型统一使用
   1M,包括自定义网关上的 `GLM-5.3-joybuilder`,不再按渠道限制 GLM 系列窗口。
-  `DAO_CONTEXT_WINDOW` 和 `/context-window` 手动覆盖仍然优先。
+  `ANVIL_CONTEXT_WINDOW` 和 `/context-window` 手动覆盖仍然优先。
 
 ## [0.5.9] - 2026-09-16
 
 ### 变更
 - **GLM 主模型智能判定分类器同族自用**:主模型为 `GLM-5.2` 时,智能判定分类器
   改用 `GLM-5.2` 自身(原先统一用 `GLM-5.3-Flash`);主模型为 `GLM-5.3-Flash`
-  时仍用 `GLM-5.3-Flash`。`DAO_CLASSIFIER_MODEL` 显式设置时永远优先。
+  时仍用 `GLM-5.3-Flash`。`ANVIL_CLASSIFIER_MODEL` 显式设置时永远优先。
 - **上下文使用情况展示改为已用/总量**:状态栏上下文展示从 `上下文 30%` 改为
   `上下文 60k/200k (30%)` 格式,直观显示已用 token 和窗口总量。
 - **GLM-5.3-Flash 上下文窗口改为 200K**:`contextWindowFor` 新增 `glm-5.3-flash`
@@ -244,7 +244,7 @@
 ### 变更
 - **GLM 主模型智能判定分类器联动**:主模型为 `GLM-5.3-Flash` 或 `GLM-5.2` 时,
   智能判定分类器默认用 `GLM-5.3-Flash`(同族便宜档);其余主模型仍用
-  `deepseek-v4-flash`。`DAO_CLASSIFIER_MODEL` 显式设置时永远优先。`/model`
+  `deepseek-v4-flash`。`ANVIL_CLASSIFIER_MODEL` 显式设置时永远优先。`/model`
   切换主模型后分类器自动跟随。
 
 ## [0.5.1] - 2026-09-12
@@ -314,7 +314,7 @@
   改成无默认超时),给了模型一个错误动机去主动猜一个偏短的超时值,导致本可行的长耗时命令
   (如字典攻击类任务)被腰斩。系统提示词中英文版同步修正了全部隐含"超时会兜底"的过期表述。
 - **`apt-get`/`dpkg` 自动恢复触发条件调整**:因 `timeout` 去掉,原来的触发条件(命令被
-  DAO 自己的超时打断)永远不会再成立,改为在命令被中断(abort)时触发,避免这个已验证过的
+  ANVIL 自己的超时打断)永远不会再成立,改为在命令被中断(abort)时触发,避免这个已验证过的
   防护静默失效。
 
 ### 已知代价
@@ -360,7 +360,7 @@
 
 ### 变更
 - **auto 模式下解释器类 Bash 命令(python/node/bash/ssh/eval 等)统一走分类器**:即便用户配了对应的 allow 规则,auto 模式也会将其降级为 ask、交分类器判断,不能靠一条 allow 规则绕过(`dangerous_patterns.ts`)——防止用规则悄悄放开任意代码执行。
-- **权限 deny 规则明确为不可协商**:系统提示与拒绝文案同步说明——deny 是硬拦截,用户同意也无法覆盖,遇到不应重试或反问用户能否执行,只能由用户自己改 `.dao/settings.json`。
+- **权限 deny 规则明确为不可协商**:系统提示与拒绝文案同步说明——deny 是硬拦截,用户同意也无法覆盖,遇到不应重试或反问用户能否执行,只能由用户自己改 `.anvil/settings.json`。
 - **Edit/MultiEdit 的 old_string 未找到时新增标点误配诊断**:精确匹配失败后,会用"形近字符"(全角/半角标点、直弯引号、连字符家族 - vs — vs –、不换行空格等)归一化再匹配一次,命中则在报错里直接指出第几个字符、两边分别是什么(含 Unicode 码点),而不是只说"未找到"让人瞎猜——这类误配此前会让模型放弃 Edit 转去写更能容忍偏差的脚本,反而绕开了权限审批的快速路径。
 
 ## [0.4.11] - 2026-07-19
@@ -372,7 +372,7 @@
 
 ### 新增
 - **状态栏显示后台 shell 数量**:`Bash` 工具 `background=true` 启动的后台进程存在时,状态栏显示 `⎈ N shell(s)`(金色),2 秒轮询刷新——后台 shell 的启停不触发任何事件,只能主动轮询;进程退出后自动消失。
-- **`--eval` CLI 评测隔离开关**:等价于同时 `--no-memory --no-skills --no-mcp --no-hooks --no-project-instructions`,每个子开关也可单独使用;`--no-skills` 一并隔离自定义子代理定义(`.dao/agents`)和自定义 slash 命令(`.dao/commands`)。用于评测场景隔离本机个性化配置,避免结果混入不该有的记忆/技能/钩子影响。`terminal-bench` 适配器已接入。
+- **`--eval` CLI 评测隔离开关**:等价于同时 `--no-memory --no-skills --no-mcp --no-hooks --no-project-instructions`,每个子开关也可单独使用;`--no-skills` 一并隔离自定义子代理定义(`.anvil/agents`)和自定义 slash 命令(`.anvil/commands`)。用于评测场景隔离本机个性化配置,避免结果混入不该有的记忆/技能/钩子影响。`terminal-bench` 适配器已接入。
 - **`perm-trace.jsonl` 区分分类器自动放行 vs 真人审批**:`auto` 模式下此前"LLM 分类器自动放行"和"真弹窗问了人"合并记成同一个 `source:"ask"`,没法回答"到底打扰了几次人"。现在拆成 `classifier`/`human` 两种来源。
 
 ### 修复
@@ -390,12 +390,12 @@
 - **Laminar 可观测性(`--obs`)**:`streamChat`/`runTurn`/`toolExec` 三层 span 包装,异常事件埋点(`cache_low`/`reflect_fired`/`tool_error`),trace 带 session id 与版本元数据,启动自动读 `.env`(免手动 export key)。关闭态零开销直接透传。
 - **记忆效果评测框架**(`evals/memory/`):提取(覆盖率/画像/精确率/质量)与召回(P/R/F1 + 相关性缺口)两条评测轨道,LLM 评审器(rubric + 容错解析 + K 次多数票)+ 脱敏器 + 人工金标锚点,已跑出首轮真实基线。
 - **SWE-bench Verified 推理适配器**(`evals/swebench/`):裸跑版(宿主临时目录)+ 容器进驻版(官方 harness 建的精确环境容器里跑,判定阶段直接复用镜像)。
-- **terminal-bench 自定义 agent 适配器**(`evals/terminal-bench/`):接进官方 `AbstractInstalledAgent` 接口,容器里装 Node 22 + `npm i -g dao-code`,headless 一次性调用完成任务;API key 走官方 `_env` 注入机制,不落进被录像的 tmux 会话。
+- **terminal-bench 自定义 agent 适配器**(`evals/terminal-bench/`):接进官方 `AbstractInstalledAgent` 接口,容器里装 Node 22 + `安装评测构建产物`,headless 一次性调用完成任务;API key 走官方 `_env` 注入机制,不落进被录像的 tmux 会话。
 - **trace 物化 + 可导航 HTML 摘要**:把 `state.json` 拆成"每条消息一个文件"的可导航目录(仿论文分析轨迹的输入形式),配一份自包含的 `trace.html`(按轮时间线、思维链、工具调用、缓存命中率图表)。SWE-bench 与本地/OSS eval 三条路径都已接线。
 - **`docs/harness/`**:系统提示词/工具/中间件/技能/子智能体配置/长期记忆六大组件的当前实现快照(区别于 `docs/architecture`/`docs/design` 的历史设计文档),配一份真实 wire 内容生成脚本(`npm run debug:harness-wire`)。
 
 ### 变更
-- **⚠️ 破坏性变更:去掉环境变量 API key 支持**——不再读 `DEEPSEEK_API_KEY`/`ARK_API_KEY`/`.env`,统一走 profile(`~/.dao/config.json` + 钥匙串,`/account`/`/login` 管理)或 headless 的 `--api-key <key> --provider <deepseek|volcengine>` CLI 参数。原因:env key 会静默覆盖 profile、且在 `/account` 选择器里不可见,排查困难。
+- **⚠️ 破坏性变更:去掉环境变量 API key 支持**——不再读 `DEEPSEEK_API_KEY`/`ARK_API_KEY`/`.env`,统一走 profile(`~/.anvil/config.json` + 钥匙串,`/account`/`/login` 管理)或 headless 的 `--api-key <key> --provider <deepseek|volcengine>` CLI 参数。原因:env key 会静默覆盖 profile、且在 `/account` 选择器里不可见,排查困难。
 - **记忆提取信号化**:从"按记忆类型分类"改为"按信号源定位",提取排序去保守化并补充示例。
 - **反思节奏**:DeepSeek 官方 key 每回合都触发反思;火山引擎(Volcengine)保留原有的自适应节奏(连续无收获自动放慢)。
 - **记忆去重**:收敛为精确键匹配(不再用字符相似度),真删除支持;子代理增加自挑战(连续失败/同错复发时就地自省,不额外起 fork)。
@@ -415,8 +415,8 @@
 
 ### 新增
 - **火山引擎 Coding Plan provider(`volcengine`)**:OpenAI 兼容直连 `https://ark.cn-beijing.volces.com/api/coding/v3`,模型沿用 `deepseek-v4-pro`/`deepseek-v4-flash`(与官方一致),协议层零改动。新增 `ARK_API_KEY`(+ `ARK_BASE_URL`/`ARK_MODEL`)env 源,优先级 `DEEPSEEK_API_KEY` > `ARK_API_KEY` > 激活 profile;来源始终显式呈现。校验探针按 provider 选(coding 路径无 `/models` → 用最小 `chat/completions` 探针)。
-- **中英双语界面(i18n)**:启动按系统 locale 检测语言(`DAO_LANG` > `~/.dao/settings.json` 的 `lang` > 系统 `LC_*`/`LANG`,检测不到默认英文)。覆盖**首启 onboarding / 目录信任 / 凭证报错**以及**主循环 UI**——权限模式、状态栏、运行时提示、`/help` 命令表(49 条)、工具标签与通知、`.codeds→.dao` 迁移提示。两套扁平字典 + `zh/en 键集对称`结构护栏。**模型输出语言不变**(仍跟随用户消息);道家名句/太极保留中文作为品牌。
-- **道家 onboarding 重做**:首启从 readline 文本两步改为「欢迎屏即配置」的连续 Ink 流——太极/朱印 banner 下原地走 ① 语言 ② Provider(DeepSeek/火山) ③ 粘贴并校验 key ④ 目录信任,配完输入框激活。交互路径**彻底不创建 readline**(规避 readline/Ink 的 stdin 冲突);非交互/headless 保留文本兜底。
+- **中英双语界面(i18n)**:启动按系统 locale 检测语言(`ANVIL_LANG` > `~/.anvil/settings.json` 的 `lang` > 系统 `LC_*`/`LANG`,检测不到默认英文)。覆盖**首启 onboarding / 目录信任 / 凭证报错**以及**主循环 UI**——权限模式、状态栏、运行时提示、`/help` 命令表(49 条)、工具标签与通知、`旧目录` 迁移提示。两套扁平字典 + `zh/en 键集对称`结构护栏。**模型输出语言不变**(仍跟随用户消息)。
+- **首启向导重做**:首启从 readline 文本两步改为「欢迎屏即配置」的连续 Ink 流——欢迎屏下依次完成 ① 语言 ② Provider(DeepSeek/火山) ③ 粘贴并校验 key ④ 目录信任,配完输入框激活。交互路径**彻底不创建 readline**(规避 readline/Ink 的 stdin 冲突);非交互/headless 保留文本兜底。
 
 ### 变更
 - `Provider` 抽象与 `DEFAULTS` 扩入 `volcengine`;凭证校验 `validateCredential` 增 `provider` 参数。
@@ -429,9 +429,9 @@
 ## [0.2.0] - 2026-06-25
 
 ### 新增
-- **统一反思器(回合末一个 fork)**:每个用户回合末跑一个复用主前缀热缓存的 fork,同时【反思进展】与【抽取记忆】。`advisory` 产出门控——在轨就不注入(消灭"在轨,继续"噪音),有问题(打转/跑偏/攻错层)才 append-only 注入下一回合;记忆经语义合并落盘。**自适应节奏**:默认每回合,连续"安静"回退至多 3 回合,一有产出立刻回到每回合(`DAO_REFLECT_MAX_INTERVAL` / `DAO_REFLECT_EVERY=1`)。
+- **统一反思器(回合末一个 fork)**:每个用户回合末跑一个复用主前缀热缓存的 fork,同时【反思进展】与【抽取记忆】。`advisory` 产出门控——在轨就不注入(消灭"在轨,继续"噪音),有问题(打转/跑偏/攻错层)才 append-only 注入下一回合;记忆经语义合并落盘。**自适应节奏**:默认每回合,连续"安静"回退至多 3 回合,一有产出立刻回到每回合(`ANVIL_REFLECT_MAX_INTERVAL` / `ANVIL_REFLECT_EVERY=1`)。
 - **`/audit reflect`**:汇总 N 回合里跑/跳几次、advisory 几次、记忆新增/合并、当前节奏。
-- **开关**:`DAO_NO_MEMORY=1`(禁注入+禁反思记忆,对照用)、`DAO_DEBUG_REFLECT=1`(每回合打 `[reflect]` 决策)、`DAO_REFLECT_SYNC=1`(反思同步完成再继续)。
+- **开关**:`ANVIL_NO_MEMORY=1`(禁注入+禁反思记忆,对照用)、`ANVIL_DEBUG_REFLECT=1`(每回合打 `[reflect]` 决策)、`ANVIL_REFLECT_SYNC=1`(反思同步完成再继续)。
 
 ### 变更
 - **记忆系统重构**:记忆加 `title` 字段(≤1 行概要,既展示又派生文件名);**彻底移除字符相似度**——去重改为精确键(同 `slug(title)` 覆盖),"意思相同但标题不同"的语义合并交反思器 `mergeInto`(模型在抽取的同一次调用里,对照全部已有标题判定);召回改为 title 索引 + `memory_read` 关键词匹配;记忆数 < 50 时全量整句注入、跳索引层。
@@ -451,8 +451,8 @@
 - **单轮长任务也能压缩**:压缩/microcompact 原按 user 轮切,一次性/`--goal` 自主任务只有 1 个 user 轮 → 压缩永不触发、逼近上限会撞墙;现 microcompact 在 user 轮稀少时 fallback 按工具周期切、清旧的可重现工具结果。压缩信号也改按 token 量判断(非消息条数)。
 
 ### 变更
-- **纠偏者默认开启**:`DAO_REFOCUS_EVERY` 默认 0→**3**(仅长任务下生效),即 `--goal` 长任务每 3 轮自动复核方向、防 scope 蔓延/镀金;显式设 `DAO_REFOCUS_EVERY=0` 可关。
-- **挑战者触发完善**:① 失败即算卡(改文件不再赦免"假进展",治"乱改一通错误还在");② 新增"用户重提同一问题"异步触发审视者——免费文本相似度门(`DAO_CHALLENGE_REPEAT_SIM` 默认 0.1,`=0` 关)命中才 fork 挑战者,**不阻塞主流程**、结论回合边界注入,本回合内尽量接住。仅交互式生效。
+- **纠偏者默认开启**:`ANVIL_REFOCUS_EVERY` 默认 0→**3**(仅长任务下生效),即 `--goal` 长任务每 3 轮自动复核方向、防 scope 蔓延/镀金;显式设 `ANVIL_REFOCUS_EVERY=0` 可关。
+- **挑战者触发完善**:① 失败即算卡(改文件不再赦免"假进展",治"乱改一通错误还在");② 新增"用户重提同一问题"异步触发审视者——免费文本相似度门(`ANVIL_CHALLENGE_REPEAT_SIM` 默认 0.1,`=0` 关)命中才 fork 挑战者,**不阻塞主流程**、结论回合边界注入,本回合内尽量接住。仅交互式生效。
 
 ## [0.1.14] - 2026-06-20
 
@@ -463,9 +463,9 @@
 - **技能体系**:内置核心技能扩到 5 个(simplify / debugging / tdd / planning / code-review),对齐 writing-skills 写作标准;可单个或批量 `/skills` 开关,外来技能首次加载按用途自动转换工具名/模型档并缓存。
 - **长任务稳健**:流式→非流式降级、反应式压缩(上下文超限自动压缩重试)、压缩降级阶梯 + 熔断、模型回退、advisor 空转/临近上限提醒、增量压缩、真实 token 触发压缩。
 - **错误恢复**:`max_output_tokens` 截断续写补全、`Retry-After` honoring、背景查询 529 不重试(防并行子代理级联)。
-- **安全纵深**:危险命令黑名单、敏感目标 bypass-immune、Unicode 消毒、秘密扫描、子进程 env 脱敏、SSRF 防护、目录信任(`dao trust`)、审计日志、可选 OS 沙箱(`DAO_SANDBOX`)与系统钥匙串(`DAO_USE_KEYCHAIN`)。
+- **安全纵深**:危险命令黑名单、敏感目标 bypass-immune、Unicode 消毒、秘密扫描、子进程 env 脱敏、SSRF 防护、目录信任(`anvil trust`)、审计日志、可选 OS 沙箱(`ANVIL_SANDBOX`)与系统钥匙串(`ANVIL_USE_KEYCHAIN`)。
 - **成本**:人民币计费(按模型分价)+ 可选预算提醒;`explore` 子代理与 coordinator 研究阶段走 flash 省成本。
-- **能力**:`/goal <目标>` 一键长任务、`verify_done`/DoD 验收、todo 穿越压缩、OS crontab 定时调度、fork 子代理(复用前缀缓存)、MCP 崩溃自动重连、桌面通知 + 防休眠、启动更新检查、Lite-Log 秒列 `/resume`、插件多组件(commands/agents/hooks)、编辑后诊断回灌(`DAO_DIAGNOSTICS`)。
+- **能力**:`/goal <目标>` 一键长任务、`verify_done`/DoD 验收、todo 穿越压缩、OS crontab 定时调度、fork 子代理(复用前缀缓存)、MCP 崩溃自动重连、桌面通知 + 防休眠、启动更新检查、Lite-Log 秒列 `/resume`、插件多组件(commands/agents/hooks)、编辑后诊断回灌(`ANVIL_DIAGNOSTICS`)。
 
 ### 变更
 - `/task` 改名 `/goal`(`/task` 保留为别名),`/goal <目标>` 直接开跑。

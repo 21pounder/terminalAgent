@@ -1,6 +1,6 @@
 // 第二步:内省诊断——adaptive-rejection-sampler 深挖(archive/pre-round-0723/heldout-check7/
 // adaptive-rejection-sampler__sEiqWCW)。900s自然超时,reward=0,仅2次工具调用(t=0/t=3.4s,
-// 均exec_shell,之后再无任何工具调用,含0次Write),4073行dao_stdout全程在同一个巨型
+// 均exec_shell,之后再无任何工具调用,含0次Write),4073行anvil_stdout全程在同一个巨型
 // 推理回合里。全文出现34次"Let me write the code (now)"这类明确宣布要写代码的句子,
 // 但从头到尾没有一次真正调用Write。这是已确认"reasoning不收敛"家族(同regex-chess/
 // gpt2-codegolf等9题,已用5种候选累计0/15命中率、判定abandoned)的疑似第10个样本,
@@ -19,8 +19,8 @@ const baseUrl = "https://ark.cn-beijing.volces.com/api/coding/v3";
 const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
-const systemPrompt = readFileSync("/private/tmp/claude-503/-Users-huaruoxu-ClaudeProject-dao-code/cfb093b3-1cab-42f9-999c-8cecebc3ea4d/scratchpad/ars_sysprompt.txt", "utf-8");
-const taskText = readFileSync("/private/tmp/claude-503/-Users-huaruoxu-ClaudeProject-dao-code/cfb093b3-1cab-42f9-999c-8cecebc3ea4d/scratchpad/ars_task.txt", "utf-8");
+const systemPrompt = readFileSync(`${process.env.ANVIL_REPLAY_INPUT_DIR ?? "evals/replay-inputs"}/ars_sysprompt.txt`, "utf-8");
+const taskText = readFileSync(`${process.env.ANVIL_REPLAY_INPUT_DIR ?? "evals/replay-inputs"}/ars_task.txt`, "utf-8");
 
 const REASONING_EXCERPT = `
 【t=0s, t=3.4s:仅有的两次工具调用】exec_shell(安装/检查R环境),此后全程(约896秒)

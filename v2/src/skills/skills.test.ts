@@ -31,7 +31,7 @@ describe("skillCatalogLines", () => {
 
 let base: string;
 beforeEach(() => {
-  base = mkdtempSync(path.join(os.tmpdir(), "dao-skills-"));
+  base = mkdtempSync(path.join(os.tmpdir(), "anvil-skills-"));
 });
 
 describe("loadSkills", () => {
@@ -187,7 +187,7 @@ describe("slashMatches(斜杠补全)", () => {
 
 describe("readSkillBody(正文调用时现读)", () => {
   it("文件改过就返回新正文;文件没了退回缓存;内置(无文件)用缓存", async () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "dao-body-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "anvil-body-"));
     mkdirSync(path.join(root, "pdf"));
     const f = path.join(root, "pdf", "SKILL.md");
     writeFileSync(f, "---\nname: pdf\ndescription: d\n---\n旧正文");
@@ -199,7 +199,7 @@ describe("readSkillBody(正文调用时现读)", () => {
     expect(readSkillBody({ body: "内置正文", dir: "", slug: "x", name: "x" })).toBe("内置正文");
   });
   it("Skill 工具与 /技能名 都用现读的正文", async () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "dao-body-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "anvil-body-"));
     const f = path.join(root, "pdf.md");
     writeFileSync(f, "---\nname: pdf\ndescription: d\n---\n旧正文");
     const skills = await loadSkills(root);

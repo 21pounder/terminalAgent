@@ -125,7 +125,7 @@ export function useAccountFlow({ deps, picker, askLine, notice, refreshStatus }:
 export function KeyPromptModal({ ctl, bg, c }: { ctl: AccountFlowCtl; bg: Background; c: Paint }) {
   if (!ctl.keyPrompt) return null;
   return (
-    <Box marginTop={1} borderStyle="round" borderColor={c("jade")} paddingX={1}>
+    <Box marginTop={1} borderStyle="round" borderColor={c("accent")} paddingX={1}>
       <InputStep bg={bg} title={ctl.keyPrompt.title} secret
         onSubmit={(value) => ctl.closeKeyPrompt(value)}
         onCancel={() => ctl.closeKeyPrompt("")} />

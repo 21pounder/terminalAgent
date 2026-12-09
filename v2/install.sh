@@ -1,18 +1,18 @@
 #!/bin/sh
-# Dao Code 一键安装:自动判平台、下载对应二进制、赋可执行权限、解除 macOS 隔离、放进 PATH。
-# 用法:  curl -fsSL https://raw.githubusercontent.com/tigicion/dao-code/master/install.sh | sh
-# 可选:  DAO_INSTALL_DIR=/usr/local/bin 指定安装目录(默认 ~/.local/bin)
+# Anvil 一键安装:自动判平台、下载对应二进制、赋可执行权限、解除 macOS 隔离、放进 PATH。
+# 用法:  curl -fsSL https://raw.githubusercontent.com/21pounder/terminalAgent/v2/v2/install.sh | sh
+# 可选:  ANVIL_INSTALL_DIR=/usr/local/bin 指定安装目录(默认 ~/.local/bin)
 set -eu
 
-REPO="tigicion/dao-code"
-DIR="${DAO_INSTALL_DIR:-$HOME/.local/bin}"
+REPO="21pounder/terminalAgent"
+DIR="${ANVIL_INSTALL_DIR:-$HOME/.local/bin}"
 
 os=$(uname -s)
 arch=$(uname -m)
 case "$os" in
   Darwin) os=darwin ;;
   Linux)  os=linux ;;
-  *) echo "✗ 不支持的系统:$os(Windows 请用 npm i -g dao-code,或下载 dao-windows-x64.exe)"; exit 1 ;;
+  *) echo "✗ 不支持的系统:$os(Windows 请参阅仓库 v2/README.zh-CN.md 的源码安装说明)"; exit 1 ;;
 esac
 case "$arch" in
   arm64|aarch64) arch=arm64 ;;
@@ -20,7 +20,7 @@ case "$arch" in
   *) echo "✗ 不支持的架构:$arch"; exit 1 ;;
 esac
 
-asset="dao-${os}-${arch}"
+asset="anvil-${os}-${arch}"
 url="https://github.com/${REPO}/releases/latest/download/${asset}"
 
 echo "→ 下载 ${asset} …"
@@ -36,12 +36,12 @@ fi
 
 chmod +x "$tmp"
 [ "$os" = "darwin" ] && xattr -d com.apple.quarantine "$tmp" 2>/dev/null || true  # 解除 Gatekeeper 隔离
-mv "$tmp" "$DIR/dao"
+mv "$tmp" "$DIR/anvil"
 
-echo "✓ 已安装 → $DIR/dao"
+echo "✓ 已安装 → $DIR/anvil"
 case ":$PATH:" in
-  *":$DIR:"*) echo "  直接运行:dao" ;;
+  *":$DIR:"*) echo "  直接运行:anvil" ;;
   *) echo "  ⚠ $DIR 不在 PATH。加入(按你的 shell):"
      echo "    echo 'export PATH=\"$DIR:\$PATH\"' >> ~/.zshrc && source ~/.zshrc"
-     echo "  或直接运行:$DIR/dao" ;;
+     echo "  或直接运行:$DIR/anvil" ;;
 esac

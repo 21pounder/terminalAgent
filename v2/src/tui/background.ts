@@ -4,11 +4,11 @@ import { execFile } from "node:child_process";
 
 export type Background = "light" | "dark";
 
-// 同步线索:DAO_THEME 显式 > COLORFGBG 末位(7/9..15=亮;0..6,8=暗)。命中返回,否则 undefined。
+// 同步线索:ANVIL_THEME 显式 > COLORFGBG 末位(7/9..15=亮;0..6,8=暗)。命中返回,否则 undefined。
 export function bgFromEnv(
   env: NodeJS.ProcessEnv | Record<string, string | undefined>,
 ): Background | undefined {
-  const forced = (env.DAO_THEME ?? "").toLowerCase();
+  const forced = (env.ANVIL_THEME ?? "").toLowerCase();
   if (forced === "light" || forced === "dark") return forced;
   const fgbg = env.COLORFGBG;
   if (fgbg) {
@@ -75,7 +75,7 @@ export function detectBackgroundOSC(timeoutMs = 250): Promise<Background | undef
 // macOS 回退:Apple Terminal 不应答 OSC 11(iTerm2/kitty/WezTerm 才答),导致纯 OSC 探测在
 // Terminal.app 里必超时→掉 dark。改用 AppleScript 直接问 Terminal.app 前窗背景色(走 Apple Events,
 // 与 TTY 无关,故 OSC 不灵时它仍准)。仅当 TERM_PROGRAM=Apple_Terminal 时启用,避免无谓的 osascript
-// 进程开销与在其它终端下的误触。首次会弹一次"dao 想控制 Terminal"授权框,批准后永久生效;用户拒绝
+// 进程开销与在其它终端下的误触。首次会弹一次"anvil 想控制 Terminal"授权框,批准后永久生效;用户拒绝
 // /osascript 不可用 → catch 返回 undefined,继续走默认。硬超时防 osascript 卡死启动。
 export function detectBackgroundAppleTerminal(
   env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env,
@@ -102,8 +102,8 @@ export function detectBackgroundAppleTerminal(
   });
 }
 
-// 综合解析:DAO_THEME/COLORFGBG 显式 > OSC 11 查询 > Apple Terminal 的 AppleScript 回退 > 默认 dark。
-// 纯自动适配:每次启动都探测,跟随终端明暗;不再持久化 theme(避免旧值压过真实探测)。DAO_THEME 环境
+// 综合解析:ANVIL_THEME/COLORFGBG 显式 > OSC 11 查询 > Apple Terminal 的 AppleScript 回退 > 默认 dark。
+// 纯自动适配:每次启动都探测,跟随终端明暗;不再持久化 theme(避免旧值压过真实探测)。ANVIL_THEME 环境
 // 变量仍是最高优先的手动锁定档。OSC 排在 AppleScript 前:支持 OSC 的终端(iTerm2 等)瞬时返回,无需
 // 起 osascript 进程;只有 OSC 超时(Apple Terminal)才落到 AppleScript。
 export async function resolveBackground(

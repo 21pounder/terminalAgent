@@ -1,5 +1,5 @@
 // 内置 prompt 命令(参考 的 bundled skill:slash 命令 → 展开成 prompt,操作员触发、模型用工具执行)。
-// 与 .dao/commands 自定义命令同机制,但随 dao 自带、且可现算 prompt。
+// 与 .anvil/commands 自定义命令同机制,但随 anvil 自带、且可现算 prompt。
 import { SIMPLIFY_BODY } from "../skills/bundled.js";
 
 export interface BuiltinCommand {
@@ -19,11 +19,11 @@ export const BUILTIN_COMMANDS: Record<string, BuiltinCommand> = {
     buildPrompt: (a) => (a.trim() ? `记住:${a.trim()}` : ""),
   },
   "debug-session": {
-    description: "读最近会话日志诊断 dao 自身问题",
+    description: "读最近会话日志诊断 anvil 自身问题",
     argHint: "[问题描述]",
     buildPrompt: (a) =>
-      `诊断 dao 最近一次会话的问题。步骤:
-1. 用 Bash 跑 ls -t .dao/sessions | head -1 取最新的会话目录。
+      `诊断 anvil 最近一次会话的问题。步骤:
+1. 用 Bash 跑 ls -t .anvil/sessions | head -1 取最新的会话目录。
 2. Read 它的 events.jsonl(事件流)与 state.json(末态 + usage)。
 3. 找异常:报错、未结束的回合(缺 turn_end)、卡死迹象、token/上下文异常。
 4. 用平实语言说明发现 + 给下一步。
@@ -40,12 +40,12 @@ ${a.trim() ? `重点关注:${a.trim()}` : "(未指明问题,请总结日志中�
     },
   },
   init: {
-    description: "扫描本仓库生成 DAO.md(项目概览/约定/常用命令/测试方式),供以后会话自动加载",
+    description: "扫描本仓库生成 ANVIL.md(项目概览/约定/常用命令/测试方式),供以后会话自动加载",
     buildPrompt: () =>
-      `为本仓库生成一份 DAO.md 项目指令文件(供 dao 以后每次会话自动加载):
+      `为本仓库生成一份 ANVIL.md 项目指令文件(供 anvil 以后每次会话自动加载):
 1. 调研仓库:读 README、package.json/pyproject.toml/Cargo.toml/go.mod 等、入口文件、目录结构;若已有 AGENTS.md/CLAUDE.md,吸收其要点。
-2. 用 Write 写 DAO.md,包含:项目用途一句话概述、技术栈、目录结构要点、关键约定(代码风格/命名/测试)、常用命令(构建/测试/运行/lint)、注意事项与坑。
-3. 简洁、准确、可执行——别堆砌显而易见的内容。写完告诉用户已生成,可在 DAO.md 里继续调整。`,
+2. 用 Write 写 ANVIL.md,包含:项目用途一句话概述、技术栈、目录结构要点、关键约定(代码风格/命名/测试)、常用命令(构建/测试/运行/lint)、注意事项与坑。
+3. 简洁、准确、可执行——别堆砌显而易见的内容。写完告诉用户已生成,可在 ANVIL.md 里继续调整。`,
   },
   "security-review": {
     description: "对当前改动做安全审查:注入/密钥泄露/越权/路径穿越/不安全反序列化等,逐条给风险+修法",
@@ -64,22 +64,22 @@ ${a.trim() ? `重点关注:${a.trim()}` : "(未指明问题,请总结日志中�
         ? `把下面这个较大的改动做成【并行 agent 工作流】:
 1. 先调研、理清范围,把它拆成【相互独立、触及不相交文件】的子任务(≤6 个;耦合的、要改同一文件的不要拆开)。
 2. 在同一条消息里多次调用 Agent 并行派发,每个子代理只改分配给它的文件(大家在同一个工作树上并行,文件不重叠才不会冲突)。
-3. 每个子任务描述要【自包含】(子代理看不到当前对话):交代背景、目标、产出、约束、用 dao 工具名。
+3. 每个子任务描述要【自包含】(子代理看不到当前对话):交代背景、目标、产出、约束、用 anvil 工具名。
 4. 汇总各子代理结果,说明各自改了哪些文件,再跑一次测试确认合在一起没问题;有冲突或遗漏就指出。
 若任务本质上耦合(无法拆成不相交文件),【不要硬并行】,直接在主线程做并说明原因。
 改动指令:${a.trim()}`
         : "",
   },
   skillify: {
-    description: "把本次会话经验提炼成一个 dao 技能写入 .dao/skills",
+    description: "把本次会话经验提炼成一个 anvil 技能写入 .anvil/skills",
     argHint: "[技能名]",
     buildPrompt: (a) =>
-      `把本次会话中可复用的经验提炼成一个 dao 技能(遵循 skill 写作标准):
-1. 只固化跨会话可复用的做法/流程/坑,别记一次性细节;若只是本项目惯例,写进 DAO.md 而非技能。
-2. 写到 .dao/skills/<kebab-name>/SKILL.md,frontmatter 含 name、description:
+      `把本次会话中可复用的经验提炼成一个 anvil 技能(遵循 skill 写作标准):
+1. 只固化跨会话可复用的做法/流程/坑,别记一次性细节;若只是本项目惯例,写进 ANVIL.md 而非技能。
+2. 写到 .anvil/skills/<kebab-name>/SKILL.md,frontmatter 含 name、description:
    - description 用【触发式:只说"何时该用"】(如"遇到 X 时用 / 做 Y 之前用"),【绝不要把步骤/工作流塞进描述】——否则模型会照描述走、跳过正文;≤60 字。
    - 名字用动词式短横线名(writing-x / fixing-y)。
-3. 正文是【要照做的流程指令】:步骤清晰;纪律型技能带"红旗/反合理化"清单(对抗赶时间、沉没成本等压力);用 dao 工具名(Read/Edit/Bash/Grep/Glob/agent),不用其它 agent 的工具名;正文尽量精简(<500 字)。
+3. 正文是【要照做的流程指令】:步骤清晰;纪律型技能带"红旗/反合理化"清单(对抗赶时间、沉没成本等压力);用 anvil 工具名(Read/Edit/Bash/Grep/Glob/agent),不用其它 agent 的工具名;正文尽量精简(<500 字)。
 4. 写完【先别声称完成】:技能要测才算数,但子代理压力测试有成本——【先问用户是否要测】;同意了再用 agent 子代理跑"发现测试(描述能否在该触发时触发、且不误触发)+ 合规测试(压力下正文是否被遵守)";不测就如实标"未测"。
 ${a.trim() ? `建议技能名:${a.trim()}` : "技能名据内容自拟。"}`,
   },

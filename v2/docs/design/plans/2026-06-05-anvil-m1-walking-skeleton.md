@@ -1,8 +1,8 @@
-# codeds M1 — Walking Skeleton 实现计划
+# anvil M1 — Walking Skeleton 实现计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 打通 codeds 最小竖切:发一条用户消息 → 调 DeepSeek 流式接口 → 实时打印 reasoning_content + content,一次性结束(无工具、无多轮)。
+**Goal:** 打通 anvil 最小竖切:发一条用户消息 → 调 DeepSeek 流式接口 → 实时打印 reasoning_content + content,一次性结束(无工具、无多轮)。
 
 **Architecture:** 四层纯函数/可注入依赖的模块,自底向上:`config`(读环境) → `sse`(纯函数解析 SSE 分块) → `client`(async generator,注入 fetch,把 SSE 转成类型化 delta) → `runner`(组装 messages、消费 generator、流式打印)。所有外部 IO(env、fetch、stdout)都通过参数注入,保证单测不触网、不读真实环境。
 
@@ -44,7 +44,7 @@
 
 ```json
 {
-  "name": "codeds",
+  "name": "anvil",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -110,17 +110,17 @@ dist/
 
 - [ ] **Step 5: 安装依赖并验证 toolchain**
 
-Run: `cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds && npm install && npx tsc --noEmit`
+Run: `cd . && npm install && npx tsc --noEmit`
 Expected: 安装成功;`tsc --noEmit` 无文件可编译时静默退出码 0(此时 `src` 还为空,允许)。
 
 - [ ] **Step 6: 初始化 git 并提交**
 
 Run:
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git init
 git add package.json tsconfig.json vitest.config.ts .gitignore package-lock.json
-git commit -m "chore: scaffold codeds TS/ESM project with vitest"
+git commit -m "chore: scaffold anvil TS/ESM project with vitest"
 ```
 Expected: 一个初始提交。(`node_modules/` 已被忽略。)
 

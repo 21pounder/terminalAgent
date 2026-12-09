@@ -18,7 +18,7 @@ import type { ContentPart } from "../../client/types.js";
 import type { ApprovalDecision, ApprovalPrompt } from "../../approval/types.js";
 import { setLang, t } from "../../i18n/i18n.js";
 
-// UI language switching must not write the developer's real ~/.dao/settings.json.
+// UI language switching must not write the developer's real ~/.anvil/settings.json.
 vi.mock("../../i18n/i18n.js", async (original) => ({
   ...await original<typeof import("../../i18n/i18n.js")>(), switchLang: vi.fn(async () => {}),
 }));
@@ -948,7 +948,7 @@ describe("App", () => {
   });
 
   it("Bash 多行命令:标签显示首行 + 余下行数,截断带 …;成功且耗时 ≥1s 只显示耗时", async () => {
-    const long = "rm -rf /Users/x/.dao/skills/joyspace-doc-io/scripts/PRD/2026-12-01_17-10-33_一个非常非常长的文档名称用来测试截断效果的文档.md";
+    const long = "rm -rf /Users/x/.anvil/skills/joyspace-doc-io/scripts/PRD/2026-12-01_17-10-33_一个非常非常长的文档名称用来测试截断效果的文档.md";
     const { lastFrame, stdin } = render(
       <App {...makeDeps({
         submit: async (_t, { events }) => {
@@ -1115,7 +1115,7 @@ describe("App", () => {
     expect(lastFrame()!.trim().length).toBeLessThan(5);
   });
 
-  it("审批模态弹出时触发桌面通知,让切走的用户知道 dao 在等确认", async () => {
+  it("审批模态弹出时触发桌面通知,让切走的用户知道 anvil 在等确认", async () => {
     let ap: ApprovalPrompt | null = null;
     const notified: [string, string][] = [];
     const tabAttention = { mark: vi.fn(), clear: vi.fn() };
@@ -1132,7 +1132,7 @@ describe("App", () => {
     void ap!([{ id: "1", toolName: "Write", capability: "write", summary: "Write a.txt" }]);
     await delay();
     expect(notified).toHaveLength(1);
-    expect(notified[0]![0]).toBe("dao");
+    expect(notified[0]![0]).toBe("anvil");
     expect(notified[0]![1]).toContain("Write");
     expect(tabAttention.mark).toHaveBeenCalledTimes(1);
   });
@@ -1154,7 +1154,7 @@ describe("App", () => {
     void ask!("要不要覆盖已有文件?");
     await delay();
     expect(notified).toHaveLength(1);
-    expect(notified[0]![0]).toBe("dao");
+    expect(notified[0]![0]).toBe("anvil");
     expect(notified[0]![1]).toContain("要不要覆盖已有文件?");
     expect(tabAttention.mark).toHaveBeenCalledTimes(1);
   });
@@ -1176,7 +1176,7 @@ describe("App", () => {
     void ask!("选哪个方案?", ["A", "B"]);
     await delay();
     expect(notified).toHaveLength(1);
-    expect(notified[0]![0]).toBe("dao");
+    expect(notified[0]![0]).toBe("anvil");
     expect(notified[0]![1]).toContain("选哪个方案?");
     expect(tabAttention.mark).toHaveBeenCalledTimes(1);
   });
@@ -1633,7 +1633,7 @@ describe("App", () => {
 
   it("粘贴/拖入一个真实存在的图片文件路径 → 自动识别成图片附件,不是纯文本路径字符串", async () => {
     rememberKnownModels({ "glm-5.3-flash": { id: "glm-5.3-flash", vision: true } });
-    const dir = mkdtempSync(path.join(os.tmpdir(), "dao-app-test-"));
+    const dir = mkdtempSync(path.join(os.tmpdir(), "anvil-app-test-"));
     const imgPath = path.join(dir, "shot.png");
     writeFileSync(imgPath, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])); // PNG magic bytes
     let submitted: string | ContentPart[] | undefined;
@@ -1806,7 +1806,7 @@ describe('App shared scheduler', () => {
       runtime: new BackgroundRuntime(), session, save: () => {}, run,
       user: async text => { session.addUser(text); },
     });
-    const dir = mkdtempSync(path.join(os.tmpdir(), "dao-steering-"));
+    const dir = mkdtempSync(path.join(os.tmpdir(), "anvil-steering-"));
     const file = path.join(dir, "shot.png");
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
     writeFileSync(file, png);

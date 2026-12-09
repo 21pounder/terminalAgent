@@ -8,8 +8,8 @@ cd "$(dirname "$0")"
 if [ -n "$1" ]; then
   JOBDIR=$(find jobs -maxdepth 2 -type d -name "$1" 2>/dev/null | head -1)
 else
-  # 找最近修改的 dao_stdout.txt(jobs/<task>/<job>/<trial>/agent/dao_stdout.txt)，反推 job 目录
-  STDOUT_LATEST=$(ls -t jobs/*/*/*/agent/dao_stdout.txt 2>/dev/null | head -1)
+  # 找最近修改的 anvil_stdout.txt(jobs/<task>/<job>/<trial>/agent/anvil_stdout.txt)，反推 job 目录
+  STDOUT_LATEST=$(ls -t jobs/*/*/*/agent/anvil_stdout.txt 2>/dev/null | head -1)
   if [ -n "$STDOUT_LATEST" ]; then
     JOBDIR=$(echo "$STDOUT_LATEST" | sed -E 's#(jobs/[^/]+/[^/]+)/.*#\1#')
   fi
@@ -28,7 +28,7 @@ if [ -z "$TRIAL" ]; then
 fi
 
 TASK=$(basename "$TRIAL" | sed 's/__.*//')
-STDOUT="${TRIAL}agent/dao_stdout.txt"
+STDOUT="${TRIAL}agent/anvil_stdout.txt"
 
 echo "=============================================="
 echo "task:  ${TASK}"
@@ -53,13 +53,13 @@ else
   echo "容器:  (无运行中容器)"
 fi
 
-# dao_stdout 统计
+# anvil_stdout 统计
 if [ -f "$STDOUT" ]; then
   LINES=$(wc -l < "$STDOUT")
   SIZE=$(du -h "$STDOUT" | cut -f1)
   echo "输出:  ${LINES} 行 / ${SIZE}"
 else
-  echo "输出:  (无 dao_stdout.txt)"
+  echo "输出:  (无 anvil_stdout.txt)"
   exit 0
 fi
 
@@ -82,7 +82,7 @@ print(f'工具:  ' + ', '.join(f'{n}×{c}' for n, c in tools.most_common()))
 " 2>/dev/null
 fi
 
-# 最近活动（最后10行 dao_stdout，去掉 ANSI 码）
+# 最近活动（最后10行 anvil_stdout，去掉 ANSI 码）
 echo "----------------------------------------------"
 echo "最近输出:"
 tail -10 "$STDOUT" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | head -10

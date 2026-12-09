@@ -70,11 +70,11 @@ export function Row({ item, c, expanded }: { item: TranscriptItem; c: Paint; exp
     // 复选框清单(复刻 CC):完成项划淡,进行中高亮。
     return (
       <Box flexDirection="column" marginTop={1}>
-        <Text color={c("jade")}>{t("ui.row.todoTitle")}</Text>
+        <Text color={c("accent")}>{t("ui.row.todoTitle")}</Text>
         {item.items.map((t, i) => (
           <Text
             key={i}
-            color={t.status === "completed" ? c("dim") : t.status === "in_progress" ? c("gold") : c("ink")}
+            color={t.status === "completed" ? c("dim") : t.status === "in_progress" ? c("emphasis") : c("ink")}
             strikethrough={t.status === "completed"}
           >
             {"  "}{TODO_ICON[t.status]} {t.content}
@@ -92,9 +92,9 @@ export function Row({ item, c, expanded }: { item: TranscriptItem; c: Paint; exp
     return (
       <Box flexDirection="column" marginTop={1}>
         <Box>
-          <Text color={item.ok ? c("jade") : c("vermilion")}>{item.ok ? "● " : "× "}</Text>
+          <Text color={item.ok ? c("accent") : c("error")}>{item.ok ? "● " : "× "}</Text>
           <Text color={c("ink")}>{item.label}</Text>
-          {item.detail ? <Text color={item.ok ? c("dim") : c("vermilion")}>  {item.detail}</Text> : null}
+          {item.detail ? <Text color={item.ok ? c("dim") : c("error")}>  {item.detail}</Text> : null}
           {collapsedHint ? <Text color={c("dim")}>  {t("ui.row.expandHint")}</Text> : null}
         </Box>
         {expanded && item.rawArgs ? <Text color={c("dim")}>  ⎿ {t("ui.row.args")} {item.rawArgs}</Text> : null}
@@ -109,10 +109,10 @@ export function Row({ item, c, expanded }: { item: TranscriptItem; c: Paint; exp
     // 优先用工具给的 ```diff 行(带行号+上下文);上下文空格前缀=暗色,- 红 + 绿,正文语法高亮。
     if (item.rows && item.rows.length) {
       const { shown, hidden } = clampLines(item.rows, expanded ? Infinity : 40);
-      const col = (sign: string) => (sign === "+" ? c("jade") : sign === "-" ? c("vermilion") : c("dim"));
+      const col = (sign: string) => (sign === "+" ? c("accent") : sign === "-" ? c("error") : c("dim"));
       return (
         <Box flexDirection="column" marginTop={1}>
-          <Text color={c("jade")}>
+          <Text color={c("accent")}>
             ● {t("ui.row.edit")} {item.path} <Text color={c("dim")}>(-{item.removed.length} +{item.added.length})</Text>
           </Text>
           {shown.map((r, i) => {
@@ -139,11 +139,11 @@ export function Row({ item, c, expanded }: { item: TranscriptItem; c: Paint; exp
     const num = (n: number) => (start ? String(n).padStart(4) + " " : "");
     return (
       <Box flexDirection="column" marginTop={1}>
-        <Text color={c("jade")}>
+        <Text color={c("accent")}>
           ● {t("ui.row.edit")} {item.path} <Text color={c("dim")}>(-{item.removed.length} +{item.added.length})</Text>
         </Text>
         {shown.map(([sign, l, n], i) => (
-          <Text key={i} color={sign === "+" ? c("jade") : c("vermilion")}>
+          <Text key={i} color={sign === "+" ? c("accent") : c("error")}>
             {"  "}{sign} <Text color={c("dim")}>{num(n)}</Text>{hl(l, item.lang)}
           </Text>
         ))}

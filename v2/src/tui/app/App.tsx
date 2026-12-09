@@ -116,7 +116,7 @@ export function App(deps: AppDeps) {
     welcomeCommitted.current = true;
     setItems([{ id: 0, kind: "welcome" } as const]);
     queueMicrotask(() => {
-      if (process.env.DAO_DEBUG_TUI) process.stderr.write(`[tui] pushItem: welcome committed, queuing ${it.kind}\n`);
+      if (process.env.ANVIL_DEBUG_TUI) process.stderr.write(`[tui] pushItem: welcome committed, queuing ${it.kind}\n`);
       setItems((p) => [...p, it]);
     });
   };
@@ -147,12 +147,12 @@ export function App(deps: AppDeps) {
       new Promise<string>((resolve) => {
         setAsk({ question, resolve });
         deps.tabAttention?.mark();
-        deps.notify?.("dao", `待回答:${question.slice(0, 60)}`);
+        deps.notify?.("anvil", `待回答:${question.slice(0, 60)}`);
       });
     const askChoice: typeof choice.open = (question, options, multi, meta) => {
       const answer = choice.open(question, options, multi, meta);
       deps.tabAttention?.mark();
-      deps.notify?.("dao", `待选择:${question.slice(0, 60)}`);
+      deps.notify?.("anvil", `待选择:${question.slice(0, 60)}`);
       return answer;
     };
     deps.register({ approvalPrompt: approval.request, askUser, askChoice });
@@ -444,7 +444,7 @@ export function App(deps: AppDeps) {
       userItems.map((it, i) => ({ label: `${i + 1}. ${(it.kind === "user" ? it.text : "").replace(/\n/g, " ").trim().slice(0, 60) || "(空)"}`, value: it })),
       {
         title: `对话导航(共 ${n} 条用户消息)· ↑↓ 选择 · ⏎ 跳转 · Esc 关闭`,
-        accent: "gold",
+        accent: "emphasis",
         initial: n - 1,
         digits: false,
         window: () => Math.max(5, (process.stdout.rows ?? 40) - 8),
@@ -621,15 +621,15 @@ export function App(deps: AppDeps) {
   const elapsed = busy ? ((Date.now() - startedAt) / 1000).toFixed(1) : "0.0";
   const activity = live?.lastActivity || (live?.content ? t("ui.live.generating") : "");
   // 流式预览高度【自适应屏高】:给状态行/输入框/边距留 ~10 行,杜绝动态区超过屏高 →
-  // 否则 ink 每个 token 重绘时会把超出部分滚动、连带重画 <Static>(欢迎屏太极闪现)+ 整屏闪。
+  // 否则 ink 每个 token 重绘时会把超出部分滚动、连带重画 <Static>(欢迎屏闪现)+ 整屏闪。
   // 完整思考/答案在回合结束都会进 <Static>,预览短一点不丢内容。每个 token 都会重渲染,故 resize 也能跟上。
   const liveCap = Math.max(4, Math.min(MAX_LIVE_LINES, (process.stdout.rows ?? 40) - 10));
   // 动态区可用列宽:tail() 按此把逻辑长行折成视觉行来限高(见 tail 注释)。
   const liveCols = process.stdout.columns ?? 80;
 
-  // 调试日志:DAO_DEBUG_TUI=1 时记录 <Static> 渲染入参,便于排查"首次输入不反显"等渲染竞态。
+  // 调试日志:ANVIL_DEBUG_TUI=1 时记录 <Static> 渲染入参,便于排查"首次输入不反显"等渲染竞态。
   const debugItemsRef = useRef<number>(-1);
-  if (process.env.DAO_DEBUG_TUI) {
+  if (process.env.ANVIL_DEBUG_TUI) {
     if (debugItemsRef.current !== items.length) {
       debugItemsRef.current = items.length;
       const kinds = items.map((it) => it.kind).join(",");
@@ -657,8 +657,8 @@ export function App(deps: AppDeps) {
       )}
 
       {reviewMode && !agentTasksOpen && (
-        <Box flexDirection="column" marginTop={1} borderStyle="round" borderColor={c("gold")} paddingX={1}>
-          <Text color={c("gold")}>↻ 回看历史对话(共 {reviewMode.length} 条记录)· Esc 返回当前对话</Text>
+        <Box flexDirection="column" marginTop={1} borderStyle="round" borderColor={c("emphasis")} paddingX={1}>
+          <Text color={c("emphasis")}>↻ 回看历史对话(共 {reviewMode.length} 条记录)· Esc 返回当前对话</Text>
           {reviewMode.map((it) => (
             <Row key={it.id} item={it} c={c} />
           ))}
@@ -674,7 +674,7 @@ export function App(deps: AppDeps) {
           ) : null}
           {live.content ? <Text>{tail(live.content, liveCap, liveCols)}</Text> : null}
           <Text color={c("dim")}>
-            <Text color={c("jade")}>{snakeFrame(tick)}</Text>{" "}
+            <Text color={c("accent")}>{snakeFrame(tick)}</Text>{" "}
             {activity ? `${activity}… ` : ""}
             ({elapsed}s{live.toolCount > 0 ? ` · ${t("ui.live.toolCount", live.toolCount)}` : ""}{queued.length + pendingCmds.length ? ` · ${t("ui.live.queued", queued.length + pendingCmds.length)}` : ""} · {t("ui.live.interrupt")})
           </Text>
@@ -691,9 +691,9 @@ export function App(deps: AppDeps) {
 
       <KeyPromptModal ctl={account} bg={bg} c={c} />
       {ask && !account.keyPrompt && (
-        <Box flexDirection="column" marginTop={1} borderStyle="round" borderColor={c("jade")} paddingX={1}>
-          <Text color={c("jade")}>{ask.question}</Text>
-          <Text color={c("ink")}>› {askInput}<Text color={c("jade")}>▎</Text></Text>
+        <Box flexDirection="column" marginTop={1} borderStyle="round" borderColor={c("accent")} paddingX={1}>
+          <Text color={c("accent")}>{ask.question}</Text>
+          <Text color={c("ink")}>› {askInput}<Text color={c("accent")}>▎</Text></Text>
         </Box>
       )}
 
@@ -703,14 +703,14 @@ export function App(deps: AppDeps) {
       )}
 
       {modeHint && !approval.state && !ask && !choice.state && !picker.state ? (
-        <Text color={c("jade")}>{"  "}{t("ui.modeHint")} {modeHint}</Text>
+        <Text color={c("accent")}>{"  "}{t("ui.modeHint")} {modeHint}</Text>
       ) : null}
-      {schedulerStatus?.state === "waiting" ? <Text color={c("gold")}>{t("ui.waitingTasks", schedulerStatus.waiting?.count ?? 0)}</Text> : null}
-      {schedulerStatus?.state === "recovering" ? <Text color={c("gold")}>{t("ui.backgroundRecovering")}</Text> : null}
+      {schedulerStatus?.state === "waiting" ? <Text color={c("emphasis")}>{t("ui.waitingTasks", schedulerStatus.waiting?.count ?? 0)}</Text> : null}
+      {schedulerStatus?.state === "recovering" ? <Text color={c("emphasis")}>{t("ui.backgroundRecovering")}</Text> : null}
       {schedulerStatus?.state === "paused" && (schedulerStatus.runningTasks > 0 || bgRunning > 0 || bgShells > 0) ? (
-        <Text color={c("gold")}>{t("ui.backgroundStillRunning")}</Text>
+        <Text color={c("emphasis")}>{t("ui.backgroundStillRunning")}</Text>
       ) : null}
-      {bgRunning > 0 ? <Text color={c("gold")}>{t("ui.bgRunning", bgRunning)}{deps.listAgentTasks ? " · Ctrl+T" : ""}</Text> : null}
+      {bgRunning > 0 ? <Text color={c("emphasis")}>{t("ui.bgRunning", bgRunning)}{deps.listAgentTasks ? " · Ctrl+T" : ""}</Text> : null}
       <StatusBar status={status} c={c} bgShells={bgShells} />
     </Box>
   );

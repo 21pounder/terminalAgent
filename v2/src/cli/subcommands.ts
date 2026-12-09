@@ -17,14 +17,14 @@ export async function runSubcommand(rawArgs: string[]): Promise<boolean> {
     process.stdout.write(`Anvil v${VERSION}\n`);
     return true;
   }
-  // dao trust —— 信任当前目录,允许加载其项目级 .dao/settings.json 与 hooks.json。
+  // anvil trust —— 信任当前目录,允许加载其项目级 .anvil/settings.json 与 hooks.json。
   if (rawArgs[0] === "trust") {
     const cwd = process.cwd();
     await addTrusted(cwd);
-    process.stdout.write(`✓ 已信任 ${cwd}(下次启动将加载其 .dao/settings.json 与 hooks.json)\n`);
+    process.stdout.write(`✓ 已信任 ${cwd}(下次启动将加载其 .anvil/settings.json 与 hooks.json)\n`);
     return true;
   }
-  // dao schedule add|list|remove —— 本地 OS crontab 定时跑 headless dao。
+  // anvil schedule add|list|remove —— 本地 OS crontab 定时跑 headless anvil。
   if (rawArgs[0] === "schedule" || rawArgs[0] === "Schedule") {
     const sub = rawArgs[1];
     const w = (s: string) => process.stdout.write(s);
@@ -44,7 +44,7 @@ export async function runSubcommand(rawArgs: string[]): Promise<boolean> {
     } catch (e) { process.stderr.write(`schedule 失败:${(e as Error).message}\n`); process.exit(1); }
     return true;
   }
-  // dao plugin add|list|remove —— 插件(打包 skills,~/.dao/plugins/<名>/)。
+  // anvil plugin add|list|remove —— 插件(打包 skills,~/.anvil/plugins/<名>/)。
   if (rawArgs[0] === "plugin") {
     const sub = rawArgs[1];
     const w = (s: string) => process.stdout.write(s);
@@ -58,7 +58,7 @@ export async function runSubcommand(rawArgs: string[]): Promise<boolean> {
     } catch (e) { process.stderr.write(`plugin 失败:${(e as Error).message}\n`); process.exit(1); }
     return true;
   }
-  // dao skill add <git-url|本地路径> [--user|--project]。装完即退。
+  // anvil skill add <git-url|本地路径> [--user|--project]。装完即退。
   if (rawArgs[0] === "skill" && rawArgs[1] === "add") {
     const rest = rawArgs.slice(2);
     const source = rest.find((a) => !a.startsWith("--"));

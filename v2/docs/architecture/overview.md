@@ -1,4 +1,4 @@
-# codeds —— 专为 DeepSeek V4 Pro 打造的终端 Coding Agent · 设计文档
+# anvil —— 专为 DeepSeek V4 Pro 打造的终端 Coding Agent · 设计文档
 
 > 日期:2026-06-04
 > 定位:学习项目,同时要做成一个**好用**的工具;目标是**最大化发挥 DeepSeek V4 的能力**。
@@ -215,7 +215,7 @@
 - **细粒度引擎**:shell 命令级 allowlist/denylist 用 exec-policy;网络域名用 network-policy;沙箱用 sandbox-policy(参考已有移植思路,重写)。
 - **审批期间并发**:Auto 工具立刻并发执行,需审批的工具挂起等用户;互不依赖的 Auto 工具不被阻塞。被拒工具向模型返回"用户拒绝"。一轮在所有工具 resolve 后结束。
 
-> **M3 已落地并实测(2026-06-05)**:审批门(once/session/always,always 落盘 `.codeds/approvals.json`)+ PathEscape + write_file/edit_file/exec_shell(前台+后台)/exec_shell_poll/exec_shell_kill。真网络验证:write_file/exec_shell 经审批 `y` 执行;`rm` 喂 `n` 拒绝则文件存活、模型收到"用户拒绝"并据此回应;read_file 等 auto 工具不提示。**延后**:细粒度 exec/network/sandbox policy、plan 模式禁写执行(M5)、审批摘要美化(现为原始 JSON 参数)。
+> **M3 已落地并实测(2026-06-05)**:审批门(once/session/always,always 落盘 `.anvil/approvals.json`)+ PathEscape + write_file/edit_file/exec_shell(前台+后台)/exec_shell_poll/exec_shell_kill。真网络验证:write_file/exec_shell 经审批 `y` 执行;`rm` 喂 `n` 拒绝则文件存活、模型收到"用户拒绝"并据此回应;read_file 等 auto 工具不提示。**延后**:细粒度 exec/network/sandbox policy、plan 模式禁写执行(M5)、审批摘要美化(现为原始 JSON 参数)。
 
 ## 6. 子代理
 
@@ -225,10 +225,10 @@
 - 子代理内部仍受审批门约束。
 - 完成事件回传主 agent,主 agent 据此更新 `todo_write`。
 
-> **M8 已落地并实测(2026-06-06)**:`agent` 工具(capability plan,**派发 approval auto**,经用户拍板保持 Auto)经 `ctx.runSubagent` 派发;`agent/subagent.ts` 建**全新隔离 Session**(系统prompt+记忆+仅 task,**不带主对话历史**)、复用 `runTurn` 跑到底、返回最终 assistant 文本作为工具消息回主 agent。**审批不绕过**:子代理复用同一 gate,其写/执行仍弹审批(§4;codeds 子代理同步内联+共用 stdin,可干净弹窗——区别于 CW 因并发只能"拦截"、CC 继承权限模式)。**防递归**:`ctx.subagentDepth`,子代理内 depth=1,agent 工具在 depth≥1 直接拒绝。**模式继承**:子代理继承主 mode(plan 下只读)。真网络实测:主 agent `→ agent` 派子代理读 package.json,`[子代理开始]…→ read_file…[子代理完成]`,子代理结论(name=codeds、scripts 列表)回传主 agent 转达;主 agent 上下文只收最终结果。延后:完成事件无独立通道(靠结果消息)、子代理过程的折叠展示(M9)、调查类子代理可用 flash 省钱。
+> **M8 已落地并实测(2026-06-06)**:`agent` 工具(capability plan,**派发 approval auto**,经用户拍板保持 Auto)经 `ctx.runSubagent` 派发;`agent/subagent.ts` 建**全新隔离 Session**(系统prompt+记忆+仅 task,**不带主对话历史**)、复用 `runTurn` 跑到底、返回最终 assistant 文本作为工具消息回主 agent。**审批不绕过**:子代理复用同一 gate,其写/执行仍弹审批(§4;anvil 子代理同步内联+共用 stdin,可干净弹窗——区别于 CW 因并发只能"拦截"、CC 继承权限模式)。**防递归**:`ctx.subagentDepth`,子代理内 depth=1,agent 工具在 depth≥1 直接拒绝。**模式继承**:子代理继承主 mode(plan 下只读)。真网络实测:主 agent `→ agent` 派子代理读 package.json,`[子代理开始]…→ read_file…[子代理完成]`,子代理结论(name=anvil、scripts 列表)回传主 agent 转达;主 agent 上下文只收最终结果。延后:完成事件无独立通道(靠结果消息)、子代理过程的折叠展示(M9)、调查类子代理可用 flash 省钱。
 ## 7. 记忆系统(特色,分期)
 
-> **定位修正(2026-06-07)**:① 记忆的重心是**理解用户这个人**(用户模型),不只是项目代码事实;② codeds 是**通用终端 agent**,不止写生产代码——设计与示例去 SWE 中心化。
+> **定位修正(2026-06-07)**:① 记忆的重心是**理解用户这个人**(用户模型),不只是项目代码事实;② anvil 是**通用终端 agent**,不止写生产代码——设计与示例去 SWE 中心化。
 
 **数据单元**(P2 起:一事一文件 md + frontmatter;P1 是 JSON 数组,P2 迁移):
 ```yaml
@@ -306,7 +306,7 @@ locked: false            # 人工事实,agent 不得改写
 - **接近上限(如 90%)自动压缩兜底**,防长任务硬中断。
 - 压缩保留:`系统前缀 + 记忆 + 旧对话生成式摘要 + 最近 N 轮原文`。
 
-> **M7 已落地并实测(2026-06-06)**:`agent/compact`(estimateTokens 粗估、shouldCompact 阈值、compactMessages **按 user 消息切轮**保证 tool 序列完整)+ `/compact` 命令 + 轮后自动兜底(阈值 1M*0.85,罕触发)。摘要由独立一次 streamChat 生成(不带工具),作**第二条 system 消息**插在 messages[0](系统+记忆)之后。真网络实测:一轮含 20+ 工具消息的探索后 `/compact` 把对话 **27→6 条**,随后提问时模型据"早期对话摘要"答出被压缩轮里的事实(Alex/codeds)+ 保留近轮里的 vitest,跨压缩边界事实无损、无 API 报错。延后:单轮超长压缩(1M 下极难)、摘要可改用 flash 省钱、`/compact` 会 bust cache(§10,低频可接受)。
+> **M7 已落地并实测(2026-06-06)**:`agent/compact`(estimateTokens 粗估、shouldCompact 阈值、compactMessages **按 user 消息切轮**保证 tool 序列完整)+ `/compact` 命令 + 轮后自动兜底(阈值 1M*0.85,罕触发)。摘要由独立一次 streamChat 生成(不带工具),作**第二条 system 消息**插在 messages[0](系统+记忆)之后。真网络实测:一轮含 20+ 工具消息的探索后 `/compact` 把对话 **27→6 条**,随后提问时模型据"早期对话摘要"答出被压缩轮里的事实(Alex/anvil)+ 保留近轮里的 vitest,跨压缩边界事实无损、无 API 报错。延后:单轮超长压缩(1M 下极难)、摘要可改用 flash 省钱、`/compact` 会 bust cache(§10,低频可接受)。
 ## 10. 最大化前缀 Cache(实现约束)
 
 DeepSeek 自动缓存最长匹配前缀,关键是**别破坏前缀字节稳定性**:
@@ -320,7 +320,7 @@ DeepSeek 自动缓存最长匹配前缀,关键是**别破坏前缀字节稳定�
 ## 11. 架构(模块)
 
 ```
-codeds/src/
+anvil/src/
 ├── client/      DeepSeek 客户端:SSE 流式;解析 reasoning_content / content / tool_calls;
 │                parallel_tool_calls=true;model 字段手动切 Pro/Flash
 ├── agent/       核心 turn loop:组 messages → 调 client → 收 tool_calls →
@@ -342,7 +342,7 @@ codeds/src/
 
 > **M9(TUI)已落地并实测(2026-06-06)——MVP 完成**:`tui/width`(**自实现 East-Asian-Width**,CJK/全角/emoji 计 2 列)、`tui/markdown`(**自建 markdown→ANSI**:标题/粗体/斜体/行内码/代码块/列表/引用/分隔线/**CJK 宽度对齐表格**)、`tui/render` `renderStream`(reasoning 实时灰显、content 缓冲到边界整体 markdown 渲染、tool_call 青标记)取代 loop 内联 renderTurn。**零新依赖**(没用 marked-terminal/string-width,自建以求理解+可测;它们作为更全替代留后期)。约 175 用例全绿。真网络实测:模型输出的二级标题/列表/行内码/中文表格在终端正确渲染、表格列按 CJK 宽度对齐。延后:增量 markdown(现 content 缓冲后渲染)、自动折行、表格单元格行内格式、审批/子代理的折叠展示。
 >
-> **MVP 全景**:M1 骨架 → M2 工具循环 → M3 审批门+写/执行 → M4 工具补全 → M5 系统prompt+normal/plan+REPL → M6 记忆P1 → M7 上下文压缩 → M8 子代理 → M9 TUI。codeds = 交互式终端 coding agent:DeepSeek V4 流式 + 15 工具 + 审批门/PathEscape + plan 安全模式 + 跨 session 记忆 + 自动/手动压缩 + 一次性子代理 + markdown/CJK 渲染。
+> **MVP 全景**:M1 骨架 → M2 工具循环 → M3 审批门+写/执行 → M4 工具补全 → M5 系统prompt+normal/plan+REPL → M6 记忆P1 → M7 上下文压缩 → M8 子代理 → M9 TUI。anvil = 交互式终端 coding agent:DeepSeek V4 流式 + 15 工具 + 审批门/PathEscape + plan 安全模式 + 跨 session 记忆 + 自动/手动压缩 + 一次性子代理 + markdown/CJK 渲染。
 
 ## 12. 工具执行时序
 
@@ -370,11 +370,11 @@ codeds/src/
   | cache 未命中(输入) | $0.435 | $0.14 |
   | 输出 | $0.87 | $0.28 |
 
-  - 旧名 `deepseek-chat`/`deepseek-reasoner` 仅为别名(→ Flash),**2026-07-24 弃用**;codeds 直接用新 id。
+  - 旧名 `deepseek-chat`/`deepseek-reasoner` 仅为别名(→ Flash),**2026-07-24 弃用**;anvil 直接用新 id。
   - Pro 原价 miss $1.74 / 输出 $3.48 的 75% 促销已于 05-31 转为常态价(即上表)。
 - ✅ **parallel_tool_calls —— 已实测(2026-06-05,M2)**:官方文档无该参数记载,故于 M2 跑真实请求验证。
   结论:**DeepSeek V4 Pro 接受 `parallel_tool_calls: true`(不报错),且会在同一轮 assistant 消息里返回多个 tool_call**。
-  实测:提示"分别读取 package.json 和 tsconfig.json"→ 模型一轮回了 **2 个 `read_file` tool_call**,codeds 并发执行、回灌结果,模型据此作答。
+  实测:提示"分别读取 package.json 和 tsconfig.json"→ 模型一轮回了 **2 个 `read_file` tool_call**,anvil 并发执行、回灌结果,模型据此作答。
   → 设计成立:client 每轮传 `parallel_tool_calls: true`、执行器 `Promise.all` 并发跑;§"并行优先"对工具侧的收益已坐实。
   (思考模式下支持工具调用亦由官方确认:V3.2 起。)
 

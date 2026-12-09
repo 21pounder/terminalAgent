@@ -6,7 +6,7 @@
 
 **Architecture:** 新增一个跨工具调用共享的"前台调用注册表"(`ForegroundRegistry`),挂在 `ToolContext` 上;`exec_shell.ts`/`agent.ts` 的前台路径各自向它注册一个"转后台"回调,`App.tsx` 的 Ctrl+B 处理器遍历注册表触发这些回调。Bash 的回调把已经在跑的 child 过继给 `processManager`;Agent 的回调 abort 当前子代理、等它清理完、用已产出的消息重新发起一个异步子代理调用(对标 Claude Code 的真实实现,不做"热摘出生成器"这种无先例的机制)。
 
-**Tech Stack:** TypeScript ESM, dao-code 项目, vitest, ink-testing-library
+**Tech Stack:** TypeScript ESM, anvil 项目, vitest, ink-testing-library
 
 ## Global Constraints
 
@@ -172,7 +172,7 @@ import { processManager } from "./process_manager.js";
 describe("processManager.adopt", () => {
   let cwd: string;
   beforeEach(() => {
-    cwd = mkdtempSync(path.join(tmpdir(), "dao-adopt-"));
+    cwd = mkdtempSync(path.join(tmpdir(), "anvil-adopt-"));
     processManager.reset();
   });
 
@@ -234,7 +234,7 @@ import { openSync, closeSync, readSync, statSync, mkdirSync, writeFileSync, appe
   // 这样接管完成后这个进程在 poll()/kill()/退出通知上跟 start() 建的进程完全同构,不用改那些逻辑。
   adopt(child: ChildProcess, command: string, cwd: string, buffered: { stdout: string; stderr: string }): string {
     const id = `proc-${++this.counter}`;
-    const logDir = path.join(cwd, ".dao", "bg", id);
+    const logDir = path.join(cwd, ".anvil", "bg", id);
     mkdirSync(logDir, { recursive: true });
     const stdoutPath = path.join(logDir, "stdout.log");
     const stderrPath = path.join(logDir, "stderr.log");
@@ -890,7 +890,7 @@ Expected: 全部 PASS,0 错误(允许已存在的、跟本次改动无关的 pre
 - [x] **Step 2: 本地构建 + 安装**
 
 Run: `npm run bundle:install`
-Expected: 编译成功,`~/.local/bin/dao` 更新
+Expected: 编译成功,`~/.local/bin/anvil` 更新
 
 - [x] **Step 3: 真实验证 Bash 转后台**
 

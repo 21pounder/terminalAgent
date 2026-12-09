@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** 把 `src/hooks/hooks.ts` 重写为 CC 兼容的 hook 引擎(CC 嵌套配置 + JSON 输出协议 + matcher/if + 环境变量 + command 类型 + 多 hook 合成),并把 SessionStart additionalContext 注入、PreToolUse 的 permissionDecision/updatedInput 接进 DAO,使 superpowers bootstrap 跑通、skill 纪律修复。
+**Goal:** 把 `src/hooks/hooks.ts` 重写为 CC 兼容的 hook 引擎(CC 嵌套配置 + JSON 输出协议 + matcher/if + 环境变量 + command 类型 + 多 hook 合成),并把 SessionStart additionalContext 注入、PreToolUse 的 permissionDecision/updatedInput 接进 ANVIL,使 superpowers bootstrap 跑通、skill 纪律修复。
 
 **Architecture:** 引擎拆成可单测的纯函数(`parseHookOutput`/`loadHooks`/`selectHooks`)+ 编排 `runHooks` 返回 `HookOutcome`。调用点(index.ts/execute.ts)消费 outcome:注入上下文(SessionStart 一次进前缀、其余追加尾部)、裁决权限、改写入参。
 
@@ -326,7 +326,7 @@ import { exec } from "node:child_process";
 function runCommandHook(spec: HookSpec, cwd: string, payload: unknown, baseEnv: Record<string, string>): Promise<{ code: number; out: string; err: string }> {
   return new Promise((resolve) => {
     const env: Record<string, string> = { ...baseEnv };
-    if (spec.pluginRoot) { env.CLAUDE_PLUGIN_ROOT = spec.pluginRoot; env.DAO_PLUGIN_ROOT = spec.pluginRoot; }
+    if (spec.pluginRoot) { env.CLAUDE_PLUGIN_ROOT = spec.pluginRoot; env.ANVIL_PLUGIN_ROOT = spec.pluginRoot; }
     const child = exec(spec.command!, { cwd, timeout: spec.timeout ?? 30000, env: { ...process.env, ...env }, maxBuffer: 4 * 1024 * 1024 },
       (err: { code?: number } | null, stdout, stderr) => {
         const code = err && typeof err.code === "number" ? err.code : err ? 1 : 0;
@@ -348,8 +348,8 @@ export async function runHooks(specs: HookSpec[], event: string, ctx: RunCtx): P
   const reasons: string[] = []; const ctxs: string[] = [];
   for (const s of sel) {
     if (s.type !== "command" || !s.command) continue; // 其余类型 P3 补
-    const baseEnv: Record<string, string> = { DAO_HOOK_EVENT: event, CLAUDE_PROJECT_DIR: ctx.cwd };
-    if (ctx.toolName) baseEnv.DAO_TOOL_NAME = ctx.toolName;
+    const baseEnv: Record<string, string> = { ANVIL_HOOK_EVENT: event, CLAUDE_PROJECT_DIR: ctx.cwd };
+    if (ctx.toolName) baseEnv.ANVIL_TOOL_NAME = ctx.toolName;
     const r = await runCommandHook(s, ctx.cwd, ctx.payload, baseEnv);
     const p = parseHookOutput(r.out, r.err, r.code);
     if (p.block) { outcome.block = true; if (p.reason) reasons.push(p.reason); }
@@ -382,9 +382,9 @@ git commit -m "feat(hooks): runHooks 编排 command 执行 + env(CLAUDE_PLUGIN_R
 
 ```ts
   const hooks = loadHooks([
-    { path: path.join(os.homedir(), ".dao", "hooks.json") },
+    { path: path.join(os.homedir(), ".anvil", "hooks.json") },
     ...pluginComp.hookFiles.map((p: string) => ({ path: p, pluginRoot: path.dirname(path.dirname(p)) })),
-    ...(trustProject ? [{ path: path.join(workspaceRoot, ".dao", "hooks.json") }] : []),
+    ...(trustProject ? [{ path: path.join(workspaceRoot, ".anvil", "hooks.json") }] : []),
   ]);
 ```
 > `loadHooks` 现是同步函数(去掉 await)。

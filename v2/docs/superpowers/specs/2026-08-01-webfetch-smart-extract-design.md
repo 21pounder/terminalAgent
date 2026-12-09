@@ -4,7 +4,7 @@
 
 `src/tools/fetch_url.ts` 目前的 WebFetch 是纯"抓取+去标签"实现:拿到 HTML、剥掉 script/style/标签,直接把整页纯文本(默认最多 20000 字符)丢给主模型,由主模型自己从里面找需要的信息。对比 Claude Code 的 WebFetch(`refs/claude-code/src/tools/WebFetchTool/WebFetchTool.ts`):CC 要求调用方必填 `prompt` 参数,抓到内容后用小模型按 prompt 做一次提取,只把提取结果交回给主模型。
 
-这次是这条能力差距里最值钱的一条:页面越长,DAO 现在的做法越浪费主模型上下文(全量塞入);CC 的做法只回目标信息,省 token 也让主模型不用在长文里自己捞针。
+这次是这条能力差距里最值钱的一条:页面越长,ANVIL 现在的做法越浪费主模型上下文(全量塞入);CC 的做法只回目标信息,省 token 也让主模型不用在长文里自己捞针。
 
 本设计只覆盖"prompt 参数 + 小模型抽取"本身,是 2026-07-21 会话记录出的 5 条差距对比里,继"15分钟缓存"和"GitHub 优先 gh CLI 文案"(已在 `feat/webfetch-cache-gh-hint` 分支落地)之后单独排的第三块。
 
@@ -17,8 +17,8 @@
 
 ## 明确排除的范围
 
-- **不引入域名白名单/预批准机制**。DAO 的权限引擎已经原生支持 `WebFetch(domain:xxx)` 规则(`src/permissions/identity.ts:40-48`、`rules.ts:106`),用户第一次被问时选"始终允许"即可让后续同域名不再问——CC 硬编码约 100 个域名要解决的问题,DAO 已经用更通用、用户可控的方式解决了,这次不重复造轮子。
-- **不做 shouldDefer**。WebFetch/WebSearch 在 DAO 里是高频工具(研究类任务、`agent-reach` 技能),defer 后每次会话第一次用网络工具前都要先绕一次 ToolSearch,对高频场景是净负。维持现状。
+- **不引入域名白名单/预批准机制**。ANVIL 的权限引擎已经原生支持 `WebFetch(domain:xxx)` 规则(`src/permissions/identity.ts:40-48`、`rules.ts:106`),用户第一次被问时选"始终允许"即可让后续同域名不再问——CC 硬编码约 100 个域名要解决的问题,ANVIL 已经用更通用、用户可控的方式解决了,这次不重复造轮子。
+- **不做 shouldDefer**。WebFetch/WebSearch 在 ANVIL 里是高频工具(研究类任务、`agent-reach` 技能),defer 后每次会话第一次用网络工具前都要先绕一次 ToolSearch,对高频场景是净负。维持现状。
 - **不做基于内容长度的抽取跳过阈值**。曾考虑"页面低于某个字符数就不调小模型,直接原样返回",但这属于对模型明确意图(传了 prompt 就是想要抽取)的二次猜测,加一个魔数阈值换来的成本节省不值当,不做。传了 prompt 就一定尝试抽取,无论页面大小。
 - **不做抽取结果的独立缓存**。抽取结果和 prompt 强绑定,不同 prompt 对同一 URL 的抽取结果不同,不适合共享缓存;继续只缓存抽取前的原文(已有实现)。
 - **不追踪运行期 profile 切换后的模型联动**。抽取模型的 provider 判断只在启动时算一次(`cfg.provider` 快照),和现有 `SUMMARY_MODEL`(`src/index.ts:1280`)完全同构的既有限制——用户中途切换 profile 不会让抽取模型跟着重算,这是延续现状而非本次引入的新缺口。
@@ -49,10 +49,10 @@ export function resolveExtractModel(
 }
 ```
 
-`index.ts` 用它算一次 `EXTRACT_MODEL`(位置紧邻现有 `SUMMARY_MODEL` 那段,`src/index.ts:1280` 附近),读 `process.env.DAO_FETCH_EXTRACT_MODEL` 作为 `envOverride`。之后组装:
+`index.ts` 用它算一次 `EXTRACT_MODEL`(位置紧邻现有 `SUMMARY_MODEL` 那段,`src/index.ts:1280` 附近),读 `process.env.ANVIL_FETCH_EXTRACT_MODEL` 作为 `envOverride`。之后组装:
 
 ```ts
-const EXTRACT_MODEL = resolveExtractModel(process.env.DAO_FETCH_EXTRACT_MODEL, cfg.provider, session.model);
+const EXTRACT_MODEL = resolveExtractModel(process.env.ANVIL_FETCH_EXTRACT_MODEL, cfg.provider, session.model);
 const extractFromPage = async (text: string, prompt: string): Promise<string> => {
   const gen = streamChat({
     baseUrl: cfg.baseUrl,

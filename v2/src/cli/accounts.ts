@@ -60,7 +60,7 @@ export async function storeAccount(
   try {
     await saveProfiles(storage.keyFile, next);
   } catch (error) {
-    if (stored.stored === "keychain") await storage.kc.delete(`dao/${target}`);
+    if (stored.stored === "keychain") await storage.kc.delete(`anvil/${target}`);
     throw error;
   }
   state.profilesCfg = next;

@@ -33,10 +33,10 @@ export function settingsCommands(deps: SlashDeps): SlashCommand[] {
       run: async (_args, line) => {
         const valid = ["low", "medium", "high", "max"];
         const arg = line.trim().split(/\s+/)[1];
-        const cur = process.env.DAO_REASONING_EFFORT || "max";
+        const cur = process.env.ANVIL_REASONING_EFFORT || "max";
         if (!arg) return { handled: true, output: `当前思考强度:${cur}。用法:/effort <${valid.join("|")}>` };
         if (!valid.includes(arg)) return { handled: true, output: `无效:${arg}(可选 ${valid.join("/")})` };
-        process.env.DAO_REASONING_EFFORT = arg;
+        process.env.ANVIL_REASONING_EFFORT = arg;
         return { handled: true, output: `思考强度已设为 ${arg}(下一回合生效)` };
       },
     },
@@ -56,7 +56,7 @@ export function settingsCommands(deps: SlashDeps): SlashCommand[] {
         const tok = unit === "M" ? num * 1_000_000 : num * 1_000;
         if (tok < 1000) return { handled: true, output: `上下文窗口过小(${tok} tok),最小 1K。` };
         state.contextWindow = tok;
-        process.env.DAO_CONTEXT_WINDOW = String(tok);
+        process.env.ANVIL_CONTEXT_WINDOW = String(tok);
         state.contextWindowManuallySet = true; // 手动设过后锁死,后续切模型不再自动联动
         return { handled: true, output: `上下文窗口已设为 ${fmtTok(tok)} tok(${(tok / 1000).toFixed(0)}K),自动压缩阈值 ${fmtTok(Math.round(tok * 0.85))} tok(85%)。立即生效。` };
       },

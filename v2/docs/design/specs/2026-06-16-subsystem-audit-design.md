@@ -7,18 +7,18 @@
 
 给**记忆、工具调用、权限**三个子系统各加一条按会话落盘的审计 trace,使得:
 
-> 给定 session id,读对应 trace 文件就能判断该子系统"运作好坏与原因",据此优化 dao。
+> 给定 session id,读对应 trace 文件就能判断该子系统"运作好坏与原因",据此优化 anvil。
 
-并把 dao 现有的 5 条审计流(cache / skill / 新增 memory / tools / perms)收口到**一个统一命令 `/audit`** 下、统一受一个**总开关**控制;`/cache`、`/skills audit` 不再保留。
+并把 anvil 现有的 5 条审计流(cache / skill / 新增 memory / tools / perms)收口到**一个统一命令 `/audit`** 下、统一受一个**总开关**控制;`/cache`、`/skills audit` 不再保留。
 
-### 1.1 总开关 `DAO_AUDIT`(当前默认开)
+### 1.1 总开关 `ANVIL_AUDIT`(当前默认开)
 
 五条审计流统一受一个总开关控制。**当前默认开**(用户决定,后续可一行改默认):
 
-- `DAO_AUDIT=0` → 全部关闭(sink 为 NOOP、零文件、跳过任何仅为审计的预计算);不设或 `=1` → 全部**启用**。
-- 每流仍可细粒度覆盖:`DAO_<X>_AUDIT=0/1`,优先于总开关。
-- 判定收敛到共享小工具 **`auditEnabled(env, "MEMORY"|"TOOL"|"PERM"|"CACHE"|"SKILL")`**:显式 `DAO_<X>_AUDIT` 取它(`"0"`→false、`"1"`→true),否则回落 `DAO_AUDIT`,**默认 `true`**。各 `create*AuditSink` 用它决定返不返 NOOP。
-- **统一**:cache/skill 现各自 `DAO_<X>_AUDIT=0` 关、默认开——改为统一走 `auditEnabled`,语义一致(默认开,`DAO_AUDIT=0` 一键全关)。开关收口到一处,默认值后续可一行改。
+- `ANVIL_AUDIT=0` → 全部关闭(sink 为 NOOP、零文件、跳过任何仅为审计的预计算);不设或 `=1` → 全部**启用**。
+- 每流仍可细粒度覆盖:`ANVIL_<X>_AUDIT=0/1`,优先于总开关。
+- 判定收敛到共享小工具 **`auditEnabled(env, "MEMORY"|"TOOL"|"PERM"|"CACHE"|"SKILL")`**:显式 `ANVIL_<X>_AUDIT` 取它(`"0"`→false、`"1"`→true),否则回落 `ANVIL_AUDIT`,**默认 `true`**。各 `create*AuditSink` 用它决定返不返 NOOP。
+- **统一**:cache/skill 现各自 `ANVIL_<X>_AUDIT=0` 关、默认开——改为统一走 `auditEnabled`,语义一致(默认开,`ANVIL_AUDIT=0` 一键全关)。开关收口到一处,默认值后续可一行改。
 
 ### 沿用既有约定(`src/skills/skill_audit.ts` 为模板)
 
@@ -30,15 +30,15 @@
 
 ### 现状约束(已核实)
 
-- **权限已有半套**:`execute.ts:101` 的 `auditDecision` 写 `.dao/audit.log`,但**工作区级单文件、不按会话、只 write/exec/network、只 allow/deny**。这是**安全日志,本设计不动它**;新增的 `perm-trace.jsonl` 是按会话的优化视角(更全:含 mode / ask 结果 / 来源)。
+- **权限已有半套**:`execute.ts:101` 的 `auditDecision` 写 `.anvil/audit.log`,但**工作区级单文件、不按会话、只 write/exec/network、只 allow/deny**。这是**安全日志,本设计不动它**;新增的 `perm-trace.jsonl` 是按会话的优化视角(更全:含 mode / ask 结果 / 来源)。
 - **events.jsonl** 已记 `tool_result`(name/ok/content),但无计时、无按工具聚合——故新增 `tool-trace.jsonl` 专做优化分析。
 - **skill 审计现为 loaded-only**(discovery 打分预筛已移除):`skill_audit.ts` 只记模型实际加载了哪条(`loaded`)。"**该加载却没加载**"这类判断需上下文感知,**不在本次范围**——靠后续的 LLM 裁判 eval(见 §3.4)。本次对 skill 审计只做一件事:纳入总开关。
-- 审计只存在于**持久化交互会话**(有 store、有 session id);无状态一次性运行(`dao "prompt"`/管道/eval)无 store 故不审计——与 cache 审计、蒸馏的既有取舍一致。
+- 审计只存在于**持久化交互会话**(有 store、有 session id);无状态一次性运行(`anvil "prompt"`/管道/eval)无 store 故不审计——与 cache 审计、蒸馏的既有取舍一致。
 
 ## 2. 范围
 
 ### In scope
-- **总开关 `DAO_AUDIT`(默认开)** + 共享 `auditEnabled(env, key)` 工具;五条流(memory/tools/perms/cache/skill)统一纳入(`DAO_AUDIT=0` 一键全关)。
+- **总开关 `ANVIL_AUDIT`(默认开)** + 共享 `auditEnabled(env, key)` 工具;五条流(memory/tools/perms/cache/skill)统一纳入(`ANVIL_AUDIT=0` 一键全关)。
 - 三个新审计模块:`memory_audit.ts` / `tool_audit.ts` / `perm_audit.ts`,各含 sink + summarize + readAll + format。
 - 三处埋点接线(记忆召回/写入/蒸馏;工具执行单点;权限裁决)。
 - 统一 `/audit <subsystem> [id]` 命令,覆盖 memory/tools/perms/cache/skills/all。
@@ -48,15 +48,15 @@
 - **会话级技能目录快照** `<sessionDir>/skills-catalog.json`(供外部 cc 裁判判「该加载却没加载」,见 §3.4)。
 
 ### Out of scope（YAGNI）
-- 不动 `.dao/audit.log` 安全日志,不动 events.jsonl。
+- 不动 `.anvil/audit.log` 安全日志,不动 events.jsonl。
 - 无状态/非 TTY 路径的审计(无 session id)。
 - 跨会话趋势可视化。
-- dao 内置 `/audit skills --judge`(flash 自判)——optional,本次不实现(见 §3.4;判定主流程由外部 cc 完成)。
-- 裁判可信度的标注集校准——外部方法论(用户/cc 做),非 dao 功能。
+- anvil 内置 `/audit skills --judge`(flash 自判)——optional,本次不实现(见 §3.4;判定主流程由外部 cc 完成)。
+- 裁判可信度的标注集校准——外部方法论(用户/cc 做),非 anvil 功能。
 
 ## 3. 三个审计模块
 
-### 3.1 记忆 `src/memory/memory_audit.ts` · `memory-trace.jsonl` · `DAO_MEMORY_AUDIT`
+### 3.1 记忆 `src/memory/memory_audit.ts` · `memory-trace.jsonl` · `ANVIL_MEMORY_AUDIT`
 
 埋点:
 - **召回**(会话启动,`selectForInjection`/`buildMemorySection` 处):注入了几条、剔除几条 stale、几条标记 changed、按 type 分布。
@@ -77,7 +77,7 @@ export interface MemoryAuditSink {
 ```
 `summarizeMemoryTrace` → 召回规模/stale 比例(store 健康度)、写入次数与**合并率**(去重是否生效)、蒸馏产出。判好坏:stale 比例高=该 gc;合并率低=近重复在膨胀;蒸馏 skipped 高=噪声多。
 
-### 3.2 工具 `src/tools/tool_audit.ts` · `tool-trace.jsonl` · `DAO_TOOL_AUDIT`
+### 3.2 工具 `src/tools/tool_audit.ts` · `tool-trace.jsonl` · `ANVIL_TOOL_AUDIT`
 
 埋点:包住 `execute.ts` 的 `dispatchOne`(唯一执行点)——前后取时间算 `durationMs`,据返回判 `ok`。
 
@@ -92,7 +92,7 @@ export interface ToolAuditSink {
 `args` 截断(~120 字符)。`ok` 判定复用 execute.ts 现有 `looksFailed`/`Error` 前缀约定。
 `summarizeToolTrace` → 每工具:调用数、**错误率**、平均/最大耗时、总耗时。排序:错误率高或调用最频在前。判好坏:错误率高=工具/用法有问题;耗时长=性能瓶颈;高频=优化重点。
 
-### 3.3 权限 `src/permissions/perm_audit.ts` · `perm-trace.jsonl` · `DAO_PERM_AUDIT`
+### 3.3 权限 `src/permissions/perm_audit.ts` · `perm-trace.jsonl` · `ANVIL_PERM_AUDIT`
 
 埋点:`executeToolCalls` 的裁决 + 审批循环——每个工具调用记一条最终决策。
 
@@ -111,7 +111,7 @@ export interface PermAuditSink {
 
 skill 审计本身仍是 **loaded-only**:`skill_audit.ts` 记 `{ kind: "loaded"; round; ts; name }`,`SkillStat = { name, loaded, total }`(本次仅把开关改用 `auditEnabled(env,"SKILL")`,指标不动)。
 
-**「该加载却没加载」的判定由外部 LLM 裁判(Claude Code)完成,dao 只负责把账记全。** 用户把 session id 交给 cc,cc 读三份数据按轮判:`本应加载 − 实际加载 = 漏加载`、`实际 − 本应 = 多余加载`。
+**「该加载却没加载」的判定由外部 LLM 裁判(Claude Code)完成,anvil 只负责把账记全。** 用户把 session id 交给 cc,cc 读三份数据按轮判:`本应加载 − 实际加载 = 漏加载`、`实际 − 本应 = 多余加载`。
 
 裁判所需数据 → 现状:
 
@@ -124,8 +124,8 @@ skill 审计本身仍是 **loaded-only**:`skill_audit.ts` 记 `{ kind: "loaded";
 **唯一新增数据**:会话级**技能目录快照** `<sessionDir>/skills-catalog.json`——启动时(store 就绪后,随总开关)把启用技能的 `name/description/whenToUse` 落一份,免得裁判解析系统 prompt。
 
 **不在本次范围(外部方法论 / 可选)**:
-- 裁判可信度校准(人工标注集 ~20–50 任务标"真正适用哪些 skill" → 算裁判 precision/recall)——是**用户/cc 外部做的方法**,非 dao 功能。
-- dao 内置 `/audit skills --judge`(用 flash 自判,喂同样三份数据)——用户一般不用,**标记 optional,本次不实现**,留作后续。
+- 裁判可信度校准(人工标注集 ~20–50 任务标"真正适用哪些 skill" → 算裁判 precision/recall)——是**用户/cc 外部做的方法**,非 anvil 功能。
+- anvil 内置 `/audit skills --judge`(用 flash 自判,喂同样三份数据)——用户一般不用,**标记 optional,本次不实现**,留作后续。
 
 ## 4. 接线(sink 注入)
 
@@ -163,7 +163,7 @@ export function formatCacheReport(events: CacheAuditEvent[], ttlMs?: number): st
 
 ## 7. 测试
 
-- `auditEnabled`:`DAO_AUDIT` 默认 true;`=0` 全关;`DAO_<X>_AUDIT` 覆盖优先。
+- `auditEnabled`:`ANVIL_AUDIT` 默认 true;`=0` 全关;`ANVIL_<X>_AUDIT` 覆盖优先。
 - 每新模块照 `skill_audit.test.ts`:sink 落盘一行一事件;关时不建文件;坏行被 `readAll` 跳过;`summarize*` 关键指标正确(合并率 / 错误率 / 询问率 / stale 比例)。
 - `formatCacheReport` 纯函数单测(逐轮行 + TTL 标注 + 破缓存维度)。
 - `/audit` 命令:`tui/app/App.test.tsx` 模拟键入,验证 Tab 能补 `/audit`;命令分派靠各 format 函数的单测兜底(命令块本身按现有内联命令惯例不单独测)。
@@ -171,7 +171,7 @@ export function formatCacheReport(events: CacheAuditEvent[], ttlMs?: number): st
 ## 8. 性能与代价
 
 - **默认开,但成本极低**:**零额外 API**;sink 都是本地小行 `appendFileSync`,埋在现有写盘噪声里;工具计时仅 `Date.now()` 前后两次,可忽略;每会话多几个小 jsonl。
-- **一键全关**:`DAO_AUDIT=0` → 所有 sink NOOP、不建文件、跳过仅为审计的预计算。细粒度 `DAO_<X>_AUDIT=0/1` 逐项覆盖。
+- **一键全关**:`ANVIL_AUDIT=0` → 所有 sink NOOP、不建文件、跳过仅为审计的预计算。细粒度 `ANVIL_<X>_AUDIT=0/1` 逐项覆盖。
 - `/audit` 按需读本地文件。
 
 ## 9. 关键文件改动清单(实现参考)
@@ -183,7 +183,7 @@ export function formatCacheReport(events: CacheAuditEvent[], ttlMs?: number): st
 | `src/tools/tool_audit.ts` + `.test.ts` | 新建 |
 | `src/permissions/perm_audit.ts` + `.test.ts` | 新建 |
 | `src/session/cache_audit.ts` + `.test.ts` | 加 `formatCacheReport` + 单测;开关改用 `auditEnabled` |
-| `src/skills/skill_audit.ts` | 开关由 `DAO_SKILL_AUDIT==="0"` 改用 `auditEnabled(env,"SKILL")`,指标不动(已 loaded-only) |
+| `src/skills/skill_audit.ts` | 开关由 `ANVIL_SKILL_AUDIT==="0"` 改用 `auditEnabled(env,"SKILL")`,指标不动(已 loaded-only) |
 | `src/tools/types.ts` | `ToolContext` 加 `toolAudit?` / `permAudit?` |
 | `src/tools/execute.ts` | `dispatchOne` 计时记 `call`;裁决循环记 `decided` |
 | `src/memory/memory_write.ts` | 写入记 `wrote(type, merged)` |

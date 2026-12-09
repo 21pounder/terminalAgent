@@ -38,18 +38,18 @@ export function parseCliArgs(rawArgs: string[]): CliOptions {
   const unknownFlag = findUnknownFlag(rawArgs);
   if (unknownFlag) throw new UnknownFlagError(unknownFlag);
   const has = (f: string) => rawArgs.includes(f);
-  // --continue/-c 可选带一个显式会话 id(如 dao -c 20260717-143212-b8wt),直接续写那一个会话文件;
+  // --continue/-c 可选带一个显式会话 id(如 anvil -c 20260717-143212-b8wt),直接续写那一个会话文件;
   // 不给就续写"最近一个可续写的会话"(findResumable)。取值规则:紧跟在 --continue/-c 后面、且本身
   // 不是另一个已知 flag 的 token——否则这个 id 会被当成普通文本,连同别的内容一起被误发成一次性
-  // 提示词发给模型(真实撞见过:dao -c <id> 里的 id 被当 argvPrompt 直接发出去,触发一次真实 API 调用)。
+  // 提示词发给模型(真实撞见过:anvil -c <id> 里的 id 被当 argvPrompt 直接发出去,触发一次真实 API 调用)。
   const continueFlagIdx = (() => { const i = rawArgs.indexOf("--continue"); return i >= 0 ? i : rawArgs.indexOf("-c"); })();
   const continueArgRaw = continueFlagIdx >= 0 ? rawArgs[continueFlagIdx + 1] : undefined;
   const resumeId = continueArgRaw && !continueArgRaw.startsWith("-") ? continueArgRaw : undefined;
   // --eval:评测模式糖,等价于同时 --no-memory --no-skills --no-mcp --no-project-instructions --no-web。
   // 每个子开关也可单独使用。--no-skills 的隔离范围覆盖"磁盘/插件自定义"通道:
-  // 磁盘/插件技能 + 自定义子代理定义(.dao/agents)+ 自定义 slash 命令(.dao/commands)——三者都是同一类
+  // 磁盘/插件技能 + 自定义子代理定义(.anvil/agents)+ 自定义 slash 命令(.anvil/commands)——三者都是同一类
   // 用户/项目/插件自带的、会改变模型行为的注入源,不隔离会让评测结果混入本机个性化配置的影响。
-  // DAO 自带的内置技能(BUNDLED_SKILLS)和 hooks 不受 --eval 影响:它们是 DAO 本身能力的一部分,
+  // ANVIL 自带的内置技能(BUNDLED_SKILLS)和 hooks 不受 --eval 影响:它们是 ANVIL 本身能力的一部分,
   // 不是"本机个性化配置",评测时应该像真实使用一样可用;仍可用 --no-skills/--no-hooks 单独关闭。
   // --no-web 关 WebSearch/WebFetch(和 MCP 同属"外部、不受控的信息源"):terminal-bench
   // polyglot-rust-c 真实撞见过模型联网搜到并抓取了该题带 canary GUID 的官方 solve.sh 全文
@@ -57,7 +57,7 @@ export function parseCliArgs(rawArgs: string[]): CliOptions {
   // 就是给模型一条查答案的路,而不是在测真实解题能力,污染的是 reward 本身,不是某道具体题的
   // 结果。这两个工具会连公网抓取任意内容,污染风险和 MCP server 是同一类,理应和 MCP 一起归入
   // "评测保持纯净"的默认关闭范围。
-  // 项目/用户级自定义指令(DAO.md)同样是"用户自定义、会改变模型行为"的影响源,也归 --eval。
+  // 项目/用户级自定义指令(ANVIL.md)同样是"用户自定义、会改变模型行为"的影响源,也归 --eval。
   const evalFlag = has("--eval");
   // headless 临时 key:--api-key <key> + --provider <deepseek|volcengine|qianfan|zhipu|...>
   const apiKeyIdx = rawArgs.indexOf("--api-key");

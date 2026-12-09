@@ -16,7 +16,7 @@
 - 常驻工具 payload(`apiToolsForMode` 输出 JSON 字节数)目标 ≤ 7KB;基线约 16.4KB。
 - 描述参考 Claude Code / Codex CLI / OpenCode 只借原则不拼内容;参考的结果只能让描述更短、参数更少。
 - 每条描述:做什么 / 何时用(与相邻工具怎么分)/ 关键限制,尽量 ≤ 3 行;报错文案已有的指引不在描述里重复;中英文同步。
-- 保留:Schedule(改常驻)、LSP/RepoMap(按配置注册,去 `shouldDefer`)、AskUserQuestion、`dao schedule` CLI、settings.ts:27 旧 `plan` 值兼容。
+- 保留:Schedule(改常驻)、LSP/RepoMap(按配置注册,去 `shouldDefer`)、AskUserQuestion、`anvil schedule` CLI、settings.ts:27 旧 `plan` 值兼容。
 - commit message 中文,只写改了什么;**不加任何 Claude/AI 署名或 Co-Authored-By**。
 - 每个任务结束 `npm run typecheck && npm test` 全绿再提交。
 
@@ -34,7 +34,7 @@
 
 **Files:**
 - Create: `scripts/tool-payload.ts` — 打印 `apiToolsForMode(registry, "normal", "zh")` 每个工具的 JSON 字节数与总和(按 index.ts 的注册列表构造 registry,不连 MCP)。
-- Create: `evals/tool-smoke.mjs` — 冒烟集,结构照抄 `evals/skills-trigger.mjs`(临时 git 工作区 + `DAO_AUTO_APPROVE=1` headless 跑 `src/index.ts`)。结束后读 `.dao/sessions/*/state.json` 的 `messages`,统计:工具调用序列(名字)、参数校验报错次数(tool 消息内容含"缺少必填参数/不接受参数/校验失败/unknown tool")、assistant 轮数。参数 `--label`、`--runs`(默认 2)。输出 `evals/tool-smoke-<label>.md` 表格。
+- Create: `evals/tool-smoke.mjs` — 冒烟集,结构照抄 `evals/skills-trigger.mjs`(临时 git 工作区 + `ANVIL_AUTO_APPROVE=1` headless 跑 `src/index.ts`)。结束后读 `.anvil/sessions/*/state.json` 的 `messages`,统计:工具调用序列(名字)、参数校验报错次数(tool 消息内容含"缺少必填参数/不接受参数/校验失败/unknown tool")、assistant 轮数。参数 `--label`、`--runs`(默认 2)。输出 `evals/tool-smoke-<label>.md` 表格。
 - Create: `evals/tools-baseline.md`
 
 **8 条用例(id / prompt / 期望首选工具)**:
@@ -50,7 +50,7 @@
 
 **Files:**
 - Delete: `src/tools/{list_dir,send_message,notify_user,config,cron_tools,notebook_edit}.ts` 及对应 `.test.ts`
-- Modify: `src/index.ts`(import 与注册列表;`notifyUser` ctx 注入 :944)、`src/tools/types.ts`(`notifyUser` 字段)、`src/agent/agent_tools.ts`(禁用清单只留存在的名字,Schedule 保留)、`src/permissions/identity.ts`(ListDir/NotebookEdit 映射)、`src/permissions/engine.ts:40` 注释、`src/tools/execute.ts:21`、`src/agent/loop.ts:298`(去掉 NotebookEdit)、`src/tui/app/App.tsx:105-129`(动词表)、i18n(`ui.verb.listDir`、`ui.verb.notebookEdit`)、`src/prompt/system_prompt.ts`(中英文点名 SendUserMessage/config/NotebookEdit/cron_* 的句子)、`src/commands/builtin.ts:26`(`/debug-session` 改为 "用 Bash `ls -t .dao/sessions`")、`src/agent/bundled_agents.ts`(若列了 NotebookEdit)
+- Modify: `src/index.ts`(import 与注册列表;`notifyUser` ctx 注入 :944)、`src/tools/types.ts`(`notifyUser` 字段)、`src/agent/agent_tools.ts`(禁用清单只留存在的名字,Schedule 保留)、`src/permissions/identity.ts`(ListDir/NotebookEdit 映射)、`src/permissions/engine.ts:40` 注释、`src/tools/execute.ts:21`、`src/agent/loop.ts:298`(去掉 NotebookEdit)、`src/tui/app/App.tsx:105-129`(动词表)、i18n(`ui.verb.listDir`、`ui.verb.notebookEdit`)、`src/prompt/system_prompt.ts`(中英文点名 SendUserMessage/config/NotebookEdit/cron_* 的句子)、`src/commands/builtin.ts:26`(`/debug-session` 改为 "用 Bash `ls -t .anvil/sessions`")、`src/agent/bundled_agents.ts`(若列了 NotebookEdit)
 - Test: `src/agent/agent_tools.test.ts`、`src/agent/loop.test.ts`
 
 - [ ] **Step 1:** `agent_tools.test.ts` 加 `it("禁用清单只含已注册工具名且禁 Schedule")`:断言 `ALL_AGENT_DISALLOWED_TOOLS` 等于 `new Set(["Agent","AskUserQuestion","JobOutput","JobStop","Schedule"])`(Task 2/3/4 删完后的终态;本任务先写成当前应有集合,后续任务删名时同步改测试)。
@@ -122,8 +122,8 @@
 
 **Files:** `src/tools/{read_file,write_file,edit_file,exec_shell,job_output,job_stop,grep_files,file_search,fetch_url,web_search,todo_write,skill,agent,schedule_tool,tool_search}.ts`(`description`/`descriptionEn`/zod `.describe`)、`src/tools/grep_files.ts` 参数、相关测试、`scripts/verify-grep-only-matching-replay.ts`(随 only_matching 删)
 
-- [ ] **Step 1: 参考调研(只产出原则,不产出文案)。** 读 Claude Code、Codex CLI、OpenCode 的 Read/Edit/Write/Bash/Grep/Glob/WebFetch/TodoWrite/Task 工具定义,写一页 `docs/superpowers/specs/2026-11-30-tool-desc-notes.md`:每家描述长度量级、哪些规则写在描述里、参数集。只记录能让 DAO 描述更短/参数更少的结论。
-- [ ] **Step 2: Grep 参数使用频次。** 统计 `evals/terminal-bench/jobs/` 轨迹和 `~/.dao/projects/*/` 会话里模型**实际传入**(解析 tool_call arguments,不是 schema 文本)`only_matching`/`match_context`/`multiline`/`offset`/`type`/`before`/`after` 的次数,结果写进 notes。0 次的删;`before`/`after` 并入 `context`(若 before/after 有显著使用则保留,写明数字)。
+- [ ] **Step 1: 参考调研(只产出原则,不产出文案)。** 读 Claude Code、Codex CLI、OpenCode 的 Read/Edit/Write/Bash/Grep/Glob/WebFetch/TodoWrite/Task 工具定义,写一页 `docs/superpowers/specs/2026-11-30-tool-desc-notes.md`:每家描述长度量级、哪些规则写在描述里、参数集。只记录能让 ANVIL 描述更短/参数更少的结论。
+- [ ] **Step 2: Grep 参数使用频次。** 统计 `evals/terminal-bench/jobs/` 轨迹和 `~/.anvil/projects/*/` 会话里模型**实际传入**(解析 tool_call arguments,不是 schema 文本)`only_matching`/`match_context`/`multiline`/`offset`/`type`/`before`/`after` 的次数,结果写进 notes。0 次的删;`before`/`after` 并入 `context`(若 before/after 有显著使用则保留,写明数字)。
 - [ ] **Step 3: 删句子前查来历。** 对每条要删的护栏句,`git log -S "<句子片段>" -- src/tools` 找引入提交;代码/报错已兜住 → 删;只靠描述防 → 压成一句保留。决定记进 notes(一行一条)。
 - [ ] **Step 4:** 重写 15 个工具的中英文描述与参数说明;更新因文案变动失败的快照/断言测试。
 - [ ] **Step 5:** `npx tsx scripts/tool-payload.ts` 总和 ≤ 7KB(超出则继续压最大的三个);`npm run typecheck && npm test` 全绿。

@@ -39,7 +39,7 @@ interval∈[1,3] 起始 1;counter 每回合 +1;counter≥interval 时【跑】�
   安静(onTrack 且 memories=0)        → interval = min(3, interval+1)
   有产出(advisory≠null 或 memories>0) → interval = 1
 ```
-回退只在连续安静后发生;跳过的回合下次 fork 读完整上下文补抽,**记忆只迟不丢**;advisory 最多迟 ≤2 回合。`DAO_REFLECT_EVERY=1` 关自适应、`DAO_REFLECT_MAX_INTERVAL` 调上限。
+回退只在连续安静后发生;跳过的回合下次 fork 读完整上下文补抽,**记忆只迟不丢**;advisory 最多迟 ≤2 回合。`ANVIL_REFLECT_EVERY=1` 关自适应、`ANVIL_REFLECT_MAX_INTERVAL` 调上限。
 
 ### 2.2 完整 tail prompt(作为 user 消息追加在主对话后,fork 命中热缓存)
 
@@ -62,7 +62,7 @@ interval∈[1,3] 起始 1;counter 每回合 +1;counter≥interval 时【跑】�
 按 5 type 归类(user/feedback/procedural/semantic/episodic,选错污染全局)。
 - 每条给:title(≤1 行概要)、text(完整事实;feedback 带"为什么/怎么用")、type、importance、confidence?、source?
 - 若新事实延伸/涵盖已有某条 → 设 mergeInto=该条 title,text 写【合并增强后的完整版】。
-【绝不记】一次性/情绪、项目专属写成 user/feedback、dao 自身实现细节当用户偏好、显而易见/代码已写明、工具/技能清单(目录倾倒)。无可记 → memories: []。
+【绝不记】一次性/情绪、项目专属写成 user/feedback、anvil 自身实现细节当用户偏好、显而易见/代码已写明、工具/技能清单(目录倾倒)。无可记 → memories: []。
 
 ## 输出(严格 JSON)
 { "onTrack": true, "advisory": null,
@@ -107,8 +107,8 @@ text:  string   // 完整事实(feedback 带"为什么/怎么用")
 
 ## 6. demo 用开关与对照
 
-- 新增 `DAO_NO_MEMORY=1`:禁注入 + 禁反思器记忆(供对照)。
-- 新增 `DAO_DEBUG_REFLECT=1`:每回合 stderr 打 `[reflect] onTrack/mem/advisory/interval`。
+- 新增 `ANVIL_NO_MEMORY=1`:禁注入 + 禁反思器记忆(供对照)。
+- 新增 `ANVIL_DEBUG_REFLECT=1`:每回合 stderr 打 `[reflect] onTrack/mem/advisory/interval`。
 
 ## 7. 如何展示效果
 
@@ -119,7 +119,7 @@ text:  string   // 完整事实(feedback 带"为什么/怎么用")
 每回合一行 `{ts,onTrack,advisoryInjected,memExtracted,memMerged,interval,ms,promptTokens,cacheHit}`;`/audit reflect` 汇总「N 回合跑 M 次、advisory X 次、记忆 +Y 合并 Z、命中 95%」。证明「每回合反思但只在该说时说话」。
 
 ### C. 「有记忆 vs 无记忆」并排 gif(README 头部,最有冲击)
-跨会话:上个会话学到 → 新会话不用说就做对;`DAO_NO_MEMORY=1` 则做错。3 场景覆盖三 type:
+跨会话:上个会话学到 → 新会话不用说就做对;`ANVIL_NO_MEMORY=1` 则做错。3 场景覆盖三 type:
 
 | # | type | 上轮写入 | 有记忆 | 无记忆 |
 |---|---|---|---|---|
@@ -127,7 +127,7 @@ text:  string   // 完整事实(feedback 带"为什么/怎么用")
 | 2 | procedural | "bun 二进制 cp 后必须 codesign 否则 killed" | 重建自动重签 ✓ | `zsh: killed`,从头 debug |
 | 3 | user | 全程中文、修 bug 先列因再改 | 开口中文、先列因 ✓ | 英文、上来就猜改 |
 
-### D. 反思器现场 demo(`scripts/demo-reflect.tape`)
+### D. 反思器现场 demo
 5 步:正常静默 / 纠正静默记住 / 修一版没好 / "还是不行"打转→才弹 advisory / `/audit reflect` 收尾。对照旧版(每相似输入弹"在轨继续")见噪音清零。
 
 ## 8. 落地步骤(TDD)
@@ -136,16 +136,16 @@ text:  string   // 完整事实(feedback 带"为什么/怎么用")
 2. `reflect_cadence.ts`:§2.1 状态机(纯函数)。**先测**。
 3. 记忆 schema 加 `title` + `slug(title)` 文件名;内存缓存层;**删 similarity.ts**;upsert 改精确键;memory_read 改子串/title;inject 索引层用 title + 小 N 全注入。逐个先测。
 4. `unified_reflect.ts`:组 §2.2 prompt(含已有记忆候选)+ fork + 解析 → ReflectResult。fake streamChat 测。
-5. `index.ts`:回合末接线(替换 capture+reflect,接 cadence);reflect-trace;`DAO_DEBUG_REFLECT`;`DAO_NO_MEMORY`。
+5. `index.ts`:回合末接线(替换 capture+reflect,接 cadence);reflect-trace;`ANVIL_DEBUG_REFLECT`;`ANVIL_NO_MEMORY`。
 6. 删旧:capture_policy 多触发体系、`reply_challenge.ts`、refocuser 计数(**留 assessTurn、留压缩前同步**)。§4 轮内主动压缩。
 7. `/audit reflect` + 端到端管线测试(展示 A/B)。
-8. `typecheck && test` 全绿;`demo-reflect.tape` + 「有/无记忆」对照 gif;`bundle:install` 重建。
+8. `typecheck && test` 全绿;「有/无记忆」对照 gif;`bundle:install` 重建。
 
 ## 9. 正交后续(做完本设计再做,已记录)
 
-1. **回合中途 steering 流式插入**:把 TUI `queued` 接到 `loop.drainPending`(已存在,现仅子代理 SendMessage 用),让用户回合未完成时的输入在**下一个工具轮边界**注入(append-only、缓存安全)。CC 没有此功能(Issue #30492),DAO 已有底层管线,领先。
+1. **回合中途 steering 流式插入**:把 TUI `queued` 接到 `loop.drainPending`(已存在,现仅子代理 SendMessage 用),让用户回合未完成时的输入在**下一个工具轮边界**注入(append-only、缓存安全)。CC 没有此功能(Issue #30492),ANVIL 已有底层管线,领先。
 2. **反思 advisory 流式展示**:fork 边生成边流到界面一个独立块(像 CC 展示 thinking);上下文注入仍 append-only/回合边界(展示≠注入,解耦)。
-3. **默认 commit 署名 `Co-Authored-By: DAO CODE`**:DAO 自身代提交时默认加 DAO 署名尾注(参考 的 Claude 署名)。系统提示现无任何 commit 指引 → 加一行即可,很好做。可设开关关闭。
+3. **默认 commit 署名 `Co-Authored-By: ANVIL`**:ANVIL 自身代提交时默认加 ANVIL 署名尾注(参考 的 Claude 署名)。系统提示现无任何 commit 指引 → 加一行即可,很好做。可设开关关闭。
 
 ## 10. 风险
 

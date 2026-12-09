@@ -6,7 +6,7 @@ import { createSkillAuditSink, summarizeSkillTrace, type SkillTraceEvent } from 
 
 describe("createSkillAuditSink", () => {
   it("loaded 落一行 JSONL", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "dao-skillaudit-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "anvil-skillaudit-"));
     const sink = createSkillAuditSink(dir, {} as NodeJS.ProcessEnv);
     sink.loaded(1, "tsx-conv");
     sink.loaded(2, "debugging");
@@ -16,9 +16,9 @@ describe("createSkillAuditSink", () => {
     expect(lines[1]).toMatchObject({ kind: "loaded", round: 2, name: "debugging" });
   });
 
-  it("DAO_SKILL_AUDIT=0 → no-op,不落盘", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "dao-skillaudit-"));
-    const sink = createSkillAuditSink(dir, { DAO_SKILL_AUDIT: "0" } as unknown as NodeJS.ProcessEnv);
+  it("ANVIL_SKILL_AUDIT=0 → no-op,不落盘", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "anvil-skillaudit-"));
+    const sink = createSkillAuditSink(dir, { ANVIL_SKILL_AUDIT: "0" } as unknown as NodeJS.ProcessEnv);
     sink.loaded(1, "a");
     expect(() => readFileSync(path.join(dir, "skill-trace.jsonl"), "utf8")).toThrow(); // 文件未创建
   });

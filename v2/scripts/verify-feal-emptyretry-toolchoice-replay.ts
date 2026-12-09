@@ -45,8 +45,8 @@ const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
 const STATE_PATH =
-  "/Users/huaruoxu/ClaudeProject/dao-code/evals/terminal-bench/jobs/freshlens-confirm-restore-0727-r2/" +
-  "feal-differential-cryptanalysis__PRWeyyZ/agent/dao_snapshot/.dao/sessions/20260727-072842-30rd/state.json";
+  "evals/terminal-bench/jobs/freshlens-confirm-restore-0727-r2/" +
+  "feal-differential-cryptanalysis__PRWeyyZ/agent/anvil_snapshot/.anvil/sessions/20260727-072842-30rd/state.json";
 
 const state = JSON.parse(await fs.readFile(STATE_PATH, "utf8")) as { messages: ChatMessage[] };
 const decisionPoint: ChatMessage[] = state.messages.slice(0, 9); // messages[0..8],含最后那条"提示收敛"注入

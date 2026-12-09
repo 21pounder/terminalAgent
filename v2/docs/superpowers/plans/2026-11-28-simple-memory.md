@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- 记忆目录:`~/.dao/projects/<slug>/memory/`;`<slug>` = git 根绝对路径把 `/` 换成 `-`(`/Users/a/b` → `-Users-a-b`);不在 git 仓库里则用 `workspaceRoot`。
+- 记忆目录:`~/.anvil/projects/<slug>/memory/`;`<slug>` = git 根绝对路径把 `/` 换成 `-`(`/Users/a/b` → `-Users-a-b`);不在 git 仓库里则用 `workspaceRoot`。
 - 索引文件名 `MEMORY.md`;注入最多 200 行,超出截断并追加一行 `(索引过长已截断,完整内容见 <memoryDir>/MEMORY.md)`(英文版对应翻译)。
 - 记忆目录的 Read/Grep/ListDir/Glob、Edit/Write、单文件 `rm`:default 与 auto 模式免审批、headless 也放行;plan 模式不放行写/删;deny 规则与敏感目标仍优先。
 - 代码不解析记忆 frontmatter、不校验 type。
@@ -23,7 +23,7 @@
 
 ## Review Focus
 
-- 在 git 仓库子目录里启动 dao → 记忆目录与在仓库根启动时相同(Task 1 测试)。
+- 在 git 仓库子目录里启动 anvil → 记忆目录与在仓库根启动时相同(Task 1 测试)。
 - MEMORY.md 不存在或为空 → 索引显示"(暂无)",不报错(Task 1、Task 3 测试)。
 - `rm` 目标经 `..` 或符号链接指到记忆目录外、或目标就是记忆目录本身、或带 `-r` → 不免审批,回落原判定(Task 2 测试)。
 - plan 模式下写/删记忆目录 → 仍被拒(Task 2 测试)。
@@ -40,13 +40,13 @@
 **Interfaces:**
 - Produces:
   - `findGitRoot(start: string): string | null` —— 从 `start` 向上找含 `.git`(目录或文件,worktree 的 `.git` 是文件)的目录,到文件系统根仍无则 `null`。
-  - `memoryDirFor(workspaceRoot: string, home?: string): string` —— `home` 默认 `os.homedir()`;返回 `path.join(home, ".dao", "projects", slug, "memory")`。
+  - `memoryDirFor(workspaceRoot: string, home?: string): string` —— `home` 默认 `os.homedir()`;返回 `path.join(home, ".anvil", "projects", slug, "memory")`。
   - `ensureMemoryDir(dir: string): void` —— `mkdirSync(dir, { recursive: true })`,失败吞掉。
   - `loadMemoryIndex(dir: string, maxLines = 200): { text: string; truncated: boolean }` —— 读 `<dir>/MEMORY.md`,不存在/读失败返回 `{ text: "", truncated: false }`;超过 `maxLines` 行只取前 `maxLines` 行,`truncated: true`。截断提示行由 Task 3 的提示构建负责拼。
   - `isUnderDir(abs: string, dir: string): boolean` —— 纯字符串判断 `abs` 严格位于 `dir` 之下(不含 `dir` 本身),两边先 `path.resolve`。
 
 - [ ] **Step 1: 写失败测试**(用 `fs.mkdtempSync` 建临时目录)
-  - `memoryDirFor 在 git 子目录与根目录结果相同`:临时建 `repo/.git/`、`repo/a/b/`,`memoryDirFor(repo/a/b, home) === memoryDirFor(repo, home)`,且等于 `path.join(home, ".dao/projects", repo.replaceAll("/", "-"), "memory")`。
+  - `memoryDirFor 在 git 子目录与根目录结果相同`:临时建 `repo/.git/`、`repo/a/b/`,`memoryDirFor(repo/a/b, home) === memoryDirFor(repo, home)`,且等于 `path.join(home, ".anvil/projects", repo.replaceAll("/", "-"), "memory")`。
   - `memoryDirFor 无 git 时用 workspaceRoot`:无 `.git` 的临时目录,slug 用其自身路径。
   - `findGitRoot 识别 .git 文件(worktree)`:`.git` 为普通文件时也返回该目录。
   - `loadMemoryIndex 文件不存在返回空`:`{ text: "", truncated: false }`。
@@ -126,7 +126,7 @@ git commit -m "feat(permissions): 记忆目录内编辑与单文件 rm 免审批
 - `buildReflectSection(challengerOn: boolean)` / `buildReflectSectionEn(challengerOn: boolean)`:去掉 `memOn` 参数及 `[反思]` 标签分支;`{reflect_tag_example}` 插槽一并删除(恒为原 `memOn=false` 时的值)。
 
 - [ ] **Step 1: 写失败测试**
-  - `记忆段包含目录与索引`:`memoryDir:"/h/.dao/projects/-x/memory", memoryIndex:"- [A](a.md) — hook"` → 输出含 `` `/h/.dao/projects/-x/memory` `` 和 `- [A](a.md) — hook`,含 `type: user | feedback | project | reference`,含 `用 \`rm <文件绝对路径>\` 删掉对应文件`。
+  - `记忆段包含目录与索引`:`memoryDir:"/h/.anvil/projects/-x/memory", memoryIndex:"- [A](a.md) — hook"` → 输出含 `` `/h/.anvil/projects/-x/memory` `` 和 `- [A](a.md) — hook`,含 `type: user | feedback | project | reference`,含 `用 \`rm <文件绝对路径>\` 删掉对应文件`。
   - `空索引显示暂无`:`memoryIndex:""` → 含 `(暂无)`。
   - `截断提示`:`memoryIndexTruncated:true` → 含 `索引过长已截断`。
   - `无 memoryDir 不出现记忆段`:输出不含 `# 记忆\n` 与 `MEMORY.md`。
@@ -201,10 +201,10 @@ git commit -m "refactor: 删除统一反思器、子代理 agent memory 与旧�
 
 **Files:** 无代码改动(如验证发现问题,回到对应 Task 修)。
 
-- [ ] **Step 1: 删除本机旧记忆**(用户已授权):`rm -rf ~/.dao/memory ~/.dao/knowledge <本仓库>/.dao/memory`;`find ~/.dao <本仓库>/.dao -path '*agents/memory' -type d` 列出后逐个删除。
+- [ ] **Step 1: 删除本机旧记忆**(用户已授权):`rm -rf ~/.anvil/memory ~/.anvil/knowledge <本仓库>/.anvil/memory`;`find ~/.anvil <本仓库>/.anvil -path '*agents/memory' -type d` 列出后逐个删除。
 - [ ] **Step 2: 构建** —— `npm run build` 成功。
-- [ ] **Step 3: 写入验证(default 模式,交互)** —— 在本仓库启动构建产物,说"记住:我偏好用 pnpm";预期:无审批弹窗,`~/.dao/projects/-Users-huaruoxu-ClaudeProject-dao-code/memory/` 下出现一条带 frontmatter 的 md,`MEMORY.md` 多一行指针。
+- [ ] **Step 3: 写入验证(default 模式,交互)** —— 在本仓库启动构建产物,说"记住:我偏好用 pnpm";预期:无审批弹窗,`~/.anvil/projects/<repo>/memory/` 下出现一条带 frontmatter 的 md,`MEMORY.md` 多一行指针。
 - [ ] **Step 4: 读取验证** —— 新开会话问"我偏好用什么包管理器";预期答 pnpm,且读正文的 Read 无审批弹窗。在仓库子目录 `src/` 启动重复一次,预期同样能答出。
 - [ ] **Step 5: 删除验证** —— 说"忘掉包管理器偏好";预期模型用 `rm <绝对路径>` 删文件、无审批弹窗,并删掉 MEMORY.md 那一行。
-- [ ] **Step 6: headless 验证** —— `dao --goal "读一下记忆索引里有几条记忆,把数量写进 /tmp/memcount.txt"`(先手写一条记忆),预期不因区外读被拒。
+- [ ] **Step 6: headless 验证** —— `anvil --goal "读一下记忆索引里有几条记忆,把数量写进 /tmp/memcount.txt"`(先手写一条记忆),预期不因区外读被拒。
 - [ ] **Step 7: 汇报** —— 把 Step 3–6 的实际输出(文件内容、有无弹窗)贴给用户。

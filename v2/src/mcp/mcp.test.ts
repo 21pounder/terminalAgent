@@ -6,7 +6,7 @@ import { loadMcpConfig } from "./mcp.js";
 
 let base: string;
 beforeEach(() => {
-  base = mkdtempSync(path.join(os.tmpdir(), "dao-mcp-"));
+  base = mkdtempSync(path.join(os.tmpdir(), "anvil-mcp-"));
 });
 
 describe("loadMcpConfig", () => {

@@ -1,4 +1,4 @@
-// dao 自带的默认技能(随程序内置,无需 .dao/skills 文件)。启动即列入可用 skill,
+// anvil 自带的默认技能(随程序内置,无需 .anvil/skills 文件)。启动即列入可用 skill,
 // 模型可按需用 skill 工具加载正文(也可自动触发);也通过 /simplify 等命令操作员触发。
 
 export const SIMPLIFY_BODY = `审查当前代码改动,做【质量清理】——只做质量,不找正确性 bug、也不加功能:
@@ -38,7 +38,7 @@ export const DEBUGGING_BODY = `系统化排查——【没找到根因之前,不
 export const FEWER_PERMS_BODY = `减少重复审批——把你反复批准的【安全】操作固化成 allow 规则:
 1. 回顾本会话:哪些工具/命令被反复要求审批,尤其只读类(读文件、git status、跑测试、grep)。
 2. 只挑【安全且高频】的:只读、幂等、无副作用的优先;有写/删/网络副作用的要谨慎、逐条问用户。
-3. 写进 \`.dao/settings.local.json\`(本机本项目)或 \`~/.dao/settings.json\`(跨项目)的 \`permissions.allow\` 数组,规则写法如 \`Bash(git status)\`、\`Bash(npm test:*)\`;改前先读原文件,保留其它字段。告诉用户加了哪些、为什么安全,可用 /permissions 查看和移除。
+3. 写进 \`.anvil/settings.local.json\`(本机本项目)或 \`~/.anvil/settings.json\`(跨项目)的 \`permissions.allow\` 数组,规则写法如 \`Bash(git status)\`、\`Bash(npm test:*)\`;改前先读原文件,保留其它字段。告诉用户加了哪些、为什么安全,可用 /permissions 查看和移除。
 4. 收窄:规则尽量按【具体命令/路径】写,别用过宽通配;危险操作仍走审批。`;
 
 export const PLANNING_BODY = `动手做任何稍复杂或多步的事之前,【先想清楚怎么做】——磨刀不误砍柴工。一步就完的小事不必走。
@@ -75,7 +75,7 @@ export const VERIFY_BODY = `交付前把关:先自审正确性,再实跑证明�
 5. 与意图一致:真解决了原问题,还是只压住了症状?逐条对照任务原文。
 
 ## 2. 跑基线
-读 DAO.md/README 拿构建测试命令;跑构建、跑测试套件(任一失败=未完成),有 lint/类型检查就跑。
+读 ANVIL.md/README 拿构建测试命令;跑构建、跑测试套件(任一失败=未完成),有 lint/类型检查就跑。
 
 ## 3. 针对性验(产出代码时按下面;产出文档/结论时,证据=真去查/读/复核)
 - 前端:起 dev server → 抓页面/点按钮/看 console(别只看 200)。
@@ -95,8 +95,8 @@ export const VERIFY_BODY = `交付前把关:先自审正确性,再实跑证明�
 
 export const RUN_SKILL_GEN_BODY = `把"这个项目怎么跑"录成可复用的项目技能(省得每个会话重新摸索):
 1. 摸清配方:读 package.json scripts / Makefile / README / pyproject 等,确定【构建、启动、测试】各自的命令(连同所需环境/端口)。拿不准就跑一下验证,或问用户。
-2. 写成项目技能:在 .dao/skills/run-<项目名>/SKILL.md 写 frontmatter(name;description 用【触发式:只说"何时用"】,别把命令步骤塞进描述)+ 正文列出构建/启动/测试命令与注意点。
-3. 用 dao 工具名(Bash 跑、Read 读、Edit 写),不要外来工具名。
+2. 写成项目技能:在 .anvil/skills/run-<项目名>/SKILL.md 写 frontmatter(name;description 用【触发式:只说"何时用"】,别把命令步骤塞进描述)+ 正文列出构建/启动/测试命令与注意点。
+3. 用 anvil 工具名(Bash 跑、Read 读、Edit 写),不要外来工具名。
 4. 写完告诉用户存到哪、收录了哪些命令;下一条消息起即可用,之后构建/启动/验证可直接照它做。`;
 
 export interface BundledSkill {

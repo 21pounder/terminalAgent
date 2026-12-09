@@ -7,8 +7,8 @@ import { loadProfiles, saveProfiles, addProfile, removeProfile, setActive } from
 let dir: string;
 let file: string;
 beforeEach(async () => {
-  dir = await fs.mkdtemp(path.join(os.tmpdir(), "dao-profiles-"));
-  file = path.join(dir, ".dao", "config.json");
+  dir = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-profiles-"));
+  file = path.join(dir, ".anvil", "config.json");
 });
 afterEach(async () => {
   await fs.rm(dir, { recursive: true, force: true });

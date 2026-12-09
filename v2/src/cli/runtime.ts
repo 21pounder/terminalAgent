@@ -64,7 +64,7 @@ import type { ApprovalPrompt } from "../approval/types.js";
 import { makeApprovalPrompt } from "../approval/stdin_prompt.js";
 import { PermissionGate } from "../permissions/gate.js";
 import { memoryDirFor, ensureMemoryDir, loadMemoryIndex } from "../memory/memory_dir.js";
-import { loadPermissions, mergePermissions, appendPermissionSync, enterpriseSettingsPath, type PermissionMode } from "../permissions/settings.js";
+import { loadPermissions, mergePermissions, appendPermissionSync, activeEnterpriseSettingsPath, type PermissionMode } from "../permissions/settings.js";
 import { buildSystemPrompt } from "../prompt/system_prompt.js";
 import { Session } from "../session/session.js";
 import { createCacheAuditSink, type CacheAuditSink } from "../session/cache_audit.js";
@@ -155,12 +155,12 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
     sessionTitle: undefined,
     taskTitle: undefined,
     exitSessionId: undefined,
-    // YOLO(免审批,只剩硬黑名单要确认):--yolo / DAO_AUTO_APPROVE / settings.defaultMode=bypassPermissions / /yolo。
-    yolo: opts.yolo || !!process.env.DAO_AUTO_APPROVE,
+    // YOLO(免审批,只剩硬黑名单要确认):--yolo / ANVIL_AUTO_APPROVE / settings.defaultMode=bypassPermissions / /yolo。
+    yolo: opts.yolo || !!process.env.ANVIL_AUTO_APPROVE,
     // 长任务自主模式(--goal / 运行时 /goal [目标]):自主连续推进 + 自动批准 + 更高轮数上限。
     longTask: opts.longTask,
-    contextWindow: Number(process.env.DAO_CONTEXT_WINDOW) || contextWindowFor(cfg.model),
-    contextWindowManuallySet: Number.isFinite(Number(process.env.DAO_CONTEXT_WINDOW)),
+    contextWindow: Number(process.env.ANVIL_CONTEXT_WINDOW) || contextWindowFor(cfg.model),
+    contextWindowManuallySet: Number.isFinite(Number(process.env.ANVIL_CONTEXT_WINDOW)),
     keepBackgroundOnExit: false,
     keySource: cred.source,
     profilesCfg: boot.profilesCfg,
@@ -168,13 +168,13 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
     get profileNames() { return Object.keys(this.profilesCfg.profiles); },
   };
 
-  // models.dev:套餐清单 + 全局模型属性。内置发版快照兜底,磁盘缓存 ~/.dao/cache,过期才重新下载。
-  const modelsDev = createModelsDevSource({ cacheFile: path.join(os.homedir(), ".dao", "cache", "models-dev.json"), seed: MODELS_DEV_SEED });
+  // models.dev:套餐清单 + 全局模型属性。内置发版快照兜底,磁盘缓存 ~/.anvil/cache,过期才重新下载。
+  const modelsDev = createModelsDevSource({ cacheFile: path.join(os.homedir(), ".anvil", "cache", "models-dev.json"), seed: MODELS_DEV_SEED });
   // 模型属性变了(载入新索引/新目录)后,当前模型的窗口随之校正;手动覆盖时不动。
   const syncContextWindow = () => {
     if (state.contextWindowManuallySet) return;
     state.contextWindow = contextWindowFor(session.model);
-    process.env.DAO_CONTEXT_WINDOW = String(state.contextWindow);
+    process.env.ANVIL_CONTEXT_WINDOW = String(state.contextWindow);
   };
   const accounts = createAccountOps({
     ...boot.storage,
@@ -202,8 +202,8 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
   // --mcp-config 排最后(同名以它为准;/mcp add 仍写第一个文件)。显式给的文件缺失就报错,免得悄悄没挂上。
   for (const f of opts.mcpConfigFiles) if (!existsSync(f)) throw new Error(`--mcp-config 文件不存在:${f}`);
   const mcpConfigFiles = noMcp ? [] : [
-    path.join(os.homedir(), ".dao", "mcp.json"),
-    path.join(workspaceRoot, ".dao", "mcp.json"),
+    path.join(os.homedir(), ".anvil", "mcp.json"),
+    path.join(workspaceRoot, ".anvil", "mcp.json"),
     ...opts.mcpConfigFiles,
   ];
   const mcpConfig = noMcp ? { mcpServers: {} } : await loadMcpConfig(mcpConfigFiles);
@@ -211,7 +211,7 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
   let mcpElicit: ElicitHandler | null = null;
   const mcp = new McpManager(registry, mcpConfig, {
     onElicit: (m, s) => (mcpElicit ? mcpElicit(m, s) : Promise.resolve({ action: "decline" as const })),
-    disabledFile: path.join(os.homedir(), ".dao", "mcp_state.json"),
+    disabledFile: path.join(os.homedir(), ".anvil", "mcp_state.json"),
   });
   await mcp.init();
   // MCP server 变化时只入队,由 runTurn 在工具轮边界统一消费——异步直接 push 会拆开未闭合的 tool_use/tool_result。
@@ -222,8 +222,8 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
 
   // LSP:纯协议客户端;server 命令完全来自用户配置。没配置任何 server 就不注册 lsp 工具。
   const lspConfig = await loadLspConfig([
-    path.join(os.homedir(), ".dao", "lsp.json"),
-    path.join(workspaceRoot, ".dao", "lsp.json"),
+    path.join(os.homedir(), ".anvil", "lsp.json"),
+    path.join(workspaceRoot, ".anvil", "lsp.json"),
   ]);
   const lspManager = new LspManager(lspConfig, pathToFileURL(workspaceRoot).href);
   if (Object.keys(lspConfig.servers ?? {}).length > 0) registry.register(lspTool);
@@ -232,7 +232,7 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
   // 系统提示里只列工具名:完整描述和参数已经在每轮的 tools 数组里。
   const toolSummaries = registry.toApiTools(undefined, lang).map((x) => x.function.name).join(", ");
 
-  // 文件记忆:~/.dao/projects/<git根slug>/memory/。只在构建系统提示时读一次索引(会话内字节稳定)。
+  // 文件记忆:~/.anvil/projects/<git根slug>/memory/。只在构建系统提示时读一次索引(会话内字节稳定)。
   const memoryDir = memoryDirFor(workspaceRoot);
   if (!noMemory) ensureMemoryDir(memoryDir);
   const memoryIndex = noMemory ? { text: "", truncated: false } : loadMemoryIndex(memoryDir);
@@ -240,29 +240,29 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
   // 插件除 skills 外还可带 commands/agents/hooks;先加载插件、聚合其组件目录。
   const installedPlugins = await loadPlugins();
   const pluginComp = pluginComponentDirs(installedPlugins);
-  // 自定义子代理类型(.dao/agents/*.md + 插件 agents/);--no-skills 跳过。内置子代理不受影响。
+  // 自定义子代理类型(.anvil/agents/*.md + 插件 agents/);--no-skills 跳过。内置子代理不受影响。
   const diskAgentDefs = noSkills ? [] : await loadAgentDefs(
-    path.join(workspaceRoot, ".dao", "agents"),
-    path.join(os.homedir(), ".dao", "agents"),
+    path.join(workspaceRoot, ".anvil", "agents"),
+    path.join(os.homedir(), ".anvil", "agents"),
     pluginComp.agentDirs,
   );
   // 并入内置子代理(explore/verify);同名磁盘定义优先(可覆盖)。
   const diskAgentNames = new Set(diskAgentDefs.map((d) => d.agentType));
   const agentDefs: AgentDef[] = [...diskAgentDefs, ...BUNDLED_AGENTS.filter((a) => !diskAgentNames.has(a.agentType))];
-  // 自定义 slash 命令(.dao/commands/*.md + 插件 commands/):/name 展开成 prompt。--no-skills 跳过。
+  // 自定义 slash 命令(.anvil/commands/*.md + 插件 commands/):/name 展开成 prompt。--no-skills 跳过。
   const customCommands = noSkills ? new Map<string, CustomCommand>() : await loadCustomCommands(
-    path.join(workspaceRoot, ".dao", "commands"),
-    path.join(os.homedir(), ".dao", "commands"),
+    path.join(workspaceRoot, ".anvil", "commands"),
+    path.join(os.homedir(), ".anvil", "commands"),
     pluginComp.commandDirs,
   );
   const agentTypesHeader = lang === "en"
     ? "\n\n# Available Subagent Types (specify agent_type when dispatching; each has a dedicated role and tools)\n"
     : "\n\n# 可用子代理类型(派 agent 时用 agent_type 指定,各有专属角色与工具)\n";
   const agentTypesSection = agentDefs.length > 0 ? agentTypesHeader + agentDefs.map((d) => formatAgentLine(d)).join("\n") : "";
-  // 开箱即用 skill(.dao/skills/ + 已装插件的 skills/):启动只列 name+description,模型用 skill 工具按需取正文。
+  // 开箱即用 skill(.anvil/skills/ + 已装插件的 skills/):启动只列 name+description,模型用 skill 工具按需取正文。
   // 插件技能打命名空间(=插件名);每条用户消息前重扫一遍,会话中途新增/删除的技能无需重启即生效。
   const scanDiskSkills = async (): Promise<Skill[]> => noSkills ? [] : [
-    ...(await loadSkills(path.join(os.homedir(), ".dao", "skills"), path.join(workspaceRoot, ".dao", "skills"))),
+    ...(await loadSkills(path.join(os.homedir(), ".anvil", "skills"), path.join(workspaceRoot, ".anvil", "skills"))),
     ...(await Promise.all(installedPlugins.map(async (p) => (await loadSkills(p.skillsDir)).map((s) => ({ ...s, namespace: p.name }))))).flat(),
   ];
   const diskSkills = await scanDiskSkills();
@@ -270,7 +270,7 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
   const skillSwitches = createSkillSwitches({
     bundled: noBuiltinSkills ? [] : BUNDLED_SKILLS,
     disk: diskSkills,
-    disabledPath: path.join(os.homedir(), ".dao", "skills-disabled.json"),
+    disabledPath: path.join(os.homedir(), ".anvil", "skills-disabled.json"),
     sourceOf: (s) => (s.dir.startsWith(pluginsDir) ? "插件" : s.dir.startsWith(workspaceRoot) ? "项目" : "用户"),
   });
   // 本会话可用技能(启动时定;开关变化与每轮重扫后由 applySkillChanges 就地同步)。
@@ -331,12 +331,12 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
   void maybeCheckUpdate((msg) => process.stderr.write(`ℹ ${msg}\n`)); // 更新检查:每日一次、非阻塞、仅提示
   // ---- 权限:分层加载 settings.json,优先级(低→高):user < project < local < CLI < enterprise ----
   // 仅在信任时加载 project/local;否则只用用户级,杜绝未信任目录的规则/默认模式生效。
-  const localSettingsFile = path.join(workspaceRoot, ".dao", "settings.local.json");
+  const localSettingsFile = path.join(workspaceRoot, ".anvil", "settings.local.json");
   const lowerLoaded = await loadPermissions([
-    path.join(os.homedir(), ".dao", "settings.json"),
-    ...(trustProject ? [path.join(workspaceRoot, ".dao", "settings.json"), localSettingsFile] : []),
+    path.join(os.homedir(), ".anvil", "settings.json"),
+    ...(trustProject ? [path.join(workspaceRoot, ".anvil", "settings.json"), localSettingsFile] : []),
   ]);
-  const enterpriseLoaded = await loadPermissions([enterpriseSettingsPath()]);
+  const enterpriseLoaded = await loadPermissions([activeEnterpriseSettingsPath()]);
   const ruleSources = new Map<string, string>([...lowerLoaded.sources, ...enterpriseLoaded.sources]);
   const loadedPerms = mergePermissions([lowerLoaded.config, opts.perms, enterpriseLoaded.config]);
   for (const l of [...lowerLoaded.legacy, ...enterpriseLoaded.legacy]) {
@@ -405,12 +405,12 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
   ctx.recordSkillUse = (name: string) => { skillSink.loaded(skillRound, name); };
   const apiTools = registry.toApiTools(undefined, lang);
 
-  // 生命周期钩子(.dao/hooks.json + 用户级 + 插件):工具前/后、用户提交、会话起止。只有 --no-hooks 才跳过。
+  // 生命周期钩子(.anvil/hooks.json + 用户级 + 插件):工具前/后、用户提交、会话起止。只有 --no-hooks 才跳过。
   const hooks = noHooks ? [] : loadHooks([
-    { path: path.join(os.homedir(), ".dao", "hooks.json") },
+    { path: path.join(os.homedir(), ".anvil", "hooks.json") },
     ...pluginComp.hookFiles.map((h) => ({ path: h.file, pluginRoot: h.root })),
     // 未信任目录:不加载项目 hooks(hooks 会在事件时执行命令,是最危险的自动执行面)。
-    ...(trustProject ? [{ path: path.join(workspaceRoot, ".dao", "hooks.json") }] : []),
+    ...(trustProject ? [{ path: path.join(workspaceRoot, ".anvil", "hooks.json") }] : []),
   ]);
   ctx.preToolHook = hooks.length ? async (toolName, argsJson) => {
     const o = await runHooks(hooks, "PreToolUse", { cwd: workspaceRoot, toolName, argsJson, payload: { tool: toolName, args: argsJson } });
@@ -421,9 +421,10 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
   };
   // SessionStart 注入是每次启动重新生成的合成前缀,会落盘 → resume 重放;用哨兵剔除上次同标记消息,
   // 使其跨多次 --continue 幂等(始终只一条,内容为本次最新)。注入在系统提示之后,首次压缩时被并入摘要。
-  const SS_MARK = "[[dao:session-start-hook]]";
+  const SS_MARK = "[[anvil:session-start-hook]]";
   const injectSessionStart = async (): Promise<void> => {
-    session.messages = session.messages.filter((m) => !(m.role === "system" && typeof m.content === "string" && m.content.startsWith(SS_MARK)));
+    session.messages = session.messages.filter((m) => !(m.role === "system" && typeof m.content === "string" &&
+      (m.content.startsWith(SS_MARK) || m.content.startsWith("[[dao:session-start-hook]]"))));
     const ss = await runHooks(hooks, "SessionStart", { cwd: workspaceRoot, source: opts.continue ? "resume" : "startup" });
     if (ss.additionalContext.trim()) {
       const sysIdx = session.messages[0]?.role === "system" ? 1 : 0;
@@ -452,7 +453,7 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
     const prev = loadState(path.dirname(store.dir), store.id);
     store.saveState({ cwd: workspaceRoot, model: session.model, title: prev?.title, taskTitle: prev?.taskTitle, messages: session.messages, usage: { ...session.usage } });
   };
-  // 用户中断(SIGINT/SIGTERM)= 停下:退出前同步落 paused,dao -c 不自动续跑被停掉的轮次。
+  // 用户中断(SIGINT/SIGTERM)= 停下:退出前同步落 paused,anvil -c 不自动续跑被停掉的轮次。
   const offInterrupt = pauseOnInterrupt(backgroundRuntime);
 
   // 子代理引擎装配:runAgent 统一入口。
@@ -477,9 +478,9 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
   }).catch(() => {});
   // 当前上下文 token:主模型上次真实 prompt_tokens;无真实值时为 0(系统提示是常驻开销,不算已用)。
   const contextTokens = () => session.lastPromptTokens ?? 0;
-  // 编辑后诊断命令:显式 DAO_DIAGNOSTICS_CMD 优先;否则 DAO_DIAGNOSTICS=1 时按项目自动探测。默认不跑。
-  const DIAG_CMD = process.env.DAO_DIAGNOSTICS_CMD?.trim()
-    || (process.env.DAO_DIAGNOSTICS === "1" ? detectDiagnosticsCmd(workspaceRoot) : undefined);
+  // 编辑后诊断命令:显式 ANVIL_DIAGNOSTICS_CMD 优先;否则 ANVIL_DIAGNOSTICS=1 时按项目自动探测。默认不跑。
+  const DIAG_CMD = process.env.ANVIL_DIAGNOSTICS_CMD?.trim()
+    || (process.env.ANVIL_DIAGNOSTICS === "1" ? detectDiagnosticsCmd(workspaceRoot) : undefined);
   const makeDiagnose = (signal?: AbortSignal) => (DIAG_CMD ? () => runDiagnosticsCmd(DIAG_CMD, workspaceRoot, signal) : undefined);
 
   // 压缩:交互/headless/手动 /compact 共用一个入口,策略见 compact.ts createCompactor。
@@ -515,7 +516,7 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
   };
 
   // 防休眠 + 长回合完成通知:回合期间持 wakelock;耗时超阈值则完成时弹桌面通知。
-  const NOTIFY_MIN_MS = Number(process.env.DAO_NOTIFY_MIN_MS) || 30000;
+  const NOTIFY_MIN_MS = Number(process.env.ANVIL_NOTIFY_MIN_MS) || 30000;
   const withPresence = async <T>(fn: () => Promise<T>): Promise<T> => {
     const release = acquireWakeLock();
     const start = Date.now();
@@ -524,7 +525,7 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
     finally {
       release();
       const ms = Date.now() - start;
-      if (completed && ms > NOTIFY_MIN_MS) notify("dao", `完成一轮(${Math.round(ms / 1000)}s)`);
+      if (completed && ms > NOTIFY_MIN_MS) notify("anvil", `完成一轮(${Math.round(ms / 1000)}s)`);
     }
   };
 
@@ -564,7 +565,7 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
 
   return {
     opts, state, session, cfg, ctx, registry, apiTools, gate, getMode, ruleSources, loadedPerms,
-    workspaceRoot, sessionsDir: path.join(workspaceRoot, ".dao", "sessions"), systemPrompt, lang,
+    workspaceRoot, sessionsDir: path.join(workspaceRoot, ".anvil", "sessions"), systemPrompt, lang,
     taskManager, backgroundRuntime, processManager, mcp, mcpConfigFiles, lspManager, hooks,
     skillSwitches, applySkillChanges, skills, diskSkills, customCommands, installedPlugins, noMemory, memoryDir,
     accounts, contextTokens, bindStore, runMainTurn, compactSession, injectSessionStart, gateUserPrompt,
@@ -584,7 +585,7 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
       state.scheduler?.close();
       taskManager.cancelAll();
       backgroundRuntime.dispose();
-      // 一次性运行已等完所有有限任务,此时还在跑的只有常驻服务:断开不杀,之后可用 dao -c <会话> 按原 id 停止。
+      // 一次性运行已等完所有有限任务,此时还在跑的只有常驻服务:断开不杀,之后可用 anvil -c <会话> 按原 id 停止。
       if (state.keepBackgroundOnExit || keepProcesses) processManager.detach(); else processManager.reset();
       state.store?.close?.();
       offInterrupt();

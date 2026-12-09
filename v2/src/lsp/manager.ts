@@ -12,7 +12,7 @@ export class LspManager {
   resolve(filePath: string): { client: LspClient } | { error: string } {
     const found = resolveServerForFile(this.config, filePath);
     if (!found) {
-      return { error: `没有为「${filePath}」这类文件配置 language server。在 .dao/lsp.json 里加一条(见 src/lsp/config.ts 顶部注释的格式示例)。` };
+      return { error: `没有为「${filePath}」这类文件配置 language server。在 .anvil/lsp.json 里加一条(见 src/lsp/config.ts 顶部注释的格式示例)。` };
     }
     let client = this.clients.get(found.name);
     if (!client) {

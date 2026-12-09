@@ -13,8 +13,8 @@ const baseUrl = "https://ark.cn-beijing.volces.com/api/coding/v3";
 const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
-const baseSystemPrompt = readFileSync("/private/tmp/claude-503/-Users-huaruoxu-ClaudeProject-dao-code/cfb093b3-1cab-42f9-999c-8cecebc3ea4d/scratchpad/mjcf_sysprompt_current_en.txt", "utf-8");
-const taskText = readFileSync("/private/tmp/claude-503/-Users-huaruoxu-ClaudeProject-dao-code/cfb093b3-1cab-42f9-999c-8cecebc3ea4d/scratchpad/mjcf_task.txt", "utf-8");
+const baseSystemPrompt = readFileSync(`${process.env.ANVIL_REPLAY_INPUT_DIR ?? "evals/replay-inputs"}/mjcf_sysprompt_current_en.txt`, "utf-8");
+const taskText = readFileSync(`${process.env.ANVIL_REPLAY_INPUT_DIR ?? "evals/replay-inputs"}/mjcf_task.txt`, "utf-8");
 
 const CANDIDATE_TEXT = `
 - Write-first for the named deliverable: when the task names a specific output file or path (e.g. "save as /app/model.xml", "write your answer to answer.txt"), that named file — not your scratch scripts, REPL output, or in-memory experiments — is the only thing the evaluator reads. The moment a candidate you found via exploration (a temporary script, a one-off shell probe) satisfies the stated criteria, immediately write or copy it into the named deliverable to lock in a passing version, then keep exploring for a better one if time remains. A correct answer that only ever existed in a throwaway script scores exactly the same as no answer at all.`;

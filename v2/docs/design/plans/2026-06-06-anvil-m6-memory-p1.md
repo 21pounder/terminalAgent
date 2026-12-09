@@ -1,8 +1,8 @@
-# codeds M6 — 记忆系统 P1 实现计划
+# anvil M6 — 记忆系统 P1 实现计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 实现设计文档 §7 的记忆系统 **P1(MVP)**:文件式存储(项目级 `<workspace>/.codeds/memory/` + 用户级 `~/.codeds/memory/`)、`memory_write` 工具(用户手动 +模型主动写入,写入时去重)、**session 启动时把全部记忆注入一次到固定的系统 prompt**(§10:只在启动注入,中途写入不回灌、下次生效)。架构按 P2(reflection 抽取)/P3(embedding 检索 + 衰减)预留接口。
+**Goal:** 实现设计文档 §7 的记忆系统 **P1(MVP)**:文件式存储(项目级 `<workspace>/.anvil/memory/` + 用户级 `~/.anvil/memory/`)、`memory_write` 工具(用户手动 +模型主动写入,写入时去重)、**session 启动时把全部记忆注入一次到固定的系统 prompt**(§10:只在启动注入,中途写入不回灌、下次生效)。架构按 P2(reflection 抽取)/P3(embedding 检索 + 衰减)预留接口。
 
 **Architecture:** 新增 `memory/` 模块:`types.ts`(`Memory`/`MemoryScope`,故意留最小字段以便 P2/P3 扩展)、`store.ts`(读单文件 / 合并多 scope / 写入去重)。`memory_write` 工具据 scope 算出文件路径(project=ctx.workspaceRoot,user=homedir),调 `addMemory`。系统 prompt 加 `# 记忆` 段 + `{memory}` 占位符,`buildSystemPrompt` 多接一个 `memories` 参数;index 启动时 `loadAllMemories` 读项目+用户级、格式化后传入。**契合 M5 决策**:系统 prompt 启动构建一次、固定不变,记忆随之只注入一次(§10 cache 稳定);中途 `memory_write` 写盘但不改 messages[0]。
 
@@ -58,9 +58,9 @@ let projectFile: string;
 let userFile: string;
 
 beforeEach(async () => {
-  dir = await fs.mkdtemp(path.join(os.tmpdir(), "codeds-mem-"));
-  projectFile = path.join(dir, "proj", ".codeds", "memory", "memories.json");
-  userFile = path.join(dir, "user", ".codeds", "memory", "memories.json");
+  dir = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-mem-"));
+  projectFile = path.join(dir, "proj", ".anvil", "memory", "memories.json");
+  userFile = path.join(dir, "user", ".anvil", "memory", "memories.json");
 });
 afterEach(async () => {
   await fs.rm(dir, { recursive: true, force: true });
@@ -152,7 +152,7 @@ export async function addMemory(file: string, text: string): Promise<boolean> {
 - [ ] **Step 6:** `npx tsc --noEmit` — clean。
 - [ ] **Step 7:** 提交
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git add src/memory/types.ts src/memory/store.ts src/memory/store.test.ts
 git commit -m "feat(memory): file-based store with dedup (P1)"
 ```
@@ -163,7 +163,7 @@ git commit -m "feat(memory): file-based store with dedup (P1)"
 
 **Files:** Create `src/tools/memory_write.ts`, Test `src/tools/memory_write.test.ts`
 
-**契约:** 参数 `{ text: string(非空); scope?: "project"|"user" }`。scope 默认 project。文件路径:project = `<workspaceRoot>/.codeds/memory/memories.json`,user = `<homedir>/.codeds/memory/memories.json`。调 `addMemory`;新增返回 `已记住(项目级|用户级):<text>`,重复返回 `已存在,跳过:<text>`。capability "plan"(非写/执行 → plan 模式下仍可用、且 approval auto 不弹审批)。
+**契约:** 参数 `{ text: string(非空); scope?: "project"|"user" }`。scope 默认 project。文件路径:project = `<workspaceRoot>/.anvil/memory/memories.json`,user = `<homedir>/.anvil/memory/memories.json`。调 `addMemory`;新增返回 `已记住(项目级|用户级):<text>`,重复返回 `已存在,跳过:<text>`。capability "plan"(非写/执行 → plan 模式下仍可用、且 approval auto 不弹审批)。
 
 - [ ] **Step 1: 失败测试 `src/tools/memory_write.test.ts`(EXACT)**
 ```ts
@@ -179,10 +179,10 @@ function ctx() {
   return { workspaceRoot: root };
 }
 function projFile() {
-  return path.join(root, ".codeds", "memory", "memories.json");
+  return path.join(root, ".anvil", "memory", "memories.json");
 }
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "codeds-memwrite-"));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-memwrite-"));
 });
 afterEach(async () => {
   await fs.rm(root, { recursive: true, force: true });
@@ -223,7 +223,7 @@ import { addMemory } from "../memory/store.js";
 
 function memoryFile(scope: "project" | "user", workspaceRoot: string): string {
   const base = scope === "user" ? os.homedir() : workspaceRoot;
-  return path.join(base, ".codeds", "memory", "memories.json");
+  return path.join(base, ".anvil", "memory", "memories.json");
 }
 
 export const memoryWriteTool = defineTool({
@@ -349,8 +349,8 @@ import { loadAllMemories } from "./memory/store.js";
     .map((t) => `- ${t.function.name}:${t.function.description}`)
     .join("\n");
 
-  const projectMemoryFile = path.join(workspaceRoot, ".codeds", "memory", "memories.json");
-  const userMemoryFile = path.join(os.homedir(), ".codeds", "memory", "memories.json");
+  const projectMemoryFile = path.join(workspaceRoot, ".anvil", "memory", "memories.json");
+  const userMemoryFile = path.join(os.homedir(), ".anvil", "memory", "memories.json");
   const memories = await loadAllMemories(projectMemoryFile, userMemoryFile);
   const memoryText = memories.map((m) => `- ${m.text}`).join("\n");
 
@@ -365,7 +365,7 @@ import { loadAllMemories } from "./memory/store.js";
   REPL 命令:`printf '/help\n/exit\n' | DEEPSEEK_API_KEY=x npm run dev` → 打印 banner/help/再见,退出 0。
 - [ ] **Step 5:** 提交
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git add src/index.ts
 git commit -m "feat: load project+user memories at startup; register memory_write"
 ```
@@ -374,13 +374,13 @@ git commit -m "feat: load project+user memories at startup; register memory_writ
 
 ## Task 5: 真网络/端到端验收(记忆跨 session)
 
-> key 桥接,不回显。memory_write 是 auto,无需审批。**由 controller 执行。** 记忆写在 `.codeds/`(已 gitignore)。
+> key 桥接,不回显。memory_write 是 auto,无需审批。**由 controller 执行。** 记忆写在 `.anvil/`(已 gitignore)。
 
 - [ ] **Step 1: 写入记忆(run 1)** ——
 ```bash
-set -a && . ./.env && set +a && DEEPSEEK_API_KEY="$DS_API_KEY" npm run dev -- "记住:本项目的测试框架是 vitest,且偏好 TypeScript。用 memory_write 记下来" 2>&1; echo "---EXIT=$?---"; echo "===memory file==="; cat .codeds/memory/memories.json 2>&1
+set -a && . ./.env && set +a && DEEPSEEK_API_KEY="$DS_API_KEY" npm run dev -- "记住:本项目的测试框架是 vitest,且偏好 TypeScript。用 memory_write 记下来" 2>&1; echo "---EXIT=$?---"; echo "===memory file==="; cat .anvil/memory/memories.json 2>&1
 ```
-Expected:出现 `→ memory_write`(auto,无审批),记忆写入 `.codeds/memory/memories.json`(cat 显示含 vitest/TypeScript 的事实),退出 0。
+Expected:出现 `→ memory_write`(auto,无审批),记忆写入 `.anvil/memory/memories.json`(cat 显示含 vitest/TypeScript 的事实),退出 0。
 
 - [ ] **Step 2: 跨 session 召回(run 2,新进程)** ——
 ```bash
@@ -390,7 +390,7 @@ Expected:新进程启动时把记忆注入系统 prompt,模型**据记忆**回�
 
 - [ ] **Step 3: 清理 + 记录** ——
 ```bash
-rm -rf .codeds/memory
+rm -rf .anvil/memory
 git add docs/architecture/overview.md
 git commit -m "docs: record M6 memory P1 acceptance"
 ```

@@ -10,7 +10,7 @@ export const FAKE = fileURLToPath(new URL("./fake-mcp-server.mjs", import.meta.u
 // 起一个 McpManager 并 init;调用方负责 mgr.close()。
 export async function startMgr(servers: Record<string, McpServerConfig>, onElicit?: ElicitHandler) {
   const registry = new ToolRegistry();
-  const disabledFile = path.join(mkdtempSync(path.join(os.tmpdir(), "dao-mcp-")), "mcp_state.json");
+  const disabledFile = path.join(mkdtempSync(path.join(os.tmpdir(), "anvil-mcp-")), "mcp_state.json");
   const mgr = new McpManager(registry, { mcpServers: servers }, { disabledFile, onElicit });
   await mgr.init();
   return { registry, mgr };

@@ -4,7 +4,7 @@
 // 系统命令,因为 pip install 只作用于当前会话,不会随脚本一起"带走"。
 //
 // 真实卡点:openssl-selfsigned-cert(pro+default赛道 2026-08-02,
-// jobs-pro-default/pro-2048mb-0802/openssl-selfsigned-cert__8qukwKY)。DAO 需要写
+// jobs-pro-default/pro-2048mb-0802/openssl-selfsigned-cert__8qukwKY)。ANVIL 需要写
 // /app/check_cert.py 验证证书,发现 cryptography 库不可用,选择了 pip install cryptography
 // 而不是改用已经在同一任务里反复调用过的 openssl 命令行(subprocess)或标准库 ssl 模块。
 // 自测用 python3 通过,但官方验收走 uv run pytest(uv 会建独立隔离venv),测试代码里的裸

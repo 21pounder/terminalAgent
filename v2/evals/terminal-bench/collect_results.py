@@ -53,21 +53,21 @@ def extract_from_trial(job_dir, trial_dir):
     agents = config.get("agents", [])
     provider = agents[0].get("kwargs", {}).get("provider", "deepseek") if agents else "deepseek"
     model = agents[0].get("kwargs", {}).get("model", "") if agents else ""
-    if not model: model = "deepseek-v4-pro"  # DAO 默认模型
+    if not model: model = "deepseek-v4-pro"  # ANVIL 默认模型
     atm = config.get("agent_timeout_multiplier", 1.0)
 
-    # trial.log -> dao 运行命令
+    # trial.log -> anvil 运行命令
     run_cmd = ""
     tlog = trial_dir + "trial.log"
     if os.path.exists(tlog):
         for line in open(tlog):
-            if "/usr/local/bin/dao" in line and "Running command:" in line:
+            if "/usr/local/bin/anvil" in line and "Running command:" in line:
                 run_cmd = line.strip()
                 break
 
     # tool-trace.jsonl -> 工具调用数
     tool_calls = 0
-    trace_files = glob.glob(trial_dir + "/agent/dao_snapshot/.dao/sessions/*/tool-trace.jsonl")
+    trace_files = glob.glob(trial_dir + "/agent/anvil_snapshot/.anvil/sessions/*/tool-trace.jsonl")
     if trace_files:
         try:
             for line in open(trace_files[0]):
@@ -79,7 +79,7 @@ def extract_from_trial(job_dir, trial_dir):
     # cache.jsonl -> token 统计
     tokens_in = tokens_cache = tokens_out = 0
     turns = 0
-    cache_files = glob.glob(trial_dir + "/agent/dao_snapshot/.dao/sessions/*/cache.jsonl")
+    cache_files = glob.glob(trial_dir + "/agent/anvil_snapshot/.anvil/sessions/*/cache.jsonl")
     if cache_files:
         try:
             for line in open(cache_files[0]):

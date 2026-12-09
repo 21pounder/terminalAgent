@@ -17,7 +17,7 @@ export interface ChoiceState {
 // 仅作展示用;返回给模型的值仍是原始选项串。要求字母/1-2位数字后紧跟分隔符,故「A and B」「go.mod」「C++」不会误删。
 export const stripEnum = (s: string): string => s.replace(/^\s*(?:[A-Za-z]|\d{1,2})[).、:：）]\s*/, "");
 
-// 去重:剔掉模型误写的"其他/先讨论/完成"——这几项 dao 会自动追加,否则会重复(如两个"先讨论一下")。
+// 去重:剔掉模型误写的"其他/先讨论/完成"——这几项 anvil 会自动追加,否则会重复(如两个"先讨论一下")。
 // 纯字符串精确匹配拦不住模型的同义改写(如"以上都不是"/"None of the above"),
 // 故额外收一批已知常见变体做精确匹配(非模糊/子串,避免误伤真实业务选项)。
 const norm = (s: string) => s.trim().replace(/^\d+[.、)]\s*/, "").toLowerCase();

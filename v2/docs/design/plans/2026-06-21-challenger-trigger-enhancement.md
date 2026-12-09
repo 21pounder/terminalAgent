@@ -391,7 +391,7 @@ git commit -m "feat(loop): runTurn 回合边界注入 drainAdvisories(system adv
 - Modify: `src/index.ts`(创建控制器、两处 `runTurn` 加 `drainAdvisories`、Ink 入口调 `onUserMessage`、`runRepl` 传 `onUserMessage`)
 - Modify: `src/repl.ts`(`ReplDeps` 加 `onUserMessage?`,入回合前调用)
 - Test: `src/repl.test.ts`(追加 1 用例)
-- Modify: `README.md`、`README.en.md`、`CHANGELOG.md`(`DAO_CHALLENGE_REPEAT_SIM`)
+- Modify: `README.md`、`README.en.md`、`CHANGELOG.md`(`ANVIL_CHALLENGE_REPEAT_SIM`)
 
 **Interfaces:**
 - Consumes: `createReplyChallenge`(Task 4)、`reflect("challenger")`(`index.ts` 现有)、`drainAdvisories`(Task 5)。
@@ -437,10 +437,10 @@ Expected: 先 FAIL(`onUserMessage` 尚未在 `runRepl` 中调用 / 类型未定�
 
 在 `src/index.ts`,`runOneTurn` 定义之前(`reflect` 已定义之后,约第 1070 行附近)加:
 ```typescript
-  // 路径①:用户反复申诉 → 异步挑战者。仅交互式接(argv 一次性不接此入口)。阈值默认 0.5,DAO_CHALLENGE_REPEAT_SIM=0 关。
+  // 路径①:用户反复申诉 → 异步挑战者。仅交互式接(argv 一次性不接此入口)。阈值默认 0.5,ANVIL_CHALLENGE_REPEAT_SIM=0 关。
   const replyChallenge = createReplyChallenge({
     reflect: () => reflect("challenger"),
-    threshold: process.env.DAO_CHALLENGE_REPEAT_SIM !== undefined ? Number(process.env.DAO_CHALLENGE_REPEAT_SIM) : 0.5,
+    threshold: process.env.ANVIL_CHALLENGE_REPEAT_SIM !== undefined ? Number(process.env.ANVIL_CHALLENGE_REPEAT_SIM) : 0.5,
   });
 ```
 文件顶部 import 区加:
@@ -471,17 +471,17 @@ Expected: repl 测试 PASS;tsc 无错误。
 
 - [ ] **Step 5: 文档(README 中英 + CHANGELOG)**
 
-`README.md` 配置表(`DAO_AUTO_APPROVE` 行后)加:
+`README.md` 配置表(`ANVIL_AUTO_APPROVE` 行后)加:
 ```markdown
-| `DAO_CHALLENGE_REPEAT_SIM` | 路径①:用户重提同一问题的相似度阈值,达到则异步唤起审视者(`0`=关;仅交互式) | `0.5` |
+| `ANVIL_CHALLENGE_REPEAT_SIM` | 路径①:用户重提同一问题的相似度阈值,达到则异步唤起审视者(`0`=关;仅交互式) | `0.5` |
 ```
 `README.en.md` 同处加:
 ```markdown
-| `DAO_CHALLENGE_REPEAT_SIM` | Reply-challenger: similarity threshold for "user is re-raising the same problem" → async challenger (`0`=off; interactive only) | `0.5` |
+| `ANVIL_CHALLENGE_REPEAT_SIM` | Reply-challenger: similarity threshold for "user is re-raising the same problem" → async challenger (`0`=off; interactive only) | `0.5` |
 ```
 `CHANGELOG.md` 的 `## [Unreleased]` 下 `### 变更`(或新建)追加:
 ```markdown
-- **挑战者触发完善**:失败即算卡(改文件不再赦免"假进展");新增"用户重提同一问题"异步触发审视者(`DAO_CHALLENGE_REPEAT_SIM` 默认 0.5,`=0` 关),fork 不阻塞、结论回合边界注入。
+- **挑战者触发完善**:失败即算卡(改文件不再赦免"假进展");新增"用户重提同一问题"异步触发审视者(`ANVIL_CHALLENGE_REPEAT_SIM` 默认 0.5,`=0` 关),fork 不阻塞、结论回合边界注入。
 ```
 
 - [ ] **Step 6: 全量回归 + Commit**
@@ -501,7 +501,7 @@ git commit -m "feat(reflect): 接线路径①(REPL+Ink 入口异步挑战者)+ �
 - 路径② 假进展修正 → Task 2 ✓
 - 路径① 相似度门 → Task 1 ✓;异步控制器(非阻塞 + 入队)→ Task 4 ✓;回合边界注入 → Task 5 ✓;入口接线(REPL+Ink,argv 不接)→ Task 6 ✓
 - 挑战者 prompt 增强 → Task 3 ✓
-- 配置 `DAO_CHALLENGE_REPEAT_SIM` + `DAO_REFLECT` 总开关(已存在,不动)→ Task 6 文档 ✓
+- 配置 `ANVIL_CHALLENGE_REPEAT_SIM` + `ANVIL_REFLECT` 总开关(已存在,不动)→ Task 6 文档 ✓
 - 读侧无竞态(reflect 入口快照)→ 由 `onUserMessage` 在 `addUser` 后即时调用 `reflect()` 保证(Task 6 接线)✓
 - 测试:相似度门/assessTurn/prompt/异步注入/全量回归 → 各 Task 覆盖 ✓
 

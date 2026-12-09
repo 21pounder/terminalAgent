@@ -5,7 +5,7 @@ import { auditEnabled } from "../session/audit_switch.js";
 // 技能加载审计:每"轮"(一条用户消息=一 round)记录模型用 skill 工具加载了哪条。
 // discovery(打分预筛)已移除——技能统一走常驻 name+description,由模型自主判断、按需 skill 加载。
 // 故此处只记【模型实际加载了什么】;"该加载却没加载"需上下文感知的 LLM 裁判,另立 eval。
-// 落盘 <sessionDir>/skill-trace.jsonl。DAO_SKILL_AUDIT=0 → 零成本 no-op。
+// 落盘 <sessionDir>/skill-trace.jsonl。ANVIL_SKILL_AUDIT=0 → 零成本 no-op。
 
 export type SkillTraceEvent = { kind: "loaded"; round: number; ts: number; name: string };
 
@@ -70,7 +70,7 @@ export function readAllSkillTraces(sessionsRoot: string): SkillTraceEvent[] {
 
 // 渲染加载统计为可读报告。
 export function formatSkillReport(stats: SkillStat[]): string {
-  if (stats.length === 0) return "暂无技能加载记录(跑几轮带技能的任务后再看;DAO_SKILL_AUDIT=0 会关闭记录)。";
+  if (stats.length === 0) return "暂无技能加载记录(跑几轮带技能的任务后再看;ANVIL_SKILL_AUDIT=0 会关闭记录)。";
   const rows = stats.map((s) => `  ${s.name.padEnd(20)} 加载轮数 ${s.loaded} · 总次数 ${s.total}`);
   return [
     "技能加载审计(跨会话聚合):",

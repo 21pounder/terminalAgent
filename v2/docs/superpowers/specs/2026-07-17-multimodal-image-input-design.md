@@ -2,11 +2,11 @@
 
 ## 目标
 
-让 dao 支持向模型发送图片：用户可在终端粘贴截图、用 @路径引用图片文件，模型也可通过 `read_file` 工具主动读取图片文件。仅支持"用户→模型"方向的图片输入，模型以文字回答。不支持图片生成。
+让 anvil 支持向模型发送图片：用户可在终端粘贴截图、用 @路径引用图片文件，模型也可通过 `read_file` 工具主动读取图片文件。仅支持"用户→模型"方向的图片输入，模型以文字回答。不支持图片生成。
 
 ## 背景
 
-当前 dao 的 `UserMessage.content` 为纯 `string`，`read_file` 工具拒绝二进制文件，TUI 的 `usePaste` 只处理文本。千帆下的 `kimi-k2.6` 支持多模态（官方文档明确"支持图片和视频输入"），但 dao 无法利用该能力。
+当前 anvil 的 `UserMessage.content` 为纯 `string`，`read_file` 工具拒绝二进制文件，TUI 的 `usePaste` 只处理文本。千帆下的 `kimi-k2.6` 支持多模态（官方文档明确"支持图片和视频输入"），但 anvil 无法利用该能力。
 
 ## 模型多模态能力表
 
@@ -52,7 +52,7 @@ export interface UserMessage {
 Ink 的 `usePaste` 在 macOS 下收到空粘贴时（终端发空 bracketed paste 序列），意味着剪贴板里有图片：
 
 1. 调 `osascript -e 'the clipboard as «class PNGf»'` 检查剪贴板是否有图片。
-2. 有则用 `osascript` 把 PNG 写到临时文件 `/tmp/dao_latest_screenshot.png`。
+2. 有则用 `osascript` 把 PNG 写到临时文件 `/tmp/anvil_latest_screenshot.png`。
 3. 读文件 → base64 → 存入 `pasteRef`（复用现有大段粘贴折叠机制），占位符显示 `[图片#N]`。
 4. 提交时 `expandPastes` 展开为 `ContentPart[]`。
 

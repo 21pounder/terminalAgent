@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { isOfficialEndpoint, migrateConfig, type Profile, type ProfilesConfig, type Provider } from "./profiles.js";
 
-// 读取 ~/.dao/config.json,自动把旧版 { apiKey } 迁移为 v2 profiles(内存,不立即回写)。
+// 读取 ~/.anvil/config.json,自动把旧版 { apiKey } 迁移为 v2 profiles(内存,不立即回写)。
 // 缺失/损坏 → 全新空档案。
 export async function loadProfiles(file: string): Promise<ProfilesConfig> {
   try {

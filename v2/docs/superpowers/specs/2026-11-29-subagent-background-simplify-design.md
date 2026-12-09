@@ -57,7 +57,7 @@
 | bg-3-chain | 先调查定位(子代理),再据结论改代码 | 改动正确;记录回合数(量化"一律后台"的链式代价) |
 | bg-4-long-result | 长后台子代理(内含 ~90s 命令)+ 主代理先做别的,最终答案必须用到子代理结果 | 最终输出含子代理产出的值(测 headless 结果不丢) |
 
-指标(从工作区 `.dao/sessions/*` 转录离线统计,写进 `meta.json` 和 report):
+指标(从工作区 `.anvil/sessions/*` 转录离线统计,写进 `meta.json` 和 report):
 - pass、完成度
 - **等待类调用数**:旧=TaskWait/TaskOutput/TaskList/TaskGet/BashOutput,新=JobOutput;另计 Bash 中 `sleep` 调用
 - 模型请求数(回合数)、总工具调用数、墙钟耗时、token/费用

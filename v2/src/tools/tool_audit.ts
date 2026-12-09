@@ -3,7 +3,7 @@ import path from "node:path";
 import { auditEnabled } from "../session/audit_switch.js";
 
 // 工具审计:每次工具执行记 名/能力/成败/耗时/参数摘要。落盘 <sessionDir>/tool-trace.jsonl。
-// 受总开关 DAO_AUDIT(默认开)/DAO_TOOL_AUDIT 控制。
+// 受总开关 ANVIL_AUDIT(默认开)/ANVIL_TOOL_AUDIT 控制。
 export type ToolTraceEvent = { kind: "call"; ts: number; name: string; cap: string; ok: boolean; durationMs: number; args: string };
 
 export interface ToolAuditSink {

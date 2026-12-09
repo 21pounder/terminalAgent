@@ -15,9 +15,9 @@ function fakeExec(onCall?: (call: Call, cb: (err: Error | null) => void) => void
 }
 
 describe("notify", () => {
-  it("DAO_NO_NOTIFY=1 → 完全不调用任何命令", () => {
+  it("ANVIL_NO_NOTIFY=1 → 完全不调用任何命令", () => {
     const { exec, calls } = fakeExec();
-    notify("t", "m", { exec, env: { DAO_NO_NOTIFY: "1" }, platform: "darwin" });
+    notify("t", "m", { exec, env: { ANVIL_NO_NOTIFY: "1" }, platform: "darwin" });
     expect(calls.length).toBe(0);
   });
 

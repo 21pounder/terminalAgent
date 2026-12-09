@@ -1,4 +1,4 @@
-# codeds M7 — 上下文压缩 实现计划
+# anvil M7 — 上下文压缩 实现计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -167,7 +167,7 @@ export async function compactMessages(
 - [ ] **Step 5:** `npx tsc --noEmit` — clean。
 - [ ] **Step 6:** 提交
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git add src/agent/compact.ts src/agent/compact.test.ts
 git commit -m "feat(agent): context compaction core (estimate/should/compactMessages)"
 ```
@@ -358,7 +358,7 @@ import type { ChatMessage } from "./client/types.js";
   REPL 命令:`printf '/help\n/exit\n' | DEEPSEEK_API_KEY=x npm run dev` → banner + help(含 "/compact 压缩对话")+ "再见。",退出 0。
 - [ ] **Step 5:** 提交
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git add src/index.ts
 git commit -m "feat: wire /compact + auto-compaction with model summarizer"
 ```
@@ -371,9 +371,9 @@ git commit -m "feat: wire /compact + auto-compaction with model summarizer"
 
 - [ ] **Step 1: REPL 多轮 → /compact → 问被摘要轮里的事实** ——
 ```bash
-set -a && . ./.env && set +a && printf '我叫 Alex,在做一个叫 codeds 的 TypeScript 项目\n这个项目用 vitest 做测试\n今天先聊到这\n/compact\n我叫什么名字?项目叫什么?用什么测试框架?直接回答,别调用工具\n/exit\n' | DEEPSEEK_API_KEY="$DS_API_KEY" npm run dev 2>&1; echo "---EXIT=$?---"
+set -a && . ./.env && set +a && printf '我叫 Alex,在做一个叫 anvil 的 TypeScript 项目\n这个项目用 vitest 做测试\n今天先聊到这\n/compact\n我叫什么名字?项目叫什么?用什么测试框架?直接回答,别调用工具\n/exit\n' | DEEPSEEK_API_KEY="$DS_API_KEY" npm run dev 2>&1; echo "---EXIT=$?---"
 ```
-Expected:三轮对话后 `/compact` 打印 `[已压缩对话:N → M 条消息]`(M<N,把最早 1 轮摘要、保留最近 2 轮);随后提问时,**即便"我叫 Alex / 项目叫 codeds"那轮已被摘要**,模型仍能据摘要答出 **Alex / codeds / vitest**(vitest 在保留的近轮里、name/项目在摘要里)。退出 0。这验证压缩保留了关键事实、且 assistant↔tool 边界没切坏(本例无工具调用,边界平凡)。
+Expected:三轮对话后 `/compact` 打印 `[已压缩对话:N → M 条消息]`(M<N,把最早 1 轮摘要、保留最近 2 轮);随后提问时,**即便"我叫 Alex / 项目叫 anvil"那轮已被摘要**,模型仍能据摘要答出 **Alex / anvil / vitest**(vitest 在保留的近轮里、name/项目在摘要里)。退出 0。这验证压缩保留了关键事实、且 assistant↔tool 边界没切坏(本例无工具调用,边界平凡)。
 
 - [ ] **Step 2: 记录结论** —— 把 M7 验收结果一句话追加到设计文档 §9 末尾(/compact 可压缩、摘要保留事实、自动兜底已接)。提交:
 ```bash

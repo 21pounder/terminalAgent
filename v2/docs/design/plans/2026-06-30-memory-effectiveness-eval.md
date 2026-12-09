@@ -589,11 +589,11 @@ import { runtimeKeychain, noopKeychain, keychainAvailable } from "../../../src/c
 import type { EvalConfig } from "./types.js";
 
 export async function loadEvalConfig(opts?: { keyFile?: string; judgeK?: number; model?: string }): Promise<EvalConfig> {
-  const keyFile = opts?.keyFile ?? path.join(os.homedir(), ".dao", "config.json");
+  const keyFile = opts?.keyFile ?? path.join(os.homedir(), ".anvil", "config.json");
   const cfg = await loadProfiles(keyFile);
   const kc = keychainAvailable() ? runtimeKeychain : noopKeychain;
   const cred = await resolveCredential(cfg, kc);
-  if (!cred) throw new Error("评测找不到生效凭证:请先 `dao /login` 或在 ~/.dao/config.json 配 profile。");
+  if (!cred) throw new Error("评测找不到生效凭证:请先 `anvil /login` 或在 ~/.anvil/config.json 配 profile。");
   return {
     model: opts?.model ?? process.env.DEEPSEEK_MODEL ?? cred.model,
     baseUrl: cred.baseUrl,
@@ -986,7 +986,7 @@ export function formatRecallReport(rows: { case: string; score: RecallScore }[])
 ```ts
 #!/usr/bin/env tsx
 // 记忆效果评测跑批:tsx evals/memory/run.ts [extract|recall] [--local]
-// 前提:dao 已配 profile(/login 或 ~/.dao/config.json)。真实模型、非 CI。
+// 前提:anvil 已配 profile(/login 或 ~/.anvil/config.json)。真实模型、非 CI。
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1027,7 +1027,7 @@ async function main() {
 }
 main().catch((e) => { console.error(e); process.exit(1); });
 ```
-> `--local` 的真实 session 接入(读 `~/DaoProject/*/.dao/sessions/*/events.jsonl`)在 README 记为后续增强;本任务先把 fixtures/ 跑通。`listCases` 跳过以 `_` 开头是可选的——保留 `_synthetic` 也跑,作冒烟。
+> `--local` 的真实 session 接入(读 `~/anvil-projects/*/.anvil/sessions/*/events.jsonl`)在 README 记为后续增强;本任务先把 fixtures/ 跑通。`listCases` 跳过以 `_` 开头是可选的——保留 `_synthetic` 也跑,作冒烟。
 
 `README.md`:写明用途、`tsx evals/memory/run.ts` 用法、前提(profile)、`EVAL_JUDGE_K`/`DEEPSEEK_MODEL` 环境、金标制备约定(Claude 起草+用户抽查)、CI 只跑纯单测、打分跑批离线。
 
@@ -1045,8 +1045,8 @@ git commit -m "feat(eval): 报告格式化 + 跑批入口 run.ts + README"
 
 > 这是 controller + 用户协作任务,**不派 implementer 子代理**(需判断与用户抽查)。
 
-- [ ] controller 从 `~/DaoProject/slide/.dao/sessions/20260629-144349-mxk0`、`bubble-machine/.../20260619-142614-m94s` 各取 `events.jsonl`,跑 `redactEvents` 脱敏 → 写 `fixtures/extract/<case>/conversation.jsonl`。
-- [ ] controller 通读脱敏对话,起草 `gold.json`(mustExtract 标 type/scope、mustNot、profileFacts)。召回侧从对应 `.dao/memory` 取脱敏记忆做 `store/` + 起草 `context.json`(valueGold/relevanceGold)。
+- [ ] controller 从 `~/anvil-projects/slide/.anvil/sessions/20260629-144349-mxk0`、另一个脱敏会话 各取 `events.jsonl`,跑 `redactEvents` 脱敏 → 写 `fixtures/extract/<case>/conversation.jsonl`。
+- [ ] controller 通读脱敏对话,起草 `gold.json`(mustExtract 标 type/scope、mustNot、profileFacts)。召回侧从对应 `.anvil/memory` 取脱敏记忆做 `store/` + 起草 `context.json`(valueGold/relevanceGold)。
 - [ ] **用户抽查** mustExtract / mustNot 两份清单,改完定稿、提交 fixture。
 - [ ] 在有 profile 的机器跑 `tsx evals/memory/run.ts`,产 `report.md` 基线;把基线数字 + 暴露的弱点(尤其画像召回)写进会话结论。
 

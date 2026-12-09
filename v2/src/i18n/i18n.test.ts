@@ -12,8 +12,8 @@ describe("i18n dict parity", () => {
 });
 
 describe("resolveLang", () => {
-  it("DAO_LANG 压过 settings 压过系统 locale", () => {
-    expect(resolveLang({ DAO_LANG: "zh", LANG: "en_US" }, "en")).toBe("zh");
+  it("ANVIL_LANG 压过 settings 压过系统 locale", () => {
+    expect(resolveLang({ ANVIL_LANG: "zh", LANG: "en_US" }, "en")).toBe("zh");
   });
   it("settings.lang 压过系统 locale", () => {
     expect(resolveLang({ LANG: "en_US.UTF-8" }, "zh")).toBe("zh");
@@ -28,11 +28,11 @@ describe("resolveLang", () => {
   it("全空 → 默认 en", () => {
     expect(resolveLang({})).toBe("en");
   });
-  it("非法 DAO_LANG 忽略后向下取系统 locale", () => {
-    expect(resolveLang({ DAO_LANG: "xx", LANG: "zh_CN" })).toBe("zh");
+  it("非法 ANVIL_LANG 忽略后向下取系统 locale", () => {
+    expect(resolveLang({ ANVIL_LANG: "xx", LANG: "zh_CN" })).toBe("zh");
   });
-  it("DAO_LANG=zh-CN 归一化为 zh", () => {
-    expect(resolveLang({ DAO_LANG: "zh-CN" })).toBe("zh");
+  it("ANVIL_LANG=zh-CN 归一化为 zh", () => {
+    expect(resolveLang({ ANVIL_LANG: "zh-CN" })).toBe("zh");
   });
 });
 
@@ -100,15 +100,15 @@ describe("readUserLang / writeUserLang round-trip", () => {
     const { writeUserLang, readUserLang } = await import("./i18n.js");
     const fs = await import("node:fs/promises");
     const path = await import("node:path");
-    const home = await fs.mkdtemp(path.join(os.tmpdir(), "dao-i18n-"));
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-i18n-"));
     const homedir = vi.spyOn(os, "homedir").mockReturnValue(home);
     try {
       // 预置一个含其它字段的 settings.json,确认 writeUserLang 合并而非覆盖。
-      await fs.mkdir(path.join(home, ".dao"), { recursive: true });
-      await fs.writeFile(path.join(home, ".dao", "settings.json"), JSON.stringify({ permissions: { allow: ["x"] } }));
+      await fs.mkdir(path.join(home, ".anvil"), { recursive: true });
+      await fs.writeFile(path.join(home, ".anvil", "settings.json"), JSON.stringify({ permissions: { allow: ["x"] } }));
       await writeUserLang("zh");
       expect(await readUserLang()).toBe("zh");
-      const obj = JSON.parse(await fs.readFile(path.join(home, ".dao", "settings.json"), "utf8"));
+      const obj = JSON.parse(await fs.readFile(path.join(home, ".anvil", "settings.json"), "utf8"));
       expect(obj.lang).toBe("zh");
       expect(obj.permissions).toEqual({ allow: ["x"] }); // 既有字段保留
     } finally {

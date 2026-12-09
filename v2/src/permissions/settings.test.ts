@@ -51,7 +51,7 @@ describe("mergePermissions", () => {
 
 describe("读写 settings 文件", () => {
   let dir: string;
-  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "dao-settings-")); });
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "anvil-settings-")); });
   afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
   it("append 去重且保留其它字段;remove 返回是否删到", () => {

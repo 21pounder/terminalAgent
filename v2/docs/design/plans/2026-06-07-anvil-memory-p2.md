@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development(推荐)或 superpowers:executing-plans 逐任务实现。步骤用 `- [ ]` 勾选框。
 
-**Goal:** 把 codeds 记忆从"JSON 事实数组 + 启动全量注入"升级为"md+frontmatter 数据单元 + 用户模型蒸馏 + 读时确定性权威验证 + 写入去重/作废不删",做出"越用越懂你"的差异化,且**稳态每回合 0 额外 LLM 调用**。
+**Goal:** 把 anvil 记忆从"JSON 事实数组 + 启动全量注入"升级为"md+frontmatter 数据单元 + 用户模型蒸馏 + 读时确定性权威验证 + 写入去重/作废不删",做出"越用越懂你"的差异化,且**稳态每回合 0 额外 LLM 调用**。
 
-**Architecture:** 数据单元 = 一事一文件 `.codeds/memory/<name>.md`(YAML frontmatter + 正文)。读路径在**会话启动一次性**完成:加载 → 确定性权威验证(代码事实对照 live code 的 hash)→ 注入固定前缀(保 §10 prefix cache)。写路径:热路径 `memory_write` + **会话结束蒸馏**(独立一次 flash + 关思考 + 温度0 调用,抽取原子事实/用户模型更新)→ 相似度分带去重 + 矛盾作废不删。成本纪律:打分/验证/去重全确定性,LLM 只用于蒸馏。
+**Architecture:** 数据单元 = 一事一文件 `.anvil/memory/<name>.md`(YAML frontmatter + 正文)。读路径在**会话启动一次性**完成:加载 → 确定性权威验证(代码事实对照 live code 的 hash)→ 注入固定前缀(保 §10 prefix cache)。写路径:热路径 `memory_write` + **会话结束蒸馏**(独立一次 flash + 关思考 + 温度0 调用,抽取原子事实/用户模型更新)→ 相似度分带去重 + 矛盾作废不删。成本纪律:打分/验证/去重全确定性,LLM 只用于蒸馏。
 
 **Tech Stack:** Node20+/TS-ESM/vitest/tsx,**零新依赖**(自写极简 frontmatter 解析,复用现有 `streamChat`/`resolveInWorkspace`)。
 
@@ -494,8 +494,8 @@ it("stores sourceHash when source given", async () => {
   const ctx: any = { workspaceRoot: ws, today: "2026-06-07" };
   const out = await memoryWriteTool.handler({ text: "项目用 pnpm", type: "procedural", source: "package.json" }, ctx);
   expect(out).toMatch(/已记住/);
-  const files = (await fs.readdir(path.join(ws, ".codeds", "memory"))).filter((f) => f.endsWith(".md"));
-  const raw = await fs.readFile(path.join(ws, ".codeds", "memory", files[0]), "utf8");
+  const files = (await fs.readdir(path.join(ws, ".anvil", "memory"))).filter((f) => f.endsWith(".md"));
+  const raw = await fs.readFile(path.join(ws, ".anvil", "memory", files[0]), "utf8");
   expect(raw).toMatch(/source: package.json/);
   expect(raw).toMatch(/sourceHash: [0-9a-f]{16}/);
 });
@@ -518,7 +518,7 @@ import { contentHash } from "../memory/hash.js";
 import { resolveInWorkspace } from "./paths.js";
 
 const memDir = (scope: "project" | "user", ws: string) =>
-  path.join(scope === "user" ? os.homedir() : ws, ".codeds", "memory");
+  path.join(scope === "user" ? os.homedir() : ws, ".anvil", "memory");
 
 function slug(text: string): string {
   return (text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "mem");
@@ -735,7 +735,7 @@ index.ts 接线(伪代码,按现有结构落点):
 
 - [ ] **Step 1: 真网络手测(需 key,会产生费用)**
   1. run1:对话里透露"我在 macOS 上用 pnpm、在学 agent 原理",正常 `/exit`。
-  2. 确认 `.codeds/memory/` 下生成了 `type: user` 的 md(用户模型),含合理 confidence。
+  2. 确认 `.anvil/memory/` 下生成了 `type: user` 的 md(用户模型),含合理 confidence。
   3. run2:**新进程**启动,问"我平时用什么包管理器" → 模型据注入记忆直接答 pnpm、不调工具(跨会话"懂我")。
   4. 权威验证:手动制造一条带 `source: package.json#x` 的记忆,改 package.json 内容 → run3 启动该记忆正文带"(可能已过期…)"或被剔。
 - [ ] **Step 2: 记录现象**,§7 补"P2 已落地并实测"备注(与 P1 备注同风格)。

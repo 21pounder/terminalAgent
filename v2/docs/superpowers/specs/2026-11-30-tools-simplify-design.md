@@ -4,7 +4,7 @@
 
 ## 意图
 
-用户要 DAO 的工具"更简单高效",两边都要(模型用起来 + 代码本身),**先做模型用起来这一侧**。
+用户要 ANVIL 的工具"更简单高效",两边都要(模型用起来 + 代码本身),**先做模型用起来这一侧**。
 标准:模型每轮看到的工具更少、描述更短更清楚,选错工具/传错参数/多余往返更少;同时不丢用户在用的能力。
 代码侧(执行链 exec_shell/process_manager/managed_shell/shell_runner/execute 约 1.5k 行、registry 兜底)是**下一轮**,本设计不碰,
 但本轮删延迟加载机制属于顺带的代码收益。
@@ -34,7 +34,7 @@
 
 | 工具 | 处理 | 失去的能力 / 保留的替代 |
 |---|---|---|
-| ListDir | 删 | Glob / `Bash ls`;`/debug-session` 提示词(builtin.ts:26)改用 `Bash ls`(Glob 的 walk 忽略 `.dao`);删 identity.ts 的 LS 映射 |
+| ListDir | 删 | Glob / `Bash ls`;`/debug-session` 提示词(builtin.ts:26)改用 `Bash ls`(Glob 的 walk 忽略 `.anvil`);删 identity.ts 的 LS 映射 |
 | SendUserMessage | 删 | 模型直接输出文本 |
 | NotifyUser | 删(连同 `ctx.notifyUser`) | 回合结束自动通知(`index.ts` NOTIFY_MIN_MS)保留 |
 | EnterPlanMode / ExitPlanMode + **整个规划模式** | 删(用户决定:用不到) | 一并删:`/plan` 命令(commands.ts)、`session.mode`/`Mode` 类型与切换(session.ts:134、tools_for_mode.ts 的 plan 分支,`apiToolsForMode` 退化为单一路径)、loop.ts:270 plan 拒绝逻辑、`ctx.setMode`、TUI 状态栏 plan 标记与 MODE_KEYS/补全里的 plan、index.ts displayMode 与 /mode 输出里的 plan 片段、i18n `ui.status.planMode`;`Capability` 的 `"plan"` 值并入 `"read"`。settings.ts:27 的旧值兼容保留 |
@@ -57,7 +57,7 @@
 - 每条要删的句子,先 `git log -S` 查它当初对应的事故:**代码已兜住**(如 Write 连续重写拒绝、Edit 标点差异报错已在报错文案里说明)→ 删,因为报错时模型自然会看到;**代码没兜住、纯靠描述防的** → 压成一句保留。
 - 报错文案里已有的指引不再在描述里重复(原则:规则靠代码执行、靠报错教学,不靠预先灌输)。
 - 中英文描述同步重写。
-- 冷门参数删除:Grep 候选删 `only_matching`、`match_context`、`multiline`、`offset`、`type`,before/after 并入 context。判据:在 `evals/terminal-bench/jobs/` 轨迹 + `~/.dao` 会话日志里统计**模型实际传过**(非 schema 文本)的次数,0 次删,有使用留。已知:`only_matching:true` 在 bench 轨迹中 0 次(bbaae9d 为 sanitize-git-repo 加的,删时一并删 `scripts/verify-grep-only-matching-replay.ts`)。
+- 冷门参数删除:Grep 候选删 `only_matching`、`match_context`、`multiline`、`offset`、`type`,before/after 并入 context。判据:在 `evals/terminal-bench/jobs/` 轨迹 + `~/.anvil` 会话日志里统计**模型实际传过**(非 schema 文本)的次数,0 次删,有使用留。已知:`only_matching:true` 在 bench 轨迹中 0 次(bbaae9d 为 sanitize-git-repo 加的,删时一并删 `scripts/verify-grep-only-matching-replay.ts`)。
 - **参考业界**:重写前先对照 Claude Code、Codex CLI、OpenCode 等主流 agent 的同名工具描述与参数设计(长度、结构、哪些规则写在描述里/哪些靠报错),**只借原则不拼内容**:不把各家的规则叠加进来,不为对齐别家而加参数;参考的结果只能让描述更短、参数更少,做不到就保持现状。
 - Bash:长任务策略段压成两句(会超过几分钟的命令用 background,结果自动送达不要轮询);删 john 例子、Monitor 引用、重复的"别用 Bash 拼 grep/cat"(保留一句)。
 

@@ -32,7 +32,7 @@ export class Session {
     this.messages = [{ role: "system", content: systemPrompt }];
   }
 
-  // 注册"前缀缓存疑似被破"回调(--verbose 下打日志)。前缀缓存是 dao 的成本差异化,
+  // 注册"前缀缓存疑似被破"回调(--verbose 下打日志)。前缀缓存是 anvil 的成本差异化,
   // 命中骤降通常意味着压缩/注入意外改写了消息前缀——埋点让这种回归可见。
   onCacheBust(fn: (info: { from: number; to: number; promptTokens: number; changed: string[] }) => void): void {
     this.cacheBustWarner = fn;

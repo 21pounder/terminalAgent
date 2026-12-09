@@ -11,7 +11,7 @@ afterEach(() => { for (const c of cleanups.splice(0)) c(); });
 
 describe("中断收尾", () => {
   it("SIGINT 处理:退出前后台状态已同步落成 paused(不再是 waiting)", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "dao-interrupt-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "anvil-interrupt-"));
     const store = new BackgroundStore(dir, "session", { current: () => ({ host: "t", boot: "b", pid: 1, start: "s" }), alive: () => false });
     cleanups.push(() => { try { store.close(); } catch {} rmSync(dir, { recursive: true, force: true }); });
     const runtime = new BackgroundRuntime(); runtime.bind(store);
