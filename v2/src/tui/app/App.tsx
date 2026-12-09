@@ -6,7 +6,7 @@ import type { ContentPart } from "../../client/types.js";
 import { supportsVision } from "../../config/profiles.js";
 import { semHex } from "../theme.js";
 import { Welcome } from "../Welcome.js";
-import { daoVerb, DAO_VERBS } from "../spinner_words.js";
+import { snakeFrame } from "../spinner.js";
 import { formatTabTitle } from "../tab_attention.js";
 import { AgentTasksPanel } from "./AgentTasksPanel.js";
 import { usePicker, PickerList } from "./picker.js";
@@ -23,7 +23,6 @@ import { useAccountFlow, KeyPromptModal } from "./AccountFlow.js";
 import { useCommandPickers } from "./command_pickers.js";
 import type { AppDeps, LiveState, Paint, StatusInfo, TranscriptItem } from "./types.js";
 
-const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 // 权限模式的友好名(Shift+Tab 提示与状态栏共用),避免直接暴露内部枚举名。走 t() 跟随 locale。
 const MODE_KEYS = new Set(["default", "bypassPermissions"]);
 const modeLabel = (m: string): string => (MODE_KEYS.has(m) ? t("mode." + m) : m);
@@ -85,7 +84,6 @@ export function App(deps: AppDeps) {
   const [reviewMode, setReviewMode] = useState<TranscriptItem[] | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const lastSubmitRef = useRef(""); // 最近一次用户提交的文本;ESC 中断后回填输入框,避免重打
-  const wordBaseRef = useRef(0); // 本回合 spinner 道家动词的随机起点(daoVerb 据此 + tick 轮换)
   const reasoningRef = useRef(""); // 本次模型响应累积的思考(同步提交,保证"思考在前、答案在后")
   // 会话内 /loop:定时把 prompt 排进 queued(空闲时自动跑);退出时清理。
   const loopRef = useRef<{ prompt: string; timer: ReturnType<typeof setInterval> } | null>(null);
@@ -326,7 +324,6 @@ export function App(deps: AppDeps) {
     if (deps.scheduler) { deps.scheduler.submit(text); await deps.scheduler.settled(); return; }
     setBusy(true);
     setStartedAt(Date.now());
-    wordBaseRef.current = Math.floor(Math.random() * DAO_VERBS.length); // 每回合换一个道家动词起点
     reasoningRef.current = "";
     setLive({ reasoning: "", content: "", tools: [], toolCount: 0, lastActivity: "" });
     const controller = new AbortController();
@@ -569,10 +566,14 @@ export function App(deps: AppDeps) {
     }
     // 对话导航面板:↑↓ 浏览、Enter 跳转(回看那轮对话)、Esc 关闭。
     if (jump.handleKey(ch, key)) return;
+    if (editor.handleCompletionKey(key)) return;
+    const accepted = key.return ? editor.acceptCompletion() : undefined;
+    if (accepted && !accepted.command) return;
+    const draft = accepted?.command ?? input;
     if (busy) {
       // 运行中:支持排队输入(steering)。回车排队,下一个工具轮边界(不用等整个回合跑完)就会被注入。
       if (key.return) {
-        const v = field.text.trim();
+        const v = draft.trim();
         if (v) {
           const ev = expandPastes(v);
           if (typeof ev === "string" && ACCOUNT_ADD.test(ev)) { void onSubmit(v); return; }
@@ -602,7 +603,7 @@ export function App(deps: AppDeps) {
       if (ch && !key.ctrl && !key.meta) editor.insert(ch);
       return;
     }
-    if (key.return) { void onSubmit(input); return; }
+    if (key.return) { void onSubmit(draft); return; }
     if (key.ctrl && ch === "d") { if (field.text === "") { exit(); } return; } // 空行 Ctrl-D 退出
     editor.handleKey(ch, key);
   });
@@ -618,9 +619,7 @@ export function App(deps: AppDeps) {
   });
 
   const elapsed = busy ? ((Date.now() - startedAt) / 1000).toFixed(1) : "0.0";
-  const spin = SPINNER[tick % SPINNER.length] ?? "⠋";
-  // 思考/做事 spinner 词:本回合随机起点 + 随时间缓慢轮换(约 1.8s 换一个)。
-  const verb = daoVerb(wordBaseRef.current + Math.floor(tick / 20));
+  const activity = live?.lastActivity || (live?.content ? t("ui.live.generating") : "");
   // 流式预览高度【自适应屏高】:给状态行/输入框/边距留 ~10 行,杜绝动态区超过屏高 →
   // 否则 ink 每个 token 重绘时会把超出部分滚动、连带重画 <Static>(欢迎屏太极闪现)+ 整屏闪。
   // 完整思考/答案在回合结束都会进 <Static>,预览短一点不丢内容。每个 token 都会重渲染,故 resize 也能跟上。
@@ -669,14 +668,14 @@ export function App(deps: AppDeps) {
 
       {live && !agentTasksOpen && (
         <Box flexDirection="column" marginTop={1}>
-          {/* 推理预览:只显示思考文本(spinner/动词/耗时统一放下方状态行,避免重复)。 */}
+          {/* 推理预览和运行状态分别显示。 */}
           {live.reasoning && !live.content ? (
             <Text color={c("dim")}>{tail(live.reasoning, liveCap, liveCols)}</Text>
           ) : null}
           {live.content ? <Text>{tail(live.content, liveCap, liveCols)}</Text> : null}
-          {/* 唯一的状态行:spinner + 当前活动/动词 + 耗时 + 工具数 + 排队数(长任务也看得见在干嘛)。 */}
           <Text color={c("dim")}>
-            {spin} {live.lastActivity || (live.content ? t("ui.live.generating") : verb)}…{" "}
+            <Text color={c("jade")}>{snakeFrame(tick)}</Text>{" "}
+            {activity ? `${activity}… ` : ""}
             ({elapsed}s{live.toolCount > 0 ? ` · ${t("ui.live.toolCount", live.toolCount)}` : ""}{queued.length + pendingCmds.length ? ` · ${t("ui.live.queued", queued.length + pendingCmds.length)}` : ""} · {t("ui.live.interrupt")})
           </Text>
         </Box>
@@ -700,7 +699,7 @@ export function App(deps: AppDeps) {
 
       {account.progress && <Text color={c("dim")}>{t(`ui.account.${account.progress}`)}</Text>}
       {!agentTasksOpen && !approval.state && !ask && !choice.state && !picker.state && !account.keyPrompt && !account.progress && (
-        <InputBox input={input} cursor={field.cursor} busy={busy} exitArmed={exitArmed} tick={tick} deps={deps} c={c} />
+        <InputBox input={input} cursor={field.cursor} busy={busy} exitArmed={exitArmed} tick={tick} menu={editor.menu} c={c} />
       )}
 
       {modeHint && !approval.state && !ask && !choice.state && !picker.state ? (

@@ -557,7 +557,7 @@ describe("App", () => {
     stdin.write("\x1b"); // Esc
     await delay();
     expect(called).toBe(false);
-    expect(lastFrame()!).toContain("已取消");
+    await vi.waitFor(() => expect(lastFrame()).toContain("已取消"));
   });
 
   it("/account → 🗑 删除 → 选中账户删除", async () => {
@@ -1246,6 +1246,56 @@ describe("App", () => {
     stdin.write("\r");
     await delay();
     expect(submitted).toContain("@src/index.ts");
+  });
+
+  it("slash completion filters prefixes, wraps across all candidates, and runs the selected command", async () => {
+    const runCommand = vi.fn(() => ({ handled: true, output: "ran" }));
+    const commands = Array.from({ length: 12 }, (_, index) => ({
+      name: `pick${index}`, help: "cmd.help", run: async () => ({ handled: true }),
+    }));
+    const { stdin, lastFrame } = render(<App {...makeDeps({ commands, runCommand })} />);
+    stdin.write("/pick");
+    await vi.waitFor(() => expect(lastFrame()).toContain("› /pick0 "));
+    stdin.write("\x1b[A"); // first → last, including results below the first page
+    await vi.waitFor(() => expect(lastFrame()).toContain("› /pick11"));
+    stdin.write("\x1b[C");
+    await vi.waitFor(() => expect(lastFrame()).toContain("› /pick0 "));
+    stdin.write("\x1b[B");
+    await vi.waitFor(() => expect(lastFrame()).toContain("› /pick1 "));
+    stdin.write("\x1b[D");
+    await vi.waitFor(() => expect(lastFrame()).toContain("› /pick0 "));
+    stdin.write("\x1b[A");
+    await vi.waitFor(() => expect(lastFrame()).toContain("› /pick11"));
+    stdin.write("9");
+    await vi.waitFor(() => expect(lastFrame()).toContain("› /pick9"));
+    expect(lastFrame()).not.toContain("/pick11");
+    stdin.write("\r");
+    await vi.waitFor(() => expect(runCommand).toHaveBeenCalledWith("/pick9"));
+  });
+
+  it("file completion wraps left and right and inserts the selected file before submitting", async () => {
+    const submit = vi.fn<AppDeps["submit"]>(async (_, { events }) => {
+      events.assistantDone({ role: "assistant", content: "ok" });
+    });
+    const { stdin, lastFrame } = render(<App {...makeDeps({
+      completeFiles: (prefix) => ["src/a.ts", "src/b.ts", "src/c.ts"].filter((file) => file.includes(prefix)),
+      submit,
+    })} />);
+    stdin.write("看 @src/");
+    await vi.waitFor(() => expect(lastFrame()).toContain("› src/a.ts"));
+    stdin.write("\x1b[D");
+    await vi.waitFor(() => expect(lastFrame()).toContain("› src/c.ts"));
+    stdin.write("\x1b[C");
+    await vi.waitFor(() => expect(lastFrame()).toContain("› src/a.ts"));
+    stdin.write("\x1b[C");
+    await vi.waitFor(() => expect(lastFrame()).toContain("› src/b.ts"));
+    stdin.write("\r");
+    await vi.waitFor(() => expect(lastFrame()).toContain("看 @src/b.ts"));
+    expect(submit).not.toHaveBeenCalled();
+    stdin.write("并解释");
+    await vi.waitFor(() => expect(lastFrame()).toContain("看 @src/b.ts 并解释"));
+    stdin.write("\r");
+    await vi.waitFor(() => expect(submit.mock.calls[0]?.[0]).toBe("看 @src/b.ts 并解释"));
   });
 
   it("续跑:initialItems 渲染进 transcript", () => {

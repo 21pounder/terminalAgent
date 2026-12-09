@@ -10,10 +10,10 @@ import { isImagePath, detectImageFormat } from "../../tools/paths.js";
 import { getImageFromClipboard } from "../imagePaste.js";
 import type { AppDeps } from "./types.js";
 
-// 主输入框:文本与光标、输入历史、Tab 补全(斜杠命令 / @文件)、粘贴(大段折叠成占位符、图片附件)。
+// 主输入框:文本与光标、输入历史、候选选择、粘贴。
 
 // 斜杠命令补全候选:命令表里可见的内置命令(别名与兼容入口不列),顺序即菜单展示顺序。
-export const visibleCommands = (commands: SlashCommand[]): SlashCommand[] => commands.filter((c) => !c.hidden);
+const visibleCommands = (commands: SlashCommand[]): SlashCommand[] => commands.filter((c) => !c.hidden);
 
 // 多个候选时补到公共前缀(shell 习惯:再按 Tab 看候选行)。
 function commonPrefix(strs: string[]): string {
@@ -24,6 +24,37 @@ function commonPrefix(strs: string[]): string {
 }
 
 type Field = { text: string; cursor: number };
+type Candidate = { value: string; description?: string };
+type Completion =
+  | { kind: "command"; candidates: Candidate[] }
+  | { kind: "file"; candidates: Candidate[]; start: number; end: number };
+export type CompletionMenu = { kind: Completion["kind"]; candidates: Candidate[]; selected: number };
+
+function findCompletions(field: Field, deps: Pick<AppDeps, "commands" | "listInvocableSkills" | "completeFiles">): Completion | undefined {
+  const { text, cursor } = field;
+  if (/^\/\S*$/.test(text)) {
+    const commands = visibleCommands(deps.commands)
+      .filter(({ name }) => ("/" + name).startsWith(text))
+      .map(({ name, help }) => ({ value: "/" + name, description: t(help) }));
+    const skills = (deps.listInvocableSkills?.() ?? [])
+      .filter(({ slug }) => slashMatches(slug, text))
+      .map(({ slug, description }) => ({ value: "/" + slug, description }));
+    const candidates = new Map(commands.map((item) => [item.value, item]));
+    for (const skill of skills) {
+      if (!candidates.has(skill.value)) candidates.set(skill.value, skill);
+    }
+    return { kind: "command", candidates: [...candidates.values()] };
+  }
+  const reference = /@(\S*)$/.exec(text.slice(0, cursor));
+  if (!reference || !deps.completeFiles) return;
+  const matches = [...new Set(deps.completeFiles(reference[1]!))];
+  if (!matches.length) return;
+  const suffix = /^\S*/.exec(text.slice(cursor))![0];
+  return {
+    kind: "file", candidates: matches.map((value) => ({ value })),
+    start: reference.index, end: cursor + suffix.length,
+  };
+}
 const insertAt = (f: Field, s: string): Field => ({ text: f.text.slice(0, f.cursor) + s + f.text.slice(f.cursor), cursor: f.cursor + s.length });
 const deleteBack = (f: Field): Field => (f.cursor > 0 ? { text: f.text.slice(0, f.cursor - 1) + f.text.slice(f.cursor), cursor: f.cursor - 1 } : f);
 
@@ -32,6 +63,14 @@ export type InputField = ReturnType<typeof useInputField>;
 export function useInputField(deps: Pick<AppDeps, "commands" | "listInvocableSkills" | "completeFiles">) {
   // 输入框:text + 光标位置合成一个 state,用函数式更新(避免同步连打/批处理下读到旧闭包值而丢字符)。
   const [field, setField] = useState<Field>({ text: "", cursor: 0 });
+  // The selection belongs to this exact draft and cursor position.
+  const [selection, setSelection] = useState<{ field: Field; index: number }>();
+  const activeIndex = selection?.field === field ? selection.index : undefined;
+  const completion = activeIndex === -1 ? undefined : findCompletions(field, deps);
+  const candidates = completion?.candidates ?? [];
+  const exact = candidates.findIndex(({ value }) => value === field.text);
+  const selected = activeIndex !== undefined && candidates[activeIndex] ? activeIndex : Math.max(exact, 0);
+  const menu: CompletionMenu | undefined = completion && { kind: completion.kind, candidates, selected };
   const history = useRef<string[]>([]);
   const histIdx = useRef<number>(-1); // -1 = 不在历史浏览中
   // 大段粘贴折叠:输入框/历史里显示 [粘贴#N +M行] 或 [图片#N] 占位,提交时再展开喂模型。
@@ -42,6 +81,48 @@ export function useInputField(deps: Pick<AppDeps, "commands" | "listInvocableSki
   const set = (text: string) => setField({ text, cursor: text.length });
   const insert = (s: string) => setField((f) => insertAt(f, s));
   const backspace = () => setField(deleteBack);
+
+  // Return a chosen slash command to the normal submit path. File acceptance edits the draft.
+  const acceptCompletion = (tab = false): { command?: string } | undefined => {
+    const candidate = candidates[selected];
+    if (!completion || !candidate) return;
+    if (completion.kind === "command") {
+      if (!tab) {
+        // Exact commands and hidden compatibility aliases still use the normal submit path.
+        if (activeIndex === undefined && deps.commands.some(({ name }) => "/" + name === field.text)) return;
+        return { command: candidate.value };
+      }
+      if (activeIndex !== undefined || candidates.length === 1) set(candidate.value + " ");
+      else {
+        const prefix = commonPrefix(candidates.map(({ value }) => value));
+        if (prefix.length > field.text.length) set(prefix);
+      }
+    } else {
+      const tail = field.text.slice(completion.end);
+      const token = "@" + candidate.value;
+      const gap = /^\s/.test(tail) ? "" : " ";
+      setField({
+        text: field.text.slice(0, completion.start) + token + gap + tail,
+        cursor: completion.start + token.length + 1,
+      });
+    }
+    return {};
+  };
+
+  const handleCompletionKey = (key: Key): boolean => {
+    if (!completion || key.ctrl || key.meta || key.shift) return false;
+    if (key.tab) return Boolean(acceptCompletion(true));
+    if (!candidates.length) return false;
+    if (key.escape) { setSelection({ field, index: -1 }); return true; }
+    const backwards = key.leftArrow || (completion.kind === "command" && key.upArrow);
+    const forwards = key.rightArrow || (completion.kind === "command" && key.downArrow);
+    if (!backwards && !forwards) return false;
+    setSelection((previous) => {
+      const current = previous?.field === field && candidates[previous.index] ? previous.index : selected;
+      return { field, index: (current + (backwards ? -1 : 1) + candidates.length) % candidates.length };
+    });
+    return true;
+  };
 
   const expandPastes = (s: string): string | ContentPart[] => {
     // 如果含图片占位符,展开为 ContentPart[];否则仍是 string(绝大多数场景,不破坏现有逻辑)。
@@ -103,7 +184,7 @@ export function useInputField(deps: Pick<AppDeps, "commands" | "listInvocableSki
     if (h.length && h[h.length - 1] === text) histIdx.current = h.length - 1;
   };
 
-  /** 空闲时的编辑键:历史、光标移动、删除、补全、字符输入。 */
+  /** 空闲时的编辑键:历史、光标移动、删除、字符输入。 */
   const handleKey = (ch: string, key: Key) => {
     if (key.upArrow) {
       const h = history.current;
@@ -138,33 +219,6 @@ export function useInputField(deps: Pick<AppDeps, "commands" | "listInvocableSki
     }
     if (key.backspace) { backspace(); return; } // 删光标前一字符
     if (key.delete) { setField((f) => ({ ...f, text: f.text.slice(0, f.cursor) + f.text.slice(f.cursor + 1) })); return; } // 删光标处
-    if (key.tab) {
-      // 斜杠命令补全:输入以 / 开头且尚无空格时,Tab 补到唯一匹配(+空格)或公共前缀。
-      // 候选 = 内置命令 + 可 /调用的 skill slug。
-      if (field.text.startsWith("/") && !field.text.includes(" ")) {
-        const cmdMatches = visibleCommands(deps.commands).map((c) => "/" + c.name).filter((cmd) => cmd.startsWith(field.text));
-        const skillMatches = (deps.listInvocableSkills?.() ?? [])
-          .filter((s) => slashMatches(s.slug, field.text))
-          .map((s) => "/" + s.slug);
-        const matches = [...cmdMatches, ...skillMatches];
-        if (matches.length === 1) set(matches[0]! + " ");
-        else if (matches.length > 1) {
-          const cp = commonPrefix(matches);
-          if (cp.length > field.text.length) set(cp);
-        }
-        return;
-      }
-      // @文件补全:把光标前的 @前缀 补成第一个匹配
-      setField((f) => {
-        const m = f.text.slice(0, f.cursor).match(/@(\S*)$/);
-        const matches = m && deps.completeFiles ? deps.completeFiles(m[1] ?? "") : [];
-        if (!m || !matches.length) return f;
-        const atStart = f.cursor - m[0].length;
-        const completion = "@" + matches[0] + " ";
-        return { text: f.text.slice(0, atStart) + completion + f.text.slice(f.cursor), cursor: atStart + completion.length };
-      });
-      return;
-    }
     if (ch && !key.ctrl && !key.meta) insert(ch);
   };
 
@@ -227,5 +281,6 @@ export function useInputField(deps: Pick<AppDeps, "commands" | "listInvocableSki
     insert(ins);
   };
 
-  return { field, setField, set, insert, backspace, expandPastes, pastePreview, record, refill, handleKey, paste };
+  return { field, setField, set, insert, backspace, expandPastes, pastePreview, record, refill, handleKey, paste,
+    menu, handleCompletionKey, acceptCompletion };
 }

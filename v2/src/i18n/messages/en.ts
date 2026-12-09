@@ -262,8 +262,8 @@ export const en: Record<string, string> = {
   "ui.paste.imagePlaceholder": "[image {0}]",
   // Command palette / completion
   "ui.cmd.noMatch": "  (no matching command)",
-  "ui.cmd.more": "  …{0} more, keep typing to filter",
-  "ui.complete.tab": "(Tab to complete)",
+  "ui.complete.command": "↑↓←→ select · Enter run",
+  "ui.complete.file": "←→ select · Enter / Tab complete",
   // Transcript row rendering
   "ui.reasoning.label": "✻ Thinking",
   "ui.reasoning.more": " ({0} lines, ctrl+o to expand)",
