@@ -2,7 +2,7 @@
 
 > **实施状态(2026-07-18 复核)**:F 与 G 均已落地。
 > - F:`classifyHandoffIfNeeded` 已接线,三条调用路径(`src/tools/agent.ts:329/358` 同步与兜底、`src/agent/agent_lifecycle.ts:71` 异步)+ 顶层 `src/index.ts:950 handoffClassifyFn`(flash 模型分类)+ `permissionMode` getter(`src/index.ts:946`)。`src/tools/agent.test.ts:338-390` 有专门测试验证三条路径都真调用了分类器。
-> - G:`src/agent/runAgent.ts` 阶段 5 已按下方 G-5 记录的"事件驱动"版本实现(非最初设计的 200ms 轮询):`withPushNotifier`(`runAgent.ts:138`)包一层 `sub.messages`,`push()` 时同步唤醒查询循环(`runAgent.ts:380` 起),`DAO_AGENT_POLL_MS` 未再出现。
+> - G:`src/agent/runAgent.ts` 阶段 5 已按下方 G-5 记录的"事件驱动"版本实现(非最初设计的 200ms 轮询):`withPushNotifier`(`runAgent.ts:138`)包一层 `sub.messages`,`push()` 时同步唤醒查询循环(`runAgent.ts:380` 起),`ANVIL_AGENT_POLL_MS` 未再出现。
 >
 > **背景**:子代理系统 review 中发现两个故意延期的问题,需要设计而非随手接线。
 > F: `classifyHandoffIfNeeded` 函数已写好但生产代码从未调用--auto 模式下子代理执行完不做安全审查就返回。
@@ -52,7 +52,7 @@ const handoffClassifyFn = (transcript: string) => {
 
 **不走的路径**:
 - 不用 `PermissionGate.classify`(那是单次工具调用的,签名不匹配)。
-- 不用 CC 的两阶段 XML 分类器(过于复杂,DAO 的单次分类器已够用)。
+- 不用 CC 的两阶段 XML 分类器(过于复杂,ANVIL 的单次分类器已够用)。
 
 #### F-3: 接线点
 
@@ -206,7 +206,7 @@ if (runTurnError) throw runTurnError;
 - **runTurn 抛错**:`runTurnPromise.catch` 捕获,设 `runTurnError`,break 循环后 throw。已 yield 的消息不丢。
 - **abort**:`runTurn` 内部处理 abort(返回 void),轮询循环正常 break。
 - **无 runTurn(测试环境)**:`runTurnPromise` 立即 resolve,while 循环跑一次就 break,行为同旧版。
-- **~~POLL_MS=200~~(已改为事件驱动)**:最初方案是 200ms 轮询,后来发现同进程同事件循环内自己写的数组没道理靠轮询感知自己的变化——改为给 `sub.messages` 包一层 `withPushNotifier`,`runTurn` 每次 `push()` 时同步唤醒查询循环,不再有固定周期、不再有中间消息的轮询延迟,`DAO_AGENT_POLL_MS` 环境变量已随之移除。
+- **~~POLL_MS=200~~(已改为事件驱动)**:最初方案是 200ms 轮询,后来发现同进程同事件循环内自己写的数组没道理靠轮询感知自己的变化——改为给 `sub.messages` 包一层 `withPushNotifier`,`runTurn` 每次 `push()` 时同步唤醒查询循环,不再有固定周期、不再有中间消息的轮询延迟,`ANVIL_AGENT_POLL_MS` 环境变量已随之移除。
 
 ### 文件影响
 

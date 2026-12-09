@@ -104,7 +104,7 @@ export function selectHooks(specs: HookSpec[], event: string, ctx: SelectCtx): H
 function runCommandHook(spec: HookSpec, cwd: string, payload: unknown, baseEnv: Record<string, string>): Promise<{ code: number; out: string; err: string }> {
   return new Promise((resolve) => {
     const env: Record<string, string> = { ...baseEnv };
-    if (spec.pluginRoot) { env.CLAUDE_PLUGIN_ROOT = spec.pluginRoot; env.DAO_PLUGIN_ROOT = spec.pluginRoot; }
+    if (spec.pluginRoot) { env.CLAUDE_PLUGIN_ROOT = spec.pluginRoot; env.ANVIL_PLUGIN_ROOT = spec.pluginRoot; }
     const child = exec(spec.command!, { cwd, timeout: spec.timeout ?? 30000, env: { ...process.env, ...env }, maxBuffer: 4 * 1024 * 1024 },
       (err: { code?: number } | null, stdout, stderr) => {
         const code = err && typeof err.code === "number" ? err.code : err ? 1 : 0;
@@ -126,8 +126,8 @@ export async function runHooks(specs: HookSpec[], event: string, ctx: RunCtx): P
   const reasons: string[] = []; const ctxs: string[] = [];
   for (const s of sel) {
     if (s.type !== "command" || !s.command) continue; // 其余类型 P3 补
-    const baseEnv: Record<string, string> = { DAO_HOOK_EVENT: event, CLAUDE_PROJECT_DIR: ctx.cwd };
-    if (ctx.toolName) baseEnv.DAO_TOOL_NAME = ctx.toolName;
+    const baseEnv: Record<string, string> = { ANVIL_HOOK_EVENT: event, CLAUDE_PROJECT_DIR: ctx.cwd };
+    if (ctx.toolName) baseEnv.ANVIL_TOOL_NAME = ctx.toolName;
     const r = await runCommandHook(s, ctx.cwd, ctx.payload, baseEnv);
     const p = parseHookOutput(r.out, r.err, r.code);
     if (p.block) { outcome.block = true; if (p.reason) reasons.push(p.reason); }

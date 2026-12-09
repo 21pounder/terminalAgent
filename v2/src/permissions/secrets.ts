@@ -1,5 +1,5 @@
 // S5.1 秘密扫描:写记忆/写文件前扫常见密钥指纹,防 API key/私钥被持久化或外泄。
-// 纯本地;规则与命中内容不出机器。dao 自身 key 前缀运行时拼接,不硬编码进二进制。
+// 纯本地;规则与命中内容不出机器。anvil 自身 key 前缀运行时拼接,不硬编码进二进制。
 const SELF_KEY = ["sk", "-"].join(""); // 运行时拼接,避免源码里出现可被搜出的字面量
 const PATTERNS: { name: string; re: RegExp }[] = [
   { name: "私钥块", re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/ },

@@ -22,8 +22,8 @@ const baseUrl = "https://ark.cn-beijing.volces.com/api/coding/v3";
 const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
-const systemPrompt = readFileSync("/private/tmp/claude-503/-Users-huaruoxu-ClaudeProject-dao-code/cfb093b3-1cab-42f9-999c-8cecebc3ea4d/scratchpad/vp_sysprompt.txt", "utf-8");
-const taskText = readFileSync("/private/tmp/claude-503/-Users-huaruoxu-ClaudeProject-dao-code/cfb093b3-1cab-42f9-999c-8cecebc3ea4d/scratchpad/vp_task.txt", "utf-8");
+const systemPrompt = readFileSync(`${process.env.ANVIL_REPLAY_INPUT_DIR ?? "evals/replay-inputs"}/vp_sysprompt.txt`, "utf-8");
+const taskText = readFileSync(`${process.env.ANVIL_REPLAY_INPUT_DIR ?? "evals/replay-inputs"}/vp_task.txt`, "utf-8");
 
 const REASONING_EXCERPT = `
 (前段:约30次工具调用,~1700秒,模型系统性开发了一个"背景差分(第0帧为空背景)→

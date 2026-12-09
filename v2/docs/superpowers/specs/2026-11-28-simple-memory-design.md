@@ -20,7 +20,7 @@
   - 删除 8 道机制及其专用工具、审计、命令,大幅减代码。
 - 非目标
   - 不动反思层的挑战者/重聚焦器(`--reflect-challenger`、`reflect_prompts.ts` 等)。
-  - 不动 DAO.md 项目指令机制。
+  - 不动 ANVIL.md 项目指令机制。
   - 不做旧记忆迁移。
 - 反目标(即使能跑也算失败)
   - 重新引入任何后台/会话末自动抽取、合并、打分、GC。
@@ -32,7 +32,7 @@
 | 方案 | 说明 | 取舍 |
 |---|---|---|
 | **A 模型自记自读(选定)** | 照 CC:文件 + 索引,模型对话中自己写,索引会话开头注入 | 链路最短且全可见;代价是记不记靠模型自觉,靠提示词约束 |
-| B 只留 DAO.md | 删光记忆,用户手写 DAO.md,`/remember` 追加 | 最简单可控,但失去自学能力 |
+| B 只留 ANVIL.md | 删光记忆,用户手写 ANVIL.md,`/remember` 追加 | 最简单可控,但失去自学能力 |
 | C A + 会话末提议、用户确认 | 防乱记 | 又加回一道自动机制,与方向相反 |
 
 用户选 A,并明确要求"参考 Claude 的记忆设计"。
@@ -41,8 +41,8 @@
 
 ### 存储
 
-- 记忆目录:`~/.dao/projects/<slug>/memory/`,`<slug>` = 项目身份根目录(`workspaceRoot`)的绝对路径把 `/` 换成 `-`(同 CC:`/Users/a/b` → `-Users-a-b`)。放仓库外,不污染 git。
-- 只有项目级,没有用户级/知识库层。跨项目偏好由用户手写进 `~/.dao/DAO.md`(已有机制)。用户已接受"A 项目学到的工作方式不会自动带到 B 项目"。
+- 记忆目录:`~/.anvil/projects/<slug>/memory/`,`<slug>` = 项目身份根目录(`workspaceRoot`)的绝对路径把 `/` 换成 `-`(同 CC:`/Users/a/b` → `-Users-a-b`)。放仓库外,不污染 git。
+- 只有项目级,没有用户级/知识库层。跨项目偏好由用户手写进 `~/.anvil/ANVIL.md`(已有机制)。用户已接受"A 项目学到的工作方式不会自动带到 B 项目"。
 - 一条记忆一个 md 文件,frontmatter:`name` / `description` / `type`,`type ∈ {user, feedback, project, reference}`。
 - 索引 `MEMORY.md`:一行一条 `- [标题](文件名.md) — 钩子`,无 frontmatter。
 - 记忆文件的格式**只由提示词约定**,代码不解析 frontmatter、不校验 type。
@@ -98,7 +98,7 @@ type: user | feedback | project | reference
 MEMORY.md 是每次会话开头会加载的索引,一条记忆一行,不加 frontmatter,不要把记忆正文写进去。
 
 写之前先看有没有已有文件覆盖同一件事,有就更新它而不是新建;发现某条记忆是错的就删掉。
-不要记:仓库里已经有的(代码结构、过去的修复、git 历史、DAO.md 内容)、只对本次对话有用的。
+不要记:仓库里已经有的(代码结构、过去的修复、git 历史、ANVIL.md 内容)、只对本次对话有用的。
 用户要你记这类东西时,问清楚其中非显然的部分是什么,记那部分。
 
 ## 记忆索引
@@ -136,7 +136,7 @@ MEMORY.md 是每次会话开头会加载的索引,一条记忆一行,不加 fron
 
 ### 旧数据
 
-用户要求旧记忆直接删除:`~/.dao/memory/`、`~/.dao/knowledge/`、本仓库 `.dao/memory/`、各 `.dao/agents/memory/`。实现时手动删本机这些目录,**代码里不写自动清理逻辑**;其他机器上的旧目录留着无害(新代码不再读)。
+用户要求旧记忆直接删除:`~/.anvil/memory/`、`~/.anvil/knowledge/`、本仓库 `.anvil/memory/`、各 `.anvil/agents/memory/`。实现时手动删本机这些目录,**代码里不写自动清理逻辑**;其他机器上的旧目录留着无害(新代码不再读)。
 
 ## 留给实现者的
 
@@ -148,7 +148,7 @@ MEMORY.md 是每次会话开头会加载的索引,一条记忆一行,不加 fron
 ## 实现者自定、请用户读时核对的几处
 
 - slug 规则照 CC(`/` → `-`);根取 **git 根**(同 CC,子目录/worktree 共用一份记忆),不在 git 仓库里则退回 `workspaceRoot`。
-- 记忆目录的**读**同样免审批:在 `approveExternalRead` 层加白名单(仿 `daoSkillDirs`),交互与 headless 都放行——否则"按需读正文"和"Write/Edit 前必须先 Read"都会卡住。写放行在 `permissions/engine.ts` 层做,需要给 `DecideParams` 带上记忆目录路径。
+- 记忆目录的**读**同样免审批:在 `approveExternalRead` 层加白名单(仿 `anvilSkillDirs`),交互与 headless 都放行——否则"按需读正文"和"Write/Edit 前必须先 Read"都会卡住。写放行在 `permissions/engine.ts` 层做,需要给 `DecideParams` 带上记忆目录路径。
 - fork 子代理继续原样复用父系统提示(含记忆段,保缓存共享);非 fork 子代理不注入记忆索引。记忆目录读写放行对所有代理一致,不处理并发写 MEMORY.md。
 - 索引读取时机:每次构建系统提示时读(新进程启动、`--continue`/resume 都会重读);上下文压缩不重读,沿用会话快照。
 - 索引注入封顶 200 行。

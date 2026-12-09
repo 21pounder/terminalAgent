@@ -292,7 +292,7 @@ describe("runTurn", () => {
   });
 
   it("过载/超时类(非限流):主模型原地重试一次(不换备用模型),重试成功就正常继续", async () => {
-    process.env.DAO_HARD_RETRY_DELAY_MS = "1"; // 测试里不等真实退避时间(0会被||1000兜底,故用1ms)
+    process.env.ANVIL_HARD_RETRY_DELAY_MS = "1"; // 测试里不等真实退避时间(0会被||1000兜底,故用1ms)
     const s = new Session("SYS", "deepseek-v4-pro");
     s.addUser("hi");
     let call = 0;
@@ -316,7 +316,7 @@ describe("runTurn", () => {
       executeToolCalls: async () => [],
       write: () => {},
     });
-    delete process.env.DAO_HARD_RETRY_DELAY_MS;
+    delete process.env.ANVIL_HARD_RETRY_DELAY_MS;
     expect(call).toBe(2);
     expect(modelsUsed).toEqual(["deepseek-v4-pro", "deepseek-v4-pro"]); // 全程主模型,不换备用
     expect(s.messages).toEqual([
@@ -327,7 +327,7 @@ describe("runTurn", () => {
   });
 
   it("过载/超时类(非限流):重试一次仍失败 → 不抛异常崩会话,优雅收尾并保留上下文(headless)", async () => {
-    process.env.DAO_HARD_RETRY_DELAY_MS = "1";
+    process.env.ANVIL_HARD_RETRY_DELAY_MS = "1";
     const s = new Session("SYS", "deepseek-v4-pro");
     s.addUser("hi");
     let call = 0;
@@ -344,7 +344,7 @@ describe("runTurn", () => {
       executeToolCalls: async () => [],
       write: () => {},
     });
-    delete process.env.DAO_HARD_RETRY_DELAY_MS;
+    delete process.env.ANVIL_HARD_RETRY_DELAY_MS;
     expect(call).toBe(2); // 首次 + 重试一次,不再继续
     expect(outcome).toMatchObject({ kind: "failed", error: expect.objectContaining({ message: expect.stringContaining("重试一次仍未恢复") }) });
     // 历史原样保留,不伪造一条 assistant 说明(模型下一轮会误以为是自己说的)
@@ -352,7 +352,7 @@ describe("runTurn", () => {
   });
 
   it("过载/超时类(非限流):重试一次仍失败(交互场景)→ 优雅收尾的文案提示可以重新发消息继续", async () => {
-    process.env.DAO_HARD_RETRY_DELAY_MS = "1";
+    process.env.ANVIL_HARD_RETRY_DELAY_MS = "1";
     const s = new Session("SYS", "deepseek-v4-pro");
     s.addUser("hi");
     const streamChatMock = (() => (async function* (): AsyncGenerator<StreamDelta, AssistantMessage> {
@@ -367,13 +367,13 @@ describe("runTurn", () => {
       executeToolCalls: async () => [],
       write: (x) => out.push(x),
     });
-    delete process.env.DAO_HARD_RETRY_DELAY_MS;
+    delete process.env.ANVIL_HARD_RETRY_DELAY_MS;
     expect(askChoiceCalled).toBe(false); // 不再弹菜单问用户,直接自动重试一次后收尾
     expect(out.join("")).toContain("可稍后重新发送消息继续");
   });
 
   it("限流(429):不换模型,原样等待重试", async () => {
-    process.env.DAO_RATE_LIMIT_WAIT_MS = "1"; // 测试里不等真实退避
+    process.env.ANVIL_RATE_LIMIT_WAIT_MS = "1"; // 测试里不等真实退避
     const s = new Session("SYS", "deepseek-v4-pro");
     s.addUser("hi");
     let call = 0;
@@ -398,7 +398,7 @@ describe("runTurn", () => {
       executeToolCalls: async () => [],
       write: () => {},
     });
-    delete process.env.DAO_RATE_LIMIT_WAIT_MS;
+    delete process.env.ANVIL_RATE_LIMIT_WAIT_MS;
     expect(call).toBe(2);
     expect(modelsUsed).toEqual(["deepseek-v4-pro", "deepseek-v4-pro"]); // 全程主模型,没换成 flash
     expect(s.messages.at(-1)).toEqual({ role: "assistant", content: "限流解除后成功" });
@@ -896,7 +896,7 @@ describe("runTurn", () => {
 describe("sanitizeHistoryForResume", () => {
   it("清洗续写时从磁盘加载的历史里,半截/非法 JSON 的 tool_call", () => {
     // 根因(真实撞见:20260717-143212-b8wt):一个跑着旧代码(无清洗逻辑)、迟迟没重启的
-    // 进程把这类坏消息存进了 state.json;之后用修复后的新版 dao 续写,原样加载回来又会
+    // 进程把这类坏消息存进了 state.json;之后用修复后的新版 anvil 续写,原样加载回来又会
     // 撞上同一个 400 Invalid request body——sanitizeForHistory 只清洗"本进程新生成"的
     // 消息,不覆盖"续写时加载进来的旧历史",所以续写路径需要单独再过一遍。
     const badToolCall = { id: "c0", type: "function" as const, function: { name: "Write", arguments: '{"content": "半截没写完' } };

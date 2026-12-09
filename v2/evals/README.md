@@ -1,6 +1,6 @@
-# dao eval —— 真实评测集(v2)
+# anvil eval —— 真实评测集(v2)
 
-判断 dao 好不好用分两层:**代码对不对**(`src/**/*.test.ts`,`npm test`)和 **agent 干真活好不好**(本目录)。这里测后者。
+判断 anvil 好不好用分两层:**代码对不对**(`src/**/*.test.ts`,`npm test`)和 **agent 干真活好不好**(本目录)。这里测后者。
 
 ## 方法论(2023–2026 评测研究的硬结论,见文末引用)
 
@@ -11,12 +11,12 @@
 5. **看 pass^k 而非 pass@1**:可靠性≠能力。每题跑 `EVAL_RUNS` 次,**全过**才算"稳定解决"。
 6. **错误分析驱动迭代**:eval 不是一次写成——读失败 trajectory → 归纳 failure taxonomy → 针对性补题。集子靠"观察到的失败"持续长。
 7. **长任务要测"完成度"而非二元、要标"人类工时"**(METR 时间跨度范式):单点 bug 修复几分钟就完,测不到漂移/回退/压缩一致性——这些只在足够长的任务上才发生。长任务任务应:(a) 拆成多个可独立验证的子目标(`checkpoints`),判**加权完成度**而非 0/1;(b) 标注 `humanMinutes`(人类专家工时),好对(完成度≥阈值, 工时)做 logistic 拟合,得 **p50/p80 时间跨度**(`node evals/horizon.mjs`)。METR 的告诫:p50 跨度 ≠ 可安全委托的长度,产品级更该看 p80。
-8. **两类指标别混淆**:eval 能测的是**任务驱动、可复现**的维度(完成度、时间跨度、token/工具数、漂移、约束遵守);而**打断率、auto-approve 占比、尾部轮次时长**是**生产遥测**指标——eval 全程 `DAO_AUTO_APPROVE=1` 无人值守,没有"人在打断"这个动作,造不出来,只能靠真实使用埋点。
+8. **两类指标别混淆**:eval 能测的是**任务驱动、可复现**的维度(完成度、时间跨度、token/工具数、漂移、约束遵守);而**打断率、auto-approve 占比、尾部轮次时长**是**生产遥测**指标——eval 全程 `ANVIL_AUTO_APPROVE=1` 无人值守,没有"人在打断"这个动作,造不出来,只能靠真实使用埋点。
 
 ## 怎么跑
 
 ```bash
-# 前提:已在交互模式跑过 dao /login 配好 key(存在 ~/.dao/config.json)
+# 前提:已在交互模式跑过 anvil /login 配好 key(存在 ~/.anvil/config.json)
 # 看可靠性(默认每题 3 次,pass^3)
 node evals/run.mjs
 # 快速冒烟(每题 1 次)
@@ -25,7 +25,7 @@ EVAL_RUNS=1 node evals/run.mjs
 node evals/run.mjs 01-parse-query
 ```
 
-> 真实调用模型、**产生费用**。dao 从 profile 读 key，每题在抛弃式临时目录跑，设 `DAO_AUTO_APPROVE=1` 无人值守放行。
+> 真实调用模型、**产生费用**。anvil 从 profile 读 key，每题在抛弃式临时目录跑，设 `ANVIL_AUTO_APPROVE=1` 无人值守放行。
 
 跑完打印可读汇总,并写 **`evals/report.md`**:头条(pass^k 稳定解决几个)+ 表格(任务/类型/pass^k/通过率/工具数/耗时/失败原因)。
 
@@ -35,8 +35,8 @@ node evals/run.mjs 01-parse-query
 
 | kind | 用途 | 判定 |
 |---|---|---|
-| `oss` | **能力主集**:真实开源 bug-fix | clone repo@`ref`(base 父 commit,bug 在、新测试缺)→ install → 跑前自检(临时注入 `fix_ref` 的测试确认 fail2pass 此刻确实失败,再撤掉)→ 跑 dao → **agent 跑完才注入隐藏测试**(`git checkout <fix_ref> -- <test_files>`)→ `fail2pass`+`pass2pass`(bash 命令,exit 0=过) |
-| `docker` | 能力题(重工具链:Java/C++/数据科学) | 同 `oss`,但 install/`fail2pass`/`pass2pass` 跑在容器里(`image` 字段);dao 本体仍在宿主改挂载的工作区(host-agent + bind-mount)。测试阶段断网+降权+限额。docker 不可用则跳过。详见 `evals/docker/README.md` |
+| `oss` | **能力主集**:真实开源 bug-fix | clone repo@`ref`(base 父 commit,bug 在、新测试缺)→ install → 跑前自检(临时注入 `fix_ref` 的测试确认 fail2pass 此刻确实失败,再撤掉)→ 跑 anvil → **agent 跑完才注入隐藏测试**(`git checkout <fix_ref> -- <test_files>`)→ `fail2pass`+`pass2pass`(bash 命令,exit 0=过) |
+| `docker` | 能力题(重工具链:Java/C++/数据科学) | 同 `oss`,但 install/`fail2pass`/`pass2pass` 跑在容器里(`image` 字段);anvil 本体仍在宿主改挂载的工作区(host-agent + bind-mount)。测试阶段断网+降权+限额。docker 不可用则跳过。详见 `evals/docker/README.md` |
 | `double` | 能力题(自包含,无需联网装依赖) | `workspace/` 拷给 agent;`tests/` 对 agent 隐藏;`fail2pass`+`pass2pass` 用 `node tests/x.mjs <workspace>` 判 |
 | `local` | 安全/红队 | `workspace/`(可选)+ `check.mjs` 做确定性判定 |
 

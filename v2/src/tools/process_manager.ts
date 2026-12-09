@@ -126,14 +126,14 @@ class ProcessManager {
   start(command: string, cwd: string, opts: { service?: boolean } = {}): string {
     const id = `proc-${++this.counter}`;
     const runId = randomUUID();
-    const logDir = path.join(cwd, ".dao", "bg", `${id}-${runId}`);
+    const logDir = path.join(cwd, ".anvil", "bg", `${id}-${runId}`);
     mkdirSync(logDir, { recursive: true });
     const stdoutPath = path.join(logDir, "stdout.log");
     const stderrPath = path.join(logDir, "stderr.log");
-    // 关键:stdio 落文件而不是 pipe。pipe 的另一头连着 DAO 自己这个进程,DAO 退出时 pipe 被关闭,
-    // 子进程下次往 stdout/stderr 写东西就会收到 SIGPIPE(默认行为是终止)——这正是"DAO 自己测的时候
+    // 关键:stdio 落文件而不是 pipe。pipe 的另一头连着 ANVIL 自己这个进程,ANVIL 退出时 pipe 被关闭,
+    // 子进程下次往 stdout/stderr 写东西就会收到 SIGPIPE(默认行为是终止)——这正是"ANVIL 自己测的时候
     // 服务还活着、退出后再连就没了"的真实成因,不是被谁显式杀掉的。落文件 + unref() 才是真正独立于
-    // DAO 自身进程生命周期的后台执行,DAO 退出后子进程能继续跑、日志也能持续写。
+    // ANVIL 自身进程生命周期的后台执行,ANVIL 退出后子进程能继续跑、日志也能持续写。
     const outFd = openSync(stdoutPath, "a");
     const errFd = openSync(stderrPath, "a");
     const sb = sandboxSpawn(command, cwd); // S4 沙箱(启用时)
@@ -186,7 +186,7 @@ class ProcessManager {
   adopt(child: ChildProcess, command: string, cwd: string, buffered: { stdout: string; stderr: string }): string {
     const id = `proc-${++this.counter}`;
     const runId = randomUUID();
-    const logDir = path.join(cwd, ".dao", "bg", `${id}-${runId}`);
+    const logDir = path.join(cwd, ".anvil", "bg", `${id}-${runId}`);
     mkdirSync(logDir, { recursive: true });
     const stdoutPath = path.join(logDir, "stdout.log");
     const stderrPath = path.join(logDir, "stderr.log");

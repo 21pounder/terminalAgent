@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 让 DAO CODE 把每次 API 调用的前缀缓存表现常驻、静默地写进每会话一份的独立 `cache.jsonl`(覆盖主会话/子 agent/fork/后台/三个工具调用,全树汇入根会话同一文件),并提供 `/cache [id]` 命令做事后审计,定位缓存掉的根因。
+**Goal:** 让 ANVIL 把每次 API 调用的前缀缓存表现常驻、静默地写进每会话一份的独立 `cache.jsonl`(覆盖主会话/子 agent/fork/后台/三个工具调用,全树汇入根会话同一文件),并提供 `/cache [id]` 命令做事后审计,定位缓存掉的根因。
 
 **Architecture:** 一个自包含的审计 sink 模块(`cache_audit.ts`)负责算四维指纹/变更/delta 并 append 落盘;`runTurn`/`runSubagent` 通过可选依赖注入接收同一个根 sink;`index.ts` 在会话启动时创建根 sink 并注入各调用点;`/cache` 命令离线读 `cache.jsonl` 渲染。
 
@@ -84,9 +84,9 @@ describe("cache_audit sink", () => {
     expect(ev[2]!.changed).toEqual([]); // main 的 sys 没变,不受中间 sub 的 SUB 影响
   });
 
-  it("DAO_CACHE_AUDIT=0 produces a no-op sink (no file written)", () => {
+  it("ANVIL_CACHE_AUDIT=0 produces a no-op sink (no file written)", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "ca-"));
-    const sink = createCacheAuditSink(dir, { DAO_CACHE_AUDIT: "0" });
+    const sink = createCacheAuditSink(dir, { ANVIL_CACHE_AUDIT: "0" });
     sink.record({ agent: "main", depth: 0, turn: 0, model: "pro", usage: usage(1000, 900), sys: "S", tools: "T", tail: "" });
     expect(existsSync(path.join(dir, "cache.jsonl"))).toBe(false);
   });
@@ -156,9 +156,9 @@ export function divergence(a: string, b: string): { firstDiffAt: number; sample:
 
 const NOOP: CacheAuditSink = { record() {} };
 
-// 每会话一个 sink。DAO_CACHE_AUDIT=0 → 零成本 no-op。落盘:<sessionDir>/cache.jsonl。
+// 每会话一个 sink。ANVIL_CACHE_AUDIT=0 → 零成本 no-op。落盘:<sessionDir>/cache.jsonl。
 export function createCacheAuditSink(sessionDir: string, env: NodeJS.ProcessEnv = process.env): CacheAuditSink {
-  if (env.DAO_CACHE_AUDIT === "0") return NOOP;
+  if (env.ANVIL_CACHE_AUDIT === "0") return NOOP;
   const file = path.join(sessionDir, "cache.jsonl");
   try { mkdirSync(sessionDir, { recursive: true }); } catch { /* 目录已存在/不可建,落盘时再兜底 */ }
   // 按 agentKey 记上一条四维原始内容,算 changed/delta。子 agent 各自一桶,互不污染。
@@ -472,8 +472,8 @@ classifier(`index.ts:458` 的 onUsage)改为:
 
 ```ts
       onUsage: (u) => {
-        session.addUsage(u, process.env.DAO_CLASSIFIER_MODEL || "deepseek-v4-flash");
-        cacheSink.record({ agent: "classifier", depth: 0, turn: 0, model: process.env.DAO_CLASSIFIER_MODEL || "deepseek-v4-flash", usage: u, sys: "", tools: "", tail: "" });
+        session.addUsage(u, process.env.ANVIL_CLASSIFIER_MODEL || "deepseek-v4-flash");
+        cacheSink.record({ agent: "classifier", depth: 0, turn: 0, model: process.env.ANVIL_CLASSIFIER_MODEL || "deepseek-v4-flash", usage: u, sys: "", tools: "", tail: "" });
       },
 ```
 
@@ -481,8 +481,8 @@ summary(`index.ts:693` 的 onUsage)改为:
 
 ```ts
       onUsage: (u) => {
-        session.addUsage(u, process.env.DAO_SUMMARY_MODEL || FLASH_MODEL);
-        cacheSink.record({ agent: "summary", depth: 0, turn: 0, model: process.env.DAO_SUMMARY_MODEL || FLASH_MODEL, usage: u, sys: "", tools: "", tail: "" });
+        session.addUsage(u, process.env.ANVIL_SUMMARY_MODEL || FLASH_MODEL);
+        cacheSink.record({ agent: "summary", depth: 0, turn: 0, model: process.env.ANVIL_SUMMARY_MODEL || FLASH_MODEL, usage: u, sys: "", tools: "", tail: "" });
       },
 ```
 
@@ -543,10 +543,10 @@ git commit -m "feat(cache-audit): 会话启动建根 sink,注入主循环/三工
             const file = path.join(dir, "cache.jsonl");
             let raw: string;
             try { raw = readFileSync(file, "utf8"); }
-            catch { return { handled: true, output: `无缓存审计数据:${file}\n(常驻静默记录;若设了 DAO_CACHE_AUDIT=0 则未记录)` }; }
+            catch { return { handled: true, output: `无缓存审计数据:${file}\n(常驻静默记录;若设了 ANVIL_CACHE_AUDIT=0 则未记录)` }; }
             const evs = raw.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown> & { ts: number });
             if (evs.length === 0) return { handled: true, output: `缓存审计为空:${file}` };
-            const TTL_MS = Number(process.env.DAO_CACHE_TTL_MS) || 5 * 60 * 1000;
+            const TTL_MS = Number(process.env.ANVIL_CACHE_TTL_MS) || 5 * 60 * 1000;
             const rows: string[] = [];
             let prevTs = 0;
             for (const e of evs) {
@@ -661,7 +661,7 @@ git commit -m "test(cache-audit): 主+子代理写入同一根 cache.jsonl 的�
 - 独立 `cache.jsonl` 落会话目录 → Task 1(文件名/路径)+ Task 4(`store.dir`)。✅
 - 全树单流汇聚(主+子+fork+后台+三工具调用)→ Task 4 各注入点;后台经 `runSubagent` 自动带。✅
 - 每条记录四维指纹+delta+ts+树身份 → Task 1 schema。✅
-- 常驻静默写 + `DAO_CACHE_AUDIT=0` 开关 → Task 1 `NOOP`。✅
+- 常驻静默写 + `ANVIL_CACHE_AUDIT=0` 开关 → Task 1 `NOOP`。✅
 - `/cache [id]` 分析、默认当前会话、打印 id+路径、破缓存维度、TTL 判定 → Task 5。✅
 - 定位根因(真破缓存 vs TTL)→ Task 5 渲染 + delta 字段。✅
 - fork 验证前提(父子同文件、指纹可比)→ Task 3/4 + Task 6 集成测试。✅

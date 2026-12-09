@@ -85,7 +85,7 @@ evals/memory/
   - `memoryQualityRubric(memory)` → 给单条抽出记忆打质量分:`{ durable:0-1, typeScopeCorrect:0-1, notCatalogDump:0-1, actionable:0-1, why }`。
   - `relevanceRubric(context.task, memory)` → 判「这条记忆对该语境是否真相关」`{ relevant: boolean, why }`(召回 B 轨用)。
 - **非确定性处理**:`judge` 调用方跑 K 次(默认 K=3,`EVAL_JUDGE_K` 可调),`metrics.mjs` 取**中位**做主指标 + 报告**方差/分歧率**;判 boolean 的取**多数票**。
-- 鉴权:经 `lib/creds.mjs` → `resolveCredential` 拿 profile key,和现有 evals 一致;无凭证则明确报错提示先 `dao /login`。
+- 鉴权:经 `lib/creds.mjs` → `resolveCredential` 拿 profile key,和现有 evals 一致;无凭证则明确报错提示先 `anvil /login`。
 
 ### 3. 指标 `lib/metrics.mjs`(纯函数,单测)
 
@@ -121,7 +121,7 @@ evals/memory/
 ### 6. 跑批入口 `run.mjs` + 报告
 
 - `node evals/memory/run.mjs extract` / `recall` / 无参=两者。
-- `--local`:不读 `fixtures/`,改读配置指向的本地真实 session(`~/DaoProject/*/.dao/sessions/*/events.jsonl` + 对应 `.dao/memory`),做更丰富诊断(本地真实数据不进仓)。
+- `--local`:不读 `fixtures/`,改读配置指向的本地真实 session(`~/anvil-projects/*/.anvil/sessions/*/events.jsonl` + 对应 `.anvil/memory`),做更丰富诊断(本地真实数据不进仓)。
 - 环境:`EVAL_JUDGE_K`(默认 3)、`DEEPSEEK_MODEL`(默认 deepseek-v4-pro)、`EVAL_MEMORY_TIMEOUT_MS`。
 - 报告 `report.md`:逐 case + 汇总;每个软指标带「中位 (±方差) / K 次」;A 轨 PASS/FAIL 闸;B 轨缺口数值。`runs/<ts>/` 存原始抽取 JSON + 每次 judge 的 rationale,便于人工复核「分数是不是公道」。
 

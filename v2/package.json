@@ -2,7 +2,7 @@
   "name": "anvil",
   "version": "2.0.0",
   "description": "Anvil — a terminal coding agent for reading, editing, and verifying code",
-  "author": "tigicion",
+  "author": "21pounder",
   "type": "module",
   "publishConfig": {
     "access": "public"
@@ -29,7 +29,6 @@
     "bundle:install": "npm run bundle && cp anvil \"$HOME/.local/bin/anvil\" && codesign --force --sign - \"$HOME/.local/bin/anvil\" && echo \"已安装 → $HOME/.local/bin/anvil\"",
     "start": "node dist/index.js",
     "preview:welcome": "tsx scripts/preview-welcome.ts",
-    "preview:taiji": "tsx scripts/preview-taiji.ts",
     "preview:ink": "tsx scripts/welcome-ink.tsx",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -53,10 +52,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tigicion/dao-code.git"
+    "url": "git+https://github.com/21pounder/terminalAgent.git",
+    "directory": "v2"
   },
-  "homepage": "https://github.com/tigicion/dao-code#readme",
-  "bugs": "https://github.com/tigicion/dao-code/issues",
+  "homepage": "https://github.com/21pounder/terminalAgent/tree/v2/v2#readme",
+  "bugs": "https://github.com/21pounder/terminalAgent/issues",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "cli-highlight": "^2.1.11",

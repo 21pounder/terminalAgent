@@ -76,7 +76,7 @@ export interface TurnDeps {
   write: (s: string) => void;
   // 渲染事件汇:省略则用 plainEvents(write)(eval/子代理/非 TTY);Ink 路径传自己的适配器。
   events?: TurnEvents;
-  // reasoning effort 覆盖(子代理 agentDef.effort);省略则用 DAO_REASONING_EFFORT,默认 max。
+  // reasoning effort 覆盖(子代理 agentDef.effort);省略则用 ANVIL_REASONING_EFFORT,默认 max。
   reasoningEffort?: string;
   // 取消信号(ESC/超时):透传给 streamChat 与工具 ctx。
   signal?: AbortSignal;
@@ -204,14 +204,14 @@ async function request(tc: TurnCtx, tools: ApiTools, turn: number, opts: Request
             events.notice(`\n[切换到账号「${account.name}」失败(账号不存在或凭据解析失败),仍在原账号]\n`);
           }
           if (!choice.startsWith("等待")) throw abortErr();
-        } else if (rateLimitRetries >= envNum("DAO_RATE_LIMIT_MAX_RETRIES", 5)) {
+        } else if (rateLimitRetries >= envNum("ANVIL_RATE_LIMIT_MAX_RETRIES", 5)) {
           throw abortErr();
         }
         rateLimitRetries++;
-        const waitMs = Math.min(envNum("DAO_RATE_LIMIT_WAIT_MS", 5000) * rateLimitRetries, 30000);
+        const waitMs = Math.min(envNum("ANVIL_RATE_LIMIT_WAIT_MS", 5000) * rateLimitRetries, 30000);
         events.notice(deps.ctx.askChoice
           ? `\n[等待 ${Math.round(waitMs / 1000)}s 后重试(仍用当前模型)…]\n`
-          : `\n[限流,等待 ${Math.round(waitMs / 1000)}s 后重试(第 ${rateLimitRetries}/${envNum("DAO_RATE_LIMIT_MAX_RETRIES", 5)} 次)…]\n`);
+          : `\n[限流,等待 ${Math.round(waitMs / 1000)}s 后重试(第 ${rateLimitRetries}/${envNum("ANVIL_RATE_LIMIT_MAX_RETRIES", 5)} 次)…]\n`);
         await sleep(waitMs);
         continue;
       }
@@ -221,7 +221,7 @@ async function request(tc: TurnCtx, tools: ApiTools, turn: number, opts: Request
         if (transientRetried) throw new ModelUnavailable(msg);
         transientRetried = true;
         events.notice(`\n[请求失败(疑似过载/超时/网络问题),重试一次…]\n`);
-        await sleep(envNum("DAO_HARD_RETRY_DELAY_MS", 1000));
+        await sleep(envNum("ANVIL_HARD_RETRY_DELAY_MS", 1000));
         continue;
       }
       throw e;
@@ -240,7 +240,7 @@ const CONVERGE_HINT =
 // 返回非空回复;"aborted" 表示用户取消;undefined 表示重试耗尽。
 async function recoverEmpty(tc: TurnCtx, tools: ApiTools, turn: number, first: Reply): Promise<AssistantMessage | "aborted" | undefined> {
   const { session, events, signal } = tc;
-  const maxRetries = envNum("DAO_EMPTY_MAX_RETRIES", 2);
+  const maxRetries = envNum("ANVIL_EMPTY_MAX_RETRIES", 2);
   let reply = first;
   let hinted = false;
   for (let i = 0; i < maxRetries; i++) {
@@ -251,7 +251,7 @@ async function recoverEmpty(tc: TurnCtx, tools: ApiTools, turn: number, first: R
     } else {
       events.notice("\n[思考耗尽输出预算,提示收敛后重试…]\n");
       if (!hinted) { session.messages.push({ role: "system", content: CONVERGE_HINT }); hinted = true; }
-      reply = await request(tc, tools, turn, { effort: "low", maxTokens: envNum("DAO_EMPTY_RETRY_MAX_TOKENS", 256000) });
+      reply = await request(tc, tools, turn, { effort: "low", maxTokens: envNum("ANVIL_EMPTY_RETRY_MAX_TOKENS", 256000) });
     }
     if (!isEmpty(reply.message)) return reply.message;
   }
@@ -317,7 +317,7 @@ export async function runTurn(deps: TurnDeps): Promise<TurnOutcome> {
 async function runTurnInner(deps: TurnDeps): Promise<TurnOutcome> {
   const { session, signal } = deps;
   const events = deps.events ?? plainEvents(deps.write);
-  const tc: TurnCtx = { deps, session, events, signal, effort: deps.reasoningEffort ?? process.env.DAO_REASONING_EFFORT ?? "max" };
+  const tc: TurnCtx = { deps, session, events, signal, effort: deps.reasoningEffort ?? process.env.ANVIL_REASONING_EFFORT ?? "max" };
   const interrupted: TurnOutcome = { kind: "interrupted", reason: "user" };
   // 原地更新长期持有的 ctx(工具可能对它赋值);signal 每回合按当前值覆盖。
   deps.ctx.sessionModel = session.model;

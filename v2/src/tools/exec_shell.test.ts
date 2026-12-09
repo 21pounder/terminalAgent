@@ -98,7 +98,7 @@ describe("Bash tool", () => {
     expect(out).toContain("[exit 0,");
   });
 
-  it("Bash 执行 sqlite 命令前不生成 .dao-backup", async () => {
+  it("Bash 执行 sqlite 命令前不生成 .anvil-backup", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "exec-shell-test-"));
     const main = path.join(dir, "main.db");
     writeFileSync(main, "content");

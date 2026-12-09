@@ -17,9 +17,9 @@ describe("perm_audit sink", () => {
     expect(read(dir)[0]).toMatchObject({ tool: "Write", cap: "write", mode: "auto", decision: "ask-approved", source: "human" });
   });
 
-  it("DAO_PERM_AUDIT=0 → no-op", () => {
+  it("ANVIL_PERM_AUDIT=0 → no-op", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "perm-a-"));
-    const s = createPermAuditSink(dir, () => "default", { DAO_PERM_AUDIT: "0" } as unknown as NodeJS.ProcessEnv);
+    const s = createPermAuditSink(dir, () => "default", { ANVIL_PERM_AUDIT: "0" } as unknown as NodeJS.ProcessEnv);
     s.decided("x", "read", "allow", "rule");
     expect(existsSync(path.join(dir, "perm-trace.jsonl"))).toBe(false);
   });

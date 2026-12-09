@@ -55,7 +55,7 @@ function mkCtx(over: Record<string, unknown> = {}) {
   } as any;
 }
 
-afterEach(() => { delete process.env.DAO_MAX_PARALLEL_AGENTS; });
+afterEach(() => { delete process.env.ANVIL_MAX_PARALLEL_AGENTS; });
 
 describe("Agent 工具(一律后台)", () => {
   it("一律后台:立即返回 agent id 与结束回合口径,runAgent 拿到后台任务的 abortController,完成后任务结算", async () => {
@@ -116,7 +116,7 @@ describe("Agent 工具(一律后台)", () => {
   });
 
   it("排队中的子代理被 cancel 后以 canceled 结算且从不调用 runAgent", async () => {
-    process.env.DAO_MAX_PARALLEL_AGENTS = "1";
+    process.env.ANVIL_MAX_PARALLEL_AGENTS = "1";
     const g = gatedRunAgent();
     const ctx = mkCtx({ runAgent: g.fn });
     await agentTool.handler({ description: "first", prompt: "p" }, ctx);

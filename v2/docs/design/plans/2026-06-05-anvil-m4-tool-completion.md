@@ -1,4 +1,4 @@
-# codeds M4 — 工具补全 实现计划
+# anvil M4 — 工具补全 实现计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -143,7 +143,7 @@ import { walkFiles } from "./walk.js";
 
 let root: string;
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "codeds-walk-"));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-walk-"));
   await fs.writeFile(path.join(root, "a.txt"), "x", "utf8");
   await fs.mkdir(path.join(root, "sub"));
   await fs.writeFile(path.join(root, "sub", "b.txt"), "y", "utf8");
@@ -181,7 +181,7 @@ describe("walkFiles", () => {
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
-const IGNORE = new Set(["node_modules", ".git", "dist", ".codeds"]);
+const IGNORE = new Set(["node_modules", ".git", "dist", ".anvil"]);
 
 // 递归列出 root 下的所有文件(跳过常见忽略目录),返回绝对路径与相对 root 的路径。
 export async function* walkFiles(
@@ -212,7 +212,7 @@ export async function* walkFiles(
 - [ ] **Step 10:** `npx tsc --noEmit` — clean。
 - [ ] **Step 11:** 提交
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git add src/tools/types.ts src/tools/glob.ts src/tools/glob.test.ts src/tools/walk.ts src/tools/walk.test.ts
 git commit -m "feat(tools): glob + walk primitives; ToolContext ask/fetchImpl"
 ```
@@ -238,7 +238,7 @@ function ctx() {
   return { workspaceRoot: root };
 }
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "codeds-grep-"));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-grep-"));
   await fs.writeFile(path.join(root, "a.ts"), "const foo = 1;\nconst bar = 2;\n", "utf8");
   await fs.writeFile(path.join(root, "b.md"), "foo appears here\n", "utf8");
 });
@@ -395,7 +395,7 @@ function ctx() {
   return { workspaceRoot: root };
 }
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "codeds-filesearch-"));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-filesearch-"));
   await fs.writeFile(path.join(root, "old.ts"), "x", "utf8");
   await fs.writeFile(path.join(root, "new.ts"), "y", "utf8");
   await fs.mkdir(path.join(root, "sub"));
@@ -1025,7 +1025,7 @@ import { stdinAsk } from "./tools/stdin_ask.js";
   `DEEPSEEK_API_KEY=x npm run dev` → 用法行,退出 1。
 - [ ] **Step 5:** 提交
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git add src/index.ts
 git commit -m "feat: register grep/file_search/ask_user/fetch_url/web_search/todo_write"
 ```

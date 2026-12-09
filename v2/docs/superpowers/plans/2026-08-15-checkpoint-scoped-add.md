@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 把"影子 git 快照"从"每回合无条件对整个工作区 `git add -A`"改成"只对 DAO 自己 Edit/Write 过的精确路径做增量抢救",消除 O(工作区大小) 的阻塞代价,同时保留 `/rewind` 的正确性(含 Bash/exec 改动的兜底保护)。
+**Goal:** 把"影子 git 快照"从"每回合无条件对整个工作区 `git add -A`"改成"只对 ANVIL 自己 Edit/Write 过的精确路径做增量抢救",消除 O(工作区大小) 的阻塞代价,同时保留 `/rewind` 的正确性(含 Bash/exec 改动的兜底保护)。
 
 **Architecture:** `Checkpointer` 从"一次性全树快照"改成"写前抢救原始内容(`captureOriginal`,精确路径,便宜)+ 回合边界封存(`snapshot`,只重新 add 已知路径,依然便宜)+ Bash/exec 兜底(`captureOriginalFull`,退化全量 `add -A`,仍受硬超时保护,但只在真的跑了 Bash/exec 时才触发,不再是每回合必付的代价)"三段式。执行链路上,`src/tools/execute.ts` 在真正派发工具之前,按 capability 调用对应的抢救方法;`src/index.ts` 把 `Checkpointer` 的方法接到 `ToolContext.checkpointTrack` 上。`snapshot()` 的三个调用点(`src/index.ts:1679/2016/2239`)签名不变,内部实现改变,调用方无感知。
 
@@ -117,7 +117,7 @@ export interface Checkpointer {
 4. 在 `createCheckpointer` 函数体里,`const MAX_MS = ...` 那行之后、`return {` 之前,加:
 
 ```ts
-  const everTouched = new Set<string>(); // DAO 自己碰过的路径(Edit/Write 精确路径 + captureOriginalFull 发现的路径)
+  const everTouched = new Set<string>(); // ANVIL 自己碰过的路径(Edit/Write 精确路径 + captureOriginalFull 发现的路径)
 ```
 
 5. 初始化流程(`if (!existsSync(gitDir)) { ... }` 块内,`writeFileSync(path.join(gitDir, "info", "exclude"), ...)` 之后)补一个空的初始提交,保证后面第一次 `captureOriginal` 调用时【总有一个提交可以 amend】:
@@ -181,7 +181,7 @@ git commit -m "feat(checkpoint): captureOriginal 精确路径抢救,snapshot 不
 
 **Interfaces:**
 - Consumes: Task 1 的 `everTouched`、`run()` helper、`HARD_TIMEOUT_MS`、`MAX_MS`。
-- Produces: `Checkpointer.captureOriginalFull(): void` —— Bash/exec 类调用之前调用,退化成 `git add -A`(硬超时保护,不变),把 `git diff --cached --name-only` 发现的路径并入 `everTouched`(这样以后这些文件被 `snapshot()` 精确重新 add,不用再走一次全量);超过 `MAX_MS` 或抛错(含超时被杀)则把 `tooSlow` 置位——之后 `captureOriginalFull` 直接跳过不再重试(注意:只影响 `captureOriginalFull` 这一个方法,`captureOriginal`/`snapshot` 不受影响,因为它们的开销只跟"DAO 碰过多少文件"成正比,跟工作区里躺着多少无关大文件无关)。`Checkpointer.consumeSlowNotice(): boolean` —— 取走并清空"是否发生过 tooSlow"的一次性标记,供上层给用户提示一次。
+- Produces: `Checkpointer.captureOriginalFull(): void` —— Bash/exec 类调用之前调用,退化成 `git add -A`(硬超时保护,不变),把 `git diff --cached --name-only` 发现的路径并入 `everTouched`(这样以后这些文件被 `snapshot()` 精确重新 add,不用再走一次全量);超过 `MAX_MS` 或抛错(含超时被杀)则把 `tooSlow` 置位——之后 `captureOriginalFull` 直接跳过不再重试(注意:只影响 `captureOriginalFull` 这一个方法,`captureOriginal`/`snapshot` 不受影响,因为它们的开销只跟"ANVIL 碰过多少文件"成正比,跟工作区里躺着多少无关大文件无关)。`Checkpointer.consumeSlowNotice(): boolean` —— 取走并清空"是否发生过 tooSlow"的一次性标记,供上层给用户提示一次。
 
 - [ ] **Step 1: 写失败测试——大工作区下 captureOriginalFull 硬超时保护 + tooSlow 后续跳过**
 
@@ -448,11 +448,11 @@ git commit -m "feat(tools): 派发 write/exec 工具前接入 checkpoint 写前�
 npm run bundle:install
 ```
 
-新开一个普通大小的 git 仓库目录,跑 `dao`,发一条会触发 Edit 的消息(比如"把 README 里的 xxx 改成 yyy"),确认:
+新开一个普通大小的 git 仓库目录,跑 `anvil`,发一条会触发 Edit 的消息(比如"把 README 里的 xxx 改成 yyy"),确认:
 1. 不再有明显的"发消息后卡几秒"的观感(以前哪怕是正常大小仓库,每回合也有一次全树 `add -A` 的隐性开销)。
 2. `/rewind` 能正常回退。
 
-再验证之前复现过的场景:在一个几十 GB、含未被 `EXCLUDES` 覆盖的大文件目录(或临时造一个:`mkdir /tmp/bigdir && dd if=/dev/zero of=/tmp/bigdir/big.bin bs=1m count=2000`,注意 `.bin` 在 `EXCLUDES` 里,换成 `dd ... of=/tmp/bigdir/big.rar` 之类不在排除列表里的后缀)里跑 `dao`,发一条只会触发 Edit(不触发 Bash)的消息,确认不再卡死——因为 `captureOriginal` 只抢救 Edit 涉及的那一个路径,不会去碰 `big.rar`。
+再验证之前复现过的场景:在一个几十 GB、含未被 `EXCLUDES` 覆盖的大文件目录(或临时造一个:`mkdir /tmp/bigdir && dd if=/dev/zero of=/tmp/bigdir/big.bin bs=1m count=2000`,注意 `.bin` 在 `EXCLUDES` 里,换成 `dd ... of=/tmp/bigdir/big.rar` 之类不在排除列表里的后缀)里跑 `anvil`,发一条只会触发 Edit(不触发 Bash)的消息,确认不再卡死——因为 `captureOriginal` 只抢救 Edit 涉及的那一个路径,不会去碰 `big.rar`。
 
 - [ ] **Step 4: Commit**
 
@@ -480,7 +480,7 @@ Expected: PASS。
 - [ ] **Step 3: 编译安装**
 
 Run: `npm run bundle:install`
-Expected: 输出 `已安装 → /Users/huaruoxu/.local/bin/dao`。
+Expected: 输出 `已安装 → ~/.local/bin/anvil`。
 
 - [ ] **Step 4: Commit(如果前面步骤有遗留的 fixup 改动)**
 
@@ -494,6 +494,6 @@ git commit -m "chore(checkpoint): 回归验证通过" # 仅在确实有改动时
 
 ## Self-Review Notes(写完后自查,供执行者参考,非必须逐条照做)
 
-- **Spec 覆盖**:精确路径抢救(Task 1)、Bash 兜底 + tooSlow 只影响兜底路径(Task 2)、钩子类型(Task 3)、执行链路接入(Task 4)、真实接线 + 用户可见提示(Task 5)、回归(Task 6)——覆盖了上一轮讨论里"用 DAO 自己的工具调用记录做精确路径,而不是全树 diff"的核心诉求。
+- **Spec 覆盖**:精确路径抢救(Task 1)、Bash 兜底 + tooSlow 只影响兜底路径(Task 2)、钩子类型(Task 3)、执行链路接入(Task 4)、真实接线 + 用户可见提示(Task 5)、回归(Task 6)——覆盖了上一轮讨论里"用 ANVIL 自己的工具调用记录做精确路径,而不是全树 diff"的核心诉求。
 - **已知限制,不在本计划范围内**:`captureOriginalFull` 本身在真的跑 Bash/exec 时仍是 O(工作区大小)、仍依赖硬超时兜底(不是"消灭"这个代价,是"不再无条件每回合都付")。如果未来还想优化 Bash 场景(比如按 cwd 限定 pathspec、或者用 `git status --porcelain` 配合已知目录白名单),需要另开一个计划,不在这次范围内。
 - **类型一致性**:`captureOriginal(paths: string[]): void` / `captureOriginalFull(): void` / `consumeSlowNotice(): boolean` 三个方法名和签名在 Task 1/2(`Checkpointer` 接口定义处)、Task 3(`ToolContext.checkpointTrack` 类型)、Task 4(`execute.ts` 调用处 + 测试里的 `vi.fn()` 断言)、Task 5(`index.ts` 接线)四处逐一核对过,命名和参数形状一致。

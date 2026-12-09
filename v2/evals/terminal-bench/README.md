@@ -1,11 +1,9 @@
 # Terminal-Bench 2.1 harness
 
-跑 DAO 在 Terminal-Bench 2.1(89 题,4 easy / 55 medium / 30 hard,`task_meta.json` 有完整
+跑 ANVIL 在 Terminal-Bench 2.1(89 题,4 easy / 55 medium / 30 hard,`task_meta.json` 有完整
 难度+类别标注)上的表现,以及基于它的**基准驱动自进化**(见下)。
 
 用 [Harbor](https://www.harborframework.com/)(Terminal-Bench 2.0/2.1 官方 harness 的现行框架)。
-`agent/dao_code_agent.py` 是 2026-07-08 用已废弃的原生 `terminal-bench` harness 跑的旧脚本,
-只留作历史记录(结果见 `runs/`),不再维护——现在统一用 `agent/harbor_dao_agent.py`。
 
 ## 当前进度
 
@@ -40,19 +38,19 @@ source evals/terminal-bench/venv/bin/activate
 pip install harbor
 
 # API key(从本机钥匙串取,不明文过手 —— 见下方"安全"一节)
-security find-generic-password -a dao/default -s dao-api-key -w \
+security find-generic-password -a anvil/default -s anvil-api-key -w \
   | (echo -n "DEEPSEEK_API_KEY=" && cat) > evals/terminal-bench/.env
 ```
 
 ## 换 provider(比如千帆 Coding Plan)
 
-`harbor_dao_agent.py` 的 `DaoAgent` 支持 `provider` 构造参数(默认 `deepseek`),经
+`harbor_anvil_agent.py` 的 `AnvilAgent` 支持 `provider` 构造参数(默认 `deepseek`),经
 `--ak provider=<名字>` 传入;对应的 key 变量名从脚本里的 `_API_KEY_ENV` 表查(千帆是
 `QIANFAN_API_KEY`),没列出的 provider 兜底 `<PROVIDER>_API_KEY`。`.env` 里加一行对应的
 key 即可,同一份 `.env` 文件可以同时放多个 provider 的 key(harbor 只会读用到的那个):
 
 ```bash
-security find-generic-password -a dao/<你的千帆 profile 名> -s dao-api-key -w \
+security find-generic-password -a anvil/<你的千帆 profile 名> -s anvil-api-key -w \
   | (echo -n "QIANFAN_API_KEY=" && cat) >> evals/terminal-bench/.env
 ```
 
@@ -64,7 +62,7 @@ cd evals/terminal-bench
 
 source venv/bin/activate
 harbor run -d terminal-bench/terminal-bench-2-1 \
-  --agent-import-path agent.harbor_dao_agent:DaoAgent \
+  --agent-import-path agent.harbor_anvil_agent:AnvilAgent \
   --ak provider=qianfan \           # 省略则默认 deepseek(向后兼容)
   --ak model=deepseek-v4-pro \      # 显式写出,不依赖 provider 的默认模型;视觉题改 kimi-k2.6
   --env-file .env \
@@ -80,7 +78,7 @@ harbor run -d terminal-bench/terminal-bench-2-1 \
 结果在 `jobs/<task-name>/<job-name>/`(2026-07-23 起按题分文件夹,一题一个顶层目录;此前
 批次是反过来的 `jobs/<job-name>/<task-name>/`,已归档到 `archive/pre-round-0723/`):
 `verifier/reward.txt`(0/1)、`verifier/test-stdout.txt`(pytest 完整输出)、`trial.log`
-(DAO 的调用记录)、**`agent/dao_stdout.txt` + `agent/dao_snapshot/.dao/`**(DAO 自己的完整
+(ANVIL 的调用记录)、**`agent/anvil_stdout.txt` + `agent/anvil_snapshot/.anvil/`**(ANVIL 自己的完整
 会话轨迹——含 reasoning_content、逐工具调用耗时/成败,复盘蒸馏步骤读这个)。
 
 ## 并发与内存分桶
@@ -103,16 +101,16 @@ python3 agent/batch_by_memory.py task1 task2 task3 ...
 
 `task_meta.json` 里每题的 `agent_timeout_sec` 大多是 900s(15 分钟),少数 1800/2400s——这是
 官方评测口径的一部分。**`--agent-timeout-multiplier` 恒为 1,不自行放大**:早期迭代阶段
-用过 4x(放宽到约 1 小时)方便观察 DAO 有没有在正确方向上推进,但放大倍数下跑出的通过/失败
+用过 4x(放宽到约 1 小时)方便观察 ANVIL 有没有在正确方向上推进,但放大倍数下跑出的通过/失败
 不代表官方口径的结果,不能拿来当"这题修复是否生效"的证据,现在统一用 1x 跑真实复测。
 
-**之前的坑**:老版本把 DAO 输出重定向到容器内 `/tmp/`,一旦真的触发超时,harbor 会强制取消
+**之前的坑**:老版本把 ANVIL 输出重定向到容器内 `/tmp/`,一旦真的触发超时,harbor 会强制取消
 调用协程,`/tmp/` 里的内容从来没机会被下载出来,导致超时案例完全没有诊断信息(是卡住了还是
-只是在正常推进但慢)。已修:`harbor_dao_agent.py` 现在把 DAO 输出直接写进 harbor 的
+只是在正常推进但慢)。已修:`harbor_anvil_agent.py` 现在把 ANVIL 输出直接写进 harbor 的
 `agent_dir`(harbor 在**超时路径也会下载**这个目录,见 `harbor/trial/trial.py` 的
 `AgentTimeoutError` except 分支),另起一个独立于主调用协程的**后台快照循环**每 20 秒把
-`.dao/` 复制进去——即便主调用被强制取消,快照循环作为容器内独立进程不受影响,超时那一刻前
-最多 20 秒的完整轨迹都能捞出来。下次真撞上超时,看 `dao_stdout.txt` 和 `dao_snapshot/.dao/sessions/*/`
+`.anvil/` 复制进去——即便主调用被强制取消,快照循环作为容器内独立进程不受影响,超时那一刻前
+最多 20 秒的完整轨迹都能捞出来。下次真撞上超时,看 `anvil_stdout.txt` 和 `anvil_snapshot/.anvil/sessions/*/`
 就知道它当时在干什么。
 
 ## 任务划分:`split.json`
@@ -137,18 +135,18 @@ python3 agent/batch_by_memory.py task1 task2 task3 ...
 
 ## 基准驱动自进化
 
-受 arXiv 2604.25850(Agentic Harness Engineering)启发,但按 DAO 的实际规模大幅缩水——
+受 arXiv 2604.25850(Agentic Harness Engineering)启发,但按 ANVIL 的实际规模大幅缩水——
 论文用 GPT-5.4 xhigh + E2B + 96 并发跑 32 小时,这里没有那个预算,保留的是它的三层可观测性
 **结构**,不是它的算力规模。**已落地为日常流程**(不再是纯设计文档),具体的选题/排查/
 验证/更新台账步骤见 `terminal-bench-iterate` + `terminal-bench-debug-evolve` 两份 skill,
 这里只记设计层面的三层结构和防过拟合原则,避免和 skill 重复维护同一份细节两处。
 
 三层:
-1. **组件可观测**:DAO 的 harness 组件本来就是文件(`src/tools/*.ts`、系统提示词、
-   `.dao/memory/*.md`、skill、hooks.json)——git 版本控制,天然满足。**DAO 现有 hooks 机制
+1. **组件可观测**:ANVIL 的 harness 组件本来就是文件(`src/tools/*.ts`、系统提示词、
+   `.anvil/memory/*.md`、skill、hooks.json)——git 版本控制,天然满足。**ANVIL 现有 hooks 机制
    可以充当"middleware"那一层,但要慎用**:hooks 是最容易写成"对着某道具体题的字符串特判"
    的一层,过拟合风险最高,门槛应该比工具实现/记忆层的改动更高(见下)。
-2. **经验可观测**:每题的 `agent/dao_stdout.txt` + `agent/dao_snapshot/.dao/sessions/*/state.json`
+2. **经验可观测**:每题的 `agent/anvil_stdout.txt` + `agent/anvil_snapshot/.anvil/sessions/*/state.json`
    (完整轨迹,含推理链)+ harbor 的 `verifier/test-stdout.txt`,人工/子代理逐题内省诊断,
    产出根因判断,按**失败模式归类**(不是按单题)累计进 `evolution-log.md`。
 3. **决策可观测**:每次改动前有预测(根因、改在哪层、预计修哪些题、可能连带弄坏哪些题),

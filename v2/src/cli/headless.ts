@@ -8,7 +8,7 @@ import type { Runtime } from "./runtime.js";
 import { t } from "../i18n/i18n.js";
 
 /** 读完 stdin(直到 EOF)作为一次性提示;首尾空白去掉,空输入返回 ""。
- *  stdin 是终端(如 `dao > log`)时先在 stderr 提示正在等输入,免得看起来卡住。 */
+ *  stdin 是终端(如 `anvil > log`)时先在 stderr 提示正在等输入,免得看起来卡住。 */
 export async function readStdinPrompt(input: NodeJS.ReadableStream & { isTTY?: boolean }, hint: (s: string) => void = (s) => process.stderr.write(s)): Promise<string> {
   if (input.isTTY) hint(`${t("headless.stdinTty")}\n`);
   let text = "";

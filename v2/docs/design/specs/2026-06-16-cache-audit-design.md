@@ -5,7 +5,7 @@
 
 ## 1. 目标与动机
 
-让 DAO CODE 把"前缀缓存命中"的逐次调用数据**常驻、静默地落盘**,使得:
+让 ANVIL 把"前缀缓存命中"的逐次调用数据**常驻、静默地落盘**,使得:
 
 > 给定一个 session id,审计人员(开发者或 Claude)读**一个文件**,就能复盘整棵 agent 树每一次 API 调用的缓存表现,定位缓存掉的**根因**(是哪个 agent、哪一轮、哪一维破的;还是 TTL 过期),并验证 fork 等缓存优化是否真生效。
 
@@ -21,9 +21,9 @@
 ## 2. 范围
 
 ### In scope
-- 一个**独立** `cache.jsonl`,每会话一份,落在会话目录 `(.dao/sessions/<id>/cache.jsonl)`。
+- 一个**独立** `cache.jsonl`,每会话一份,落在会话目录 `(.anvil/sessions/<id>/cache.jsonl)`。
 - 主会话、子 agent、fork agent、后台 agent、以及 classifier/summary/distill 三个工具调用——**全部**每次 API 调用追加一条审计记录,汇入**根会话的同一条流**。
-  - **路径范围**:审计绑定【持久化的交互式(TTY)会话】——即有 session id、可按 id 审计的会话。无状态的一次性调用(`dao "prompt"`、管道/CI/eval)不创建会话 store、无 session id,故【刻意不审计】(与其已有的"不蒸馏/不做检查点"一致)。
+  - **路径范围**:审计绑定【持久化的交互式(TTY)会话】——即有 session id、可按 id 审计的会话。无状态的一次性调用(`anvil "prompt"`、管道/CI/eval)不创建会话 store、无 session id,故【刻意不审计】(与其已有的"不蒸馏/不做检查点"一致)。
 - 每条记录含:四维前缀指纹哈希、变更维度的内容/diff(仅变化时记)、ts、token 明细(hit/miss/prompt/completion)、agent 树身份(main/sub/fork/bg/util + depth + subId + turn)。
 - 一个开发者命令 `/cache [id]` 触发分析渲染(默认审当前会话)。
 
@@ -38,7 +38,7 @@
 ### 3.1 数据落点
 
 ```
-.dao/sessions/<rootSessionId>/
+.anvil/sessions/<rootSessionId>/
   ├── events.jsonl     # 既有:完整对话真相流(不动)
   ├── state.json       # 既有:恢复快照(不动)
   ├── meta.json        # 既有
@@ -100,7 +100,7 @@ export interface CacheAuditSink {
 
 ### 3.4 常驻 vs 触发
 
-- **写**:常驻静默,默认开。环境变量 `DAO_CACHE_AUDIT=0` 可关闭(洁癖/极端隐私场景)。理由:免费(无 API、不破缓存),且缓存掉 TTL/时序相关、事后无法复现,触发式记录形同虚设。
+- **写**:常驻静默,默认开。环境变量 `ANVIL_CACHE_AUDIT=0` 可关闭(洁癖/极端隐私场景)。理由:免费(无 API、不破缓存),且缓存掉 TTL/时序相关、事后无法复现,触发式记录形同虚设。
 - **读/分析**:开发者按需。`/cache [id]` 命令渲染;或把 id/文件交给 Claude 离线审计。普通用户不接触。
 
 ### 3.5 `/cache` 命令
@@ -126,7 +126,7 @@ export interface CacheAuditSink {
 
 - **单测**:审计 sink 在指纹变化时产出正确 `changed`/`delta`;稳态不带 `delta`;TTL 间隔判定。
 - **集成**:跑一轮带子 agent 的会话,断言根 `cache.jsonl` 同时含 `main` 与 `sub` 记录、subId/depth 正确、父子写入同一文件。
-- **回归**:`DAO_CACHE_AUDIT=0` 时不产生 `cache.jsonl`,且不影响既有行为。
+- **回归**:`ANVIL_CACHE_AUDIT=0` 时不产生 `cache.jsonl`,且不影响既有行为。
 - **fork**:构造 fork,断言其首条记录的 `fp.sys/fp.tools` 与父最后一条一致(验证 fork 复用前缀的前提成立)。
 
 ## 6. 性能与代价(已确认)
@@ -143,7 +143,7 @@ export interface CacheAuditSink {
 | `src/session/log.ts` 或新文件 `src/session/cache_audit.ts` | 新增 `CacheAuditSink` / `CacheAuditEvent` 与 `createCacheAuditSink(sessionDir)` |
 | `src/agent/loop.ts` | `TurnDeps` 加可选 `auditSink` + agent 身份;`onUsage` 旁 `sink.record(...)` |
 | `src/agent/subagent.ts` | `SubagentDeps` 加 `auditSink` + 身份元信息,透传进 `runTurn` |
-| `src/index.ts` | 创建根 sink;主循环、三个工具调用、`runSubagent`/`runForkAgent`/`runBackgroundAgent` 注入同一根 sink;`DAO_CACHE_AUDIT` 开关 |
+| `src/index.ts` | 创建根 sink;主循环、三个工具调用、`runSubagent`/`runForkAgent`/`runBackgroundAgent` 注入同一根 sink;`ANVIL_CACHE_AUDIT` 开关 |
 | `src/commands/*` | 新增 `/cache [id]` 命令读 `cache.jsonl` 渲染 |
 | `*.test.ts` | 见第 5 节 |
 ```

@@ -1,4 +1,4 @@
-// 把一个 dao session 目录(state.json + cache/tool/perm/memory/skill trace jsonl)"物化"成
+// 把一个 anvil session 目录(state.json + cache/tool/perm/memory/skill trace jsonl)"物化"成
 // 可导航的、每条消息一个文件的目录结构——仿 AHE 论文 Agent Debugger 的输入形式:
 // 调试/演化角色不用一次性吞下整份 state.json,能先扫 index.md/turns.jsonl 定位可疑轮,
 // 再按需精确打开某一条 messages/*.md。
@@ -11,10 +11,10 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
-// 从一次性运行的临时工作区捞出 dao 产生的 session 目录(.dao/sessions/<id>/,应恰好一个,
+// 从一次性运行的临时工作区捞出 anvil 产生的 session 目录(.anvil/sessions/<id>/,应恰好一个,
 // 因为 tmp 每次全新)。run.mjs / adapter.mjs 共用,避免各写一份。
 export async function findSessionDir(tmp) {
-  const sessionsDir = path.join(tmp, ".dao", "sessions");
+  const sessionsDir = path.join(tmp, ".anvil", "sessions");
   let names;
   try { names = await fs.readdir(sessionsDir); } catch { return null; }
   if (!names.length) return null;

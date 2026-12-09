@@ -45,7 +45,7 @@ export interface StatusInfo {
   contextWindow: number; // 上下文窗口大小(tok)
   contextUsed: number; // 已用上下文(tok)
   version?: string; // Anvil 版本号(不带 v 前缀)
-  sessionId?: string; // 当前会话 id(.dao/sessions/<id>),便于对照 /audit、session 日志排查
+  sessionId?: string; // 当前会话 id(.anvil/sessions/<id>),便于对照 /audit、session 日志排查
 }
 
 export interface AppDeps {
@@ -70,7 +70,7 @@ export interface AppDeps {
   cycleMode?: () => string;
   // App 挂载后注册自己的审批/提问模态,供 index 的 gate 与 ctx.ask 委派。
   register: (ui: { approvalPrompt: ApprovalPrompt; askUser: (q: string) => Promise<string>; askChoice: (q: string, options: string[], multi?: boolean, meta?: import("../../tools/types.js").ChoiceMeta) => Promise<string> }) => void;
-  // 桌面通知(标题, 正文);省略则不通知。审批/提问弹窗展示时调用一次,让切走的用户知道 dao 在等确认。
+  // 桌面通知(标题, 正文);省略则不通知。审批/提问弹窗展示时调用一次,让切走的用户知道 anvil 在等确认。
   notify?: (title: string, message: string) => void;
   // 标签标题圆点:需要输入或回合完成时点亮,查看/输入后清除。
   tabAttention?: Pick<TabAttention, "mark" | "clear"> & Partial<Pick<TabAttention, "setTitle">>;

@@ -12,7 +12,7 @@ const bundled = [
 const disk = (name: string, extra: Partial<Skill> = {}): Skill => ({ name, description: `${name} 描述`, body: `${name} 正文`, dir: "/u", slug: name, ...extra });
 
 let file: string;
-beforeEach(() => { file = path.join(mkdtempSync(path.join(os.tmpdir(), "dao-reg-")), "skills-disabled.json"); });
+beforeEach(() => { file = path.join(mkdtempSync(path.join(os.tmpdir(), "anvil-reg-")), "skills-disabled.json"); });
 const mk = (d: Skill[] = []) => createSkillSwitches({ bundled, disk: d, disabledPath: file, sourceOf: () => "用户" });
 
 describe("createSkillSwitches", () => {

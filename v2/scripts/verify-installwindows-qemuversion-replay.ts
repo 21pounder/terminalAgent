@@ -14,7 +14,7 @@ const model = "deepseek-v4-pro";
 const provider = "qianfan";
 if (!apiKey) { console.error("需要 QIANFAN_API_KEY。"); process.exit(1); }
 
-const baseSystemPrompt = readFileSync("/private/tmp/claude-503/-Users-huaruoxu-ClaudeProject-dao-code/cfb093b3-1cab-42f9-999c-8cecebc3ea4d/scratchpad/iw_sysprompt_v2.txt", "utf-8");
+const baseSystemPrompt = readFileSync(`${process.env.ANVIL_REPLAY_INPUT_DIR ?? "evals/replay-inputs"}/iw_sysprompt_v2.txt`, "utf-8");
 
 const CANDIDATE_TEXT = `
 - When the task states that something is only known to work with a specific version of an external tool (a VM, emulator,

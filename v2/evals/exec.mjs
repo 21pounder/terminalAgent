@@ -23,7 +23,7 @@ function hookExit() {
 export function exec(cmd, args, { cwd, input, env, timeoutMs = 180000 } = {}) {
   hookExit();
   return new Promise((resolve) => {
-    // detached:子进程自成进程组。超时杀整组——只杀直接子进程(如 tsx 外壳)会留下孙进程(真正的 dao)
+    // detached:子进程自成进程组。超时杀整组——只杀直接子进程(如 tsx 外壳)会留下孙进程(真正的 anvil)
     // 成为孤儿继续跑并占着 stdout 管道,close 永不触发,评测挂死。
     const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, detached: true });
     live.add(child);

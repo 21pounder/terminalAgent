@@ -15,7 +15,7 @@ export const syntaxTheme: Theme = {
   quote: faint,
 };
 
-export type Semantic = "ink" | "jade" | "vermilion" | "dim" | "gold" | "panel" | "shadow";
+export type Semantic = "ink" | "accent" | "error" | "dim" | "emphasis" | "panel" | "shadow";
 
 type RGB = [number, number, number];
 interface ColorSpec { rgb: RGB; ansi256: number; ansi16: string } // ansi16:SGR 数字串如 "36"
@@ -24,19 +24,19 @@ interface ColorSpec { rgb: RGB; ansi256: number; ansi16: string } // ansi16:SGR 
 const PALETTES: Record<Background, Record<Semantic, ColorSpec>> = {
   dark: {
     ink:       { rgb: [224, 224, 224], ansi256: 254, ansi16: "37" },
-    jade:      { rgb: [250, 250, 250], ansi256: 255, ansi16: "97" },
-    vermilion: { rgb: [232, 232, 232], ansi256: 254, ansi16: "97" },
+    accent:      { rgb: [250, 250, 250], ansi256: 255, ansi16: "97" },
+    error: { rgb: [232, 232, 232], ansi256: 254, ansi16: "97" },
     dim:       { rgb: [155, 155, 155], ansi256: 247, ansi16: "90" },
-    gold:      { rgb: [198, 198, 198], ansi256: 251, ansi16: "37" },
+    emphasis:      { rgb: [198, 198, 198], ansi256: 251, ansi16: "37" },
     panel:     { rgb: [48, 48, 48], ansi256: 236, ansi16: "90" },
     shadow:    { rgb: [112, 112, 112], ansi256: 243, ansi16: "90" },
   },
   light: {
     ink:       { rgb: [31, 31, 31],    ansi256: 234, ansi16: "30" },
-    jade:      { rgb: [16, 16, 16],    ansi256: 233, ansi16: "30" },
-    vermilion: { rgb: [35, 35, 35],    ansi256: 235, ansi16: "30" },
+    accent:      { rgb: [16, 16, 16],    ansi256: 233, ansi16: "30" },
+    error: { rgb: [35, 35, 35],    ansi256: 235, ansi16: "30" },
     dim:       { rgb: [95, 95, 95],    ansi256: 240,  ansi16: "90" },
-    gold:      { rgb: [61, 61, 61],    ansi256: 237, ansi16: "30" },
+    emphasis:      { rgb: [61, 61, 61],    ansi256: 237, ansi16: "30" },
     panel:     { rgb: [232, 232, 232], ansi256: 254, ansi16: "37" },
     shadow:    { rgb: [138, 138, 138], ansi256: 245, ansi16: "90" },
   },

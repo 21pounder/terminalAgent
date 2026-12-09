@@ -1,6 +1,6 @@
 // 凭证档案(profile)数据模型:一个 profile = { provider + 凭证 + baseUrl + 默认 model }。
 // 多 key 切换 = 切 profile;多 provider = profile 带不同 provider;未来订阅 = 另一种凭证类型。
-// 不引入"用户(user)"概念——DAO 是本地 CLI,DeepSeek 无账号体系,user 等于给不存在的登录服务器建模。
+// 不引入"用户(user)"概念——ANVIL 是本地 CLI,DeepSeek 无账号体系,user 等于给不存在的登录服务器建模。
 
 export type Provider = "deepseek" | "openai" | "volcengine" | "qianfan" | "zhipu";
 
@@ -9,7 +9,7 @@ export interface Profile {
   baseUrl: string;
   model: string;
   key?: string; // 明文落盘时内联;存进钥匙串时改用 keyRef
-  keyRef?: string; // 如 "keychain:dao/work"
+  keyRef?: string; // 如 "keychain:anvil/work"
 }
 
 export interface ProfilesConfig {
@@ -112,7 +112,7 @@ export function supportsVision(model: string): boolean {
 
 /**
  * 用于初始化 CONTEXT_WINDOW 和 /model 切换时联动(用户手动 /context-window 或
- * DAO_CONTEXT_WINDOW 覆盖时,手动值优先,不随模型切换改变)。
+ * ANVIL_CONTEXT_WINDOW 覆盖时,手动值优先,不随模型切换改变)。
  */
 export function contextWindowFor(model: string): number {
   return modelInfo(model).contextWindow;

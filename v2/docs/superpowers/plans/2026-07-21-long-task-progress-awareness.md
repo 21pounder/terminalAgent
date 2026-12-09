@@ -6,7 +6,7 @@
 
 **Architecture:** 纯文本改动,不新增工具、不改执行器逻辑。3 个文件(system_prompt.ts / exec_shell.ts / agent.ts)、6 处文本改动 + 3 处现有文本微调。
 
-**Tech Stack:** TypeScript ESM, dao-code 项目
+**Tech Stack:** TypeScript ESM, anvil 项目
 
 ## Global Constraints
 
@@ -14,7 +14,7 @@
 - ES 模块导入必须加 `.js` 后缀(TS NodeNext 要求)
 - 系统 prompt 的 `BODY` / `BODY_EN` 是固定前缀,改动不能引入易变 token
 - 工具 description 字符串拼接风格:每行用 `"..." +` 拼接,末尾 `\n` 分段
-- 提交信息:Conventional Commits,`Co-Authored-By: Dao <noreply@dao-code>`
+- 提交信息:Conventional Commits
 
 ---
 
@@ -110,7 +110,7 @@ git commit -m "feat(prompt): 长耗时任务前置评估原则(中英文)
 - 发现异常趋势主动 KillShell/TaskStop 终止
 - 无进度反馈但可拆解的任务拆成小步骤分步执行
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -211,14 +211,14 @@ old_string:
           `结束本轮或去做别的事,结果到了自动回灌,不需要 sleep 等待。\n` +
           `如果你确实需要等待(如等端口可用、等容器启动),用 Bash 的 background 参数起后台命令,` +
           `完成后自动通知;需要中间输出用 BashOutput 查看进度。\n` +
-          `你刚才的命令等了 ${seconds} 秒--这段时间整个 dao 会话被完全阻塞,无法响应用户输入。`;
+          `你刚才的命令等了 ${seconds} 秒--这段时间整个 anvil 会话被完全阻塞,无法响应用户输入。`;
 
 new_string:
         return `不要用 sleep 阻塞等待。后台 shell(background=true)和后台子代理完成时会自动通知你--` +
           `结束本轮或去做别的事,结果到了自动回灌。\n` +
           `如果你确实需要等待(如等端口可用、等容器启动),用 Bash 的 background 参数起后台命令,` +
           `做完别的事后用 BashOutput 检查进度。\n` +
-          `你刚才的命令等了 ${seconds} 秒--这段时间整个 dao 会话被完全阻塞,无法响应用户输入。`;
+          `你刚才的命令等了 ${seconds} 秒--这段时间整个 anvil 会话被完全阻塞,无法响应用户输入。`;
 ```
 
 - [ ] **Step 3: 验证 typecheck + lint**
@@ -242,7 +242,7 @@ git commit -m "feat(bash): 长耗时命令策略引导 + background/sleep 消息
 - background 返回消息:去掉\"不需要轮询\"改为引导 checkpoint 式检查
 - sleep 拦截消息:去掉\"不需要 sleep 等待\"改为引导用 BashOutput 检查进度
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -317,7 +317,7 @@ Agent 工具 description 加「长耗时子任务策略」段(中英文):
 - 发现趋势偏离预期用 TaskStop 终止
 - 前台子代理耗时过长同理
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---

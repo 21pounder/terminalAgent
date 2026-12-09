@@ -128,15 +128,15 @@ describe("streamChat", () => {
     expect(sentBody.max_tokens).toBe(256);
   });
 
-  it("env DAO_MAX_OUTPUT_TOKENS 覆盖默认上限", async () => {
+  it("env ANVIL_MAX_OUTPUT_TOKENS 覆盖默认上限", async () => {
     let sentBody: any;
     const capturingFetch = (async (_url: string, init: any) => {
       sentBody = JSON.parse(init.body);
       return new Response(sseStream(["data: [DONE]\n\n"]), { status: 200 });
     }) as unknown as typeof fetch;
-    process.env.DAO_MAX_OUTPUT_TOKENS = "50000";
+    process.env.ANVIL_MAX_OUTPUT_TOKENS = "50000";
     await run(streamChat({ ...base, messages: [{ role: "user", content: "hi" }], fetchImpl: capturingFetch }));
-    delete process.env.DAO_MAX_OUTPUT_TOKENS;
+    delete process.env.ANVIL_MAX_OUTPUT_TOKENS;
     expect(sentBody.max_tokens).toBe(50000);
   });
 
@@ -236,7 +236,7 @@ describe("streamChat", () => {
 
   it("千帆等走 OpenAI 形状 usage(prompt_tokens_details.cached_tokens,无原生 hit/miss 字段)→ 归一化补齐 hit/miss", async () => {
     // 实测千帆代理层不返回 prompt_cache_hit_tokens/prompt_cache_miss_tokens 这两个 DeepSeek 原生扁平字段,
-    // 只在 prompt_tokens_details.cached_tokens 里给真实缓存命中数——之前 DAO 一直把这类响应的 hit 读成 0。
+    // 只在 prompt_tokens_details.cached_tokens 里给真实缓存命中数——之前 ANVIL 一直把这类响应的 hit 读成 0。
     const chunks = [
       'data: {"choices":[{"delta":{"content":"hi"}}]}\n\n',
       'data: {"choices":[],"usage":{"prompt_tokens":9611,"completion_tokens":14,"total_tokens":9625,"prompt_tokens_details":{"cached_tokens":9216}}}\n\n',

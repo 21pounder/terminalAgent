@@ -1,10 +1,10 @@
-# codeds M3 — 审批门 + PathEscape + 写/执行工具 实现计划
+# anvil M3 — 审批门 + PathEscape + 写/执行工具 实现计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 引入**审批门**(第一次有"需用户批准才执行"的工具)、给所有文件工具加 **PathEscape**(锁在 workspace 内),并落地写/执行工具:`write_file`、`edit_file`、`exec_shell`(前台+后台)、`exec_shell_poll`、`exec_shell_kill`。审批支持 **once / session / always**(always 持久化到项目配置)。
 
-**Architecture:** 在 M2 的注册表+并发执行器+turn loop 上扩展。新增 `approval/` 模块:审批门据 `capability→approval` 与 session/always 放行表判定,合并多工具为一次提示;always 授权落盘 `.codeds/approvals.json`。新增 `tools/paths.ts` 的 `resolveInWorkspace` 做越界防护,所有文件工具改用它。后台进程由 `tools/process_manager.ts` 的模块级单例管理(spawn、累积输出、计数器 id)。执行器升级为**审批感知**:auto 工具立即并发(不被审批阻塞),gated 工具合并成一次提示后并发执行,被拒返回"用户拒绝"。审批提示函数注入,单测不读 stdin。
+**Architecture:** 在 M2 的注册表+并发执行器+turn loop 上扩展。新增 `approval/` 模块:审批门据 `capability→approval` 与 session/always 放行表判定,合并多工具为一次提示;always 授权落盘 `.anvil/approvals.json`。新增 `tools/paths.ts` 的 `resolveInWorkspace` 做越界防护,所有文件工具改用它。后台进程由 `tools/process_manager.ts` 的模块级单例管理(spawn、累积输出、计数器 id)。执行器升级为**审批感知**:auto 工具立即并发(不被审批阻塞),gated 工具合并成一次提示后并发执行,被拒返回"用户拒绝"。审批提示函数注入,单测不读 stdin。
 
 **Tech Stack:** 沿用 M2(Node20+/TS-ESM/vitest/tsx/zod)。新增用到 `node:child_process`、`node:readline/promises`。无新第三方依赖。
 
@@ -98,7 +98,7 @@ export function resolveInWorkspace(workspaceRoot: string, p: string): string {
 - [ ] **Step 5:** `npx tsc --noEmit` — clean。
 - [ ] **Step 6:** 提交
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git add src/tools/paths.ts src/tools/paths.test.ts
 git commit -m "feat(tools): resolveInWorkspace path-escape guard"
 ```
@@ -257,8 +257,8 @@ let dir: string;
 let file: string;
 
 beforeEach(async () => {
-  dir = await fs.mkdtemp(path.join(os.tmpdir(), "codeds-approvals-"));
-  file = path.join(dir, ".codeds", "approvals.json");
+  dir = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-approvals-"));
+  file = path.join(dir, ".anvil", "approvals.json");
 });
 afterEach(async () => {
   await fs.rm(dir, { recursive: true, force: true });
@@ -469,7 +469,7 @@ import { writeFileTool } from "./write_file.js";
 
 let root: string;
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "codeds-writefile-"));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-writefile-"));
 });
 afterEach(async () => {
   await fs.rm(root, { recursive: true, force: true });
@@ -593,7 +593,7 @@ function ctx() {
   return { workspaceRoot: root, readFiles: new Set([abs]) };
 }
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "codeds-editfile-"));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-editfile-"));
   abs = path.join(root, "f.txt");
 });
 afterEach(async () => {
@@ -1407,7 +1407,7 @@ async function main() {
   }
 
   const workspaceRoot = process.cwd();
-  const approvalsFile = path.join(workspaceRoot, ".codeds", "approvals.json");
+  const approvalsFile = path.join(workspaceRoot, ".anvil", "approvals.json");
 
   const registry = new ToolRegistry();
   registry.register(readFileTool);
@@ -1491,7 +1491,7 @@ git commit -m "docs: record M3 approval + write/exec acceptance"
 - [ ] 缺 key / 无参数冒烟报错并退出 1。
 - [ ] PathEscape:`..`/绝对路径越界被四个文件工具拒绝(有测试)。
 - [ ] 审批门:auto 工具不提示;write/exec 工具提示;once/session/always 行为正确(有测试);被拒返回拒绝消息;auto 工具在审批期间不被阻塞。
-- [ ] always 放行写入 `.codeds/approvals.json` 并在下次启动加载(有测试)。
+- [ ] always 放行写入 `.anvil/approvals.json` 并在下次启动加载(有测试)。
 - [ ] 写工具"覆盖/编辑前需已读"守卫生效(有测试)。
 - [ ] 后台进程:exec_shell background + poll + kill 闭环(有测试)。
 - [ ] 真网络:批准→执行、拒绝→不执行、命令执行均验证(Task 14)。
@@ -1501,6 +1501,6 @@ git commit -m "docs: record M3 approval + write/exec acceptance"
 - **细粒度策略**(后续):exec 命令级 allowlist/denylist、网络域名 policy、sandbox-policy —— 审批门当前是"整体需审批",可在 `needsApproval`/`requestBatch` 前插入策略层。
 - **plan 模式**(M5):据 mode 禁用 write/exec 类工具(capability ∈ {write,exec})——`ctx` 或 gate 之后带 mode。
 - **审批摘要**(carry-over):`ApprovalRequest.summary` 现为原始 JSON 参数;可给 Tool 加 `preview(args)` 生成更友好的摘要(如 write_file 显示路径+行数、exec_shell 显示命令)。
-- **always 的项目/用户级**(设计 §7):当前持久化在项目级 `.codeds/approvals.json`;用户级合并留待记忆/配置体系统一。
+- **always 的项目/用户级**(设计 §7):当前持久化在项目级 `.anvil/approvals.json`;用户级合并留待记忆/配置体系统一。
 - **M2 遗留 cosmetic**(M9):tool_call announce 用首片名字(执行不受影响)。
-- **后台进程清理**:进程随 codeds 退出而留存于 OS;长期可加退出时统一 kill(M9/收尾)。
+- **后台进程清理**:进程随 anvil 退出而留存于 OS;长期可加退出时统一 kill(M9/收尾)。

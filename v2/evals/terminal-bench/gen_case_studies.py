@@ -23,7 +23,7 @@ def main():
     public.sort(key=lambda e: e.get("date", ""))
 
     with open("IMPROVEMENTS.md", "w") as f:
-        f.write("# DAO 在 Terminal-Bench 上的改进案例\n\n")
+        f.write("# ANVIL 在 Terminal-Bench 上的改进案例\n\n")
         f.write("自动生成，来自 `improvements.jsonl`（只收录 `summary_public` 字段非空的条目）。")
         f.write("刷新: `python3 gen_case_studies.py`\n\n")
         for e in public:

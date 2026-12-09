@@ -70,7 +70,7 @@ export function CustomGateway({ bg, fetchModels, validate, onReady, onCancel }: 
       <Select bg={bg} items={models.map((id) => ({ label: id, value: id }))} limit={8}
         onSelect={(id) => { void selectModel(id); }} onCancel={retryKey} disabled={checking} />
       {checking && <Text color={semHex("dim", bg)}>{t("onboard.key.validating")}</Text>}
-      {error && <Text color={semHex("vermilion", bg)}>{error}</Text>}
+      {error && <Text color={semHex("error", bg)}>{error}</Text>}
     </Box>
   );
 }

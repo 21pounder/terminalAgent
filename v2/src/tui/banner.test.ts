@@ -5,9 +5,9 @@ import type { Capabilities } from "./capabilities.js";
 const info: WelcomeInfo = {
   model: "deepseek-v4-pro",
   thinking: "max",
-  cwd: "/Users/x/code/dao-code",
+  cwd: "/Users/x/code/anvil",
   version: "0.1.0",
-  branch: "dao-code-p1",
+  branch: "anvil-p1",
 };
 const caps = (tier: Capabilities["tier"]): Capabilities => ({ tier, isTTY: true, columns: 80 });
 const strip = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "");
@@ -20,7 +20,7 @@ describe("buildWelcome", () => {
     expect(out).toContain("deepseek-v4-pro");
     expect(out).toContain("0.1.0");
     expect(out).toContain("1M 上下文");
-    expect(out).toContain("dao-code-p1");
+    expect(out).toContain("anvil-p1");
     expect(out).toContain("/help");
     expect(out).toContain("Esc");
   });
@@ -40,7 +40,7 @@ describe("buildWelcome", () => {
     expect(out).toMatch(/\x1b\[38;2;250;250;250m *█/);
   });
   it("offsets the shadow without overwriting the solid face", () => {
-    const rows = logoRows(["█ ", "█▀"], "jade");
+    const rows = logoRows(["█ ", "█▀"], "accent");
     expect(rows.map((row) => row.map(({ text }) => text).join(""))).toEqual([" █ ", "░█▀", "░░ "]);
   });
   it("无 branch 时不渲染分支段", () => {

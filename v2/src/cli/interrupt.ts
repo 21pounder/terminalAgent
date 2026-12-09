@@ -16,7 +16,7 @@ export function handleInterrupt(code: number, exit: (code: number) => void = (c)
   exit(code);
 }
 
-/** 用户主动中断 = 停下:把后台状态同步落成 paused,下次 dao -c 不会自动续跑被停掉的轮次。 */
+/** 用户主动中断 = 停下:把后台状态同步落成 paused,下次 anvil -c 不会自动续跑被停掉的轮次。 */
 export function pauseOnInterrupt(runtime: { setState(state: BackgroundCheckpoint["state"], persist?: boolean): void }): () => void {
   return onInterrupt(() => runtime.setState("paused", true));
 }

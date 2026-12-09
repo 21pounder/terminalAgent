@@ -12,7 +12,7 @@ describe("buildSystemPrompt (zh)", () => {
   const prompt = buildSystemPrompt({
     modelId: "deepseek-v4-pro",
     toolSummaries: "- Read:读文件\n- Write:写文件",
-    projectInstructions: "### DAO.md @ .\n这是项目指令内容",
+    projectInstructions: "### ANVIL.md @ .\n这是项目指令内容",
   });
 
   it("contains the identity line", () => {
@@ -59,7 +59,7 @@ describe("buildSystemPrompt (zh)", () => {
     expect(p2).toContain("(无)");
   });
 
-  const MEM = "/h/.dao/projects/-x/memory";
+  const MEM = "/h/.anvil/projects/-x/memory";
   it("记忆段包含目录与索引", () => {
     const p = buildSystemPrompt({ modelId: "m", toolSummaries: "- a:b", memoryDir: MEM, memoryIndex: "- [A](a.md) — hook" });
     expect(p).toContain("`" + MEM + "`");
@@ -188,7 +188,7 @@ describe("buildSystemPrompt (en)", () => {
     expect(p2).not.toContain("(无)");
   });
 
-  const MEM = "/h/.dao/projects/-x/memory";
+  const MEM = "/h/.anvil/projects/-x/memory";
   it("memory section contains dir and index (en)", () => {
     const p = buildSystemPrompt({ modelId: "m", toolSummaries: "- a:b", lang: "en", memoryDir: MEM, memoryIndex: "- [A](a.md) — hook" });
     expect(p).toContain("`" + MEM + "`");

@@ -35,8 +35,8 @@ const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
 const STATE_PATH =
-  "/Users/huaruoxu/ClaudeProject/dao-code/evals/terminal-bench/jobs/retest-missingdep-write-compressor-0728/" +
-  "write-compressor__jmZnjdr/agent/dao_snapshot/.dao/sessions/20260728-091510-zqbg/state.json";
+  "evals/terminal-bench/jobs/retest-missingdep-write-compressor-0728/" +
+  "write-compressor__jmZnjdr/agent/anvil_snapshot/.anvil/sessions/20260728-091510-zqbg/state.json";
 
 const state = JSON.parse(await fs.readFile(STATE_PATH, "utf8")) as { messages: ChatMessage[] };
 const baseMessages: ChatMessage[] = state.messages.slice(0, 6); // 到读完两个文件为止

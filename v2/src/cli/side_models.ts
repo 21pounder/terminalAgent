@@ -41,7 +41,7 @@ const EXTRACT_INSTRUCTION = "下面是一个网页的纯文本内容,请严格�
 // WebFetch 每次调用读取当前账号/模型,自定义网关默认继承主模型。
 export function createExtractor(deps: SideModelDeps) {
   return (text: string, prompt: string): Promise<string> => {
-    const model = resolveExtractModel(process.env.DAO_FETCH_EXTRACT_MODEL, deps.cfg.provider, deps.session.model, deps.cfg.baseUrl);
+    const model = resolveExtractModel(process.env.ANVIL_FETCH_EXTRACT_MODEL, deps.cfg.provider, deps.session.model, deps.cfg.baseUrl);
     return complete(deps, "fetch-extract", model, [{ role: "user", content: `${EXTRACT_INSTRUCTION}\n\n<页面内容>\n${text}\n</页面内容>\n\n<提取要求>\n${prompt}\n</提取要求>` }]);
   };
 }
@@ -66,10 +66,10 @@ const COMPACT_INSTRUCTION = `现在把以上对话压缩成一份详尽的中文
 只输出 <分析> 和 <摘要> 两个块,不要寒暄。`;
 
 // 压缩用:compact.ts 传来 [system, ...待摘要],尾部追加压缩指令。待摘要段逐字节 = 主循环上次已发的前缀,
-// 故用主模型时命中主对话热缓存。默认主模型是为摘要质量/长任务续接更稳;DAO_SUMMARY_MODEL 可覆盖(冷发、不命中缓存)。
+// 故用主模型时命中主对话热缓存。默认主模型是为摘要质量/长任务续接更稳;ANVIL_SUMMARY_MODEL 可覆盖(冷发、不命中缓存)。
 export function createSummarizer(deps: SideModelDeps) {
   return async (msgs: ChatMessage[]): Promise<string> => {
-    const model = getAgentModel(process.env.DAO_SUMMARY_MODEL, deps.session.model);
+    const model = getAgentModel(process.env.ANVIL_SUMMARY_MODEL, deps.session.model);
     const out = await complete(deps, "summary", model, [...msgs, { role: "user", content: COMPACT_INSTRUCTION }]);
     // 剥掉 <分析> 草稿,只留 <摘要>(没标签则用全文)。
     const m = out.match(/<摘要>([\s\S]*?)<\/摘要>/);

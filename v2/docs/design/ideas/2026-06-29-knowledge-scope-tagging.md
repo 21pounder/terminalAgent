@@ -4,11 +4,11 @@
 
 ## 一句话
 
-给跨项目知识库(`procedural` → `~/.dao/knowledge`)的记忆打**粗粒度语境标签**,注入时按当前项目语境**交集过滤 + 平台冲突硬排除**,让 iOS 知识不污染 TS/Android 任务。用标签交集表达粒度,不建分类树。
+给跨项目知识库(`procedural` → `~/.anvil/knowledge`)的记忆打**粗粒度语境标签**,注入时按当前项目语境**交集过滤 + 平台冲突硬排除**,让 iOS 知识不污染 TS/Android 任务。用标签交集表达粒度,不建分类树。
 
 ## 为什么(真实痛点,有证据)
 
-`inject.ts` 现状:会话启动 `loadAllMemories(project,user,knowledge)` → 按 type + 留存分排序取 top-K → 冻结进前缀。**对知识完全无语境过滤**。后果:打开 dao-code(TS 项目)时,`~/.dao/knowledge` 里那批 iOS/Swift/Metal/SpriteKit 知识照样整包注入。knowledge scope 是唯一的跨项目污染向量(user/project scope 本已隔离)。
+`inject.ts` 现状:会话启动 `loadAllMemories(project,user,knowledge)` → 按 type + 留存分排序取 top-K → 冻结进前缀。**对知识完全无语境过滤**。后果:打开 anvil(TS 项目)时,`~/.anvil/knowledge` 里那批 iOS/Swift/Metal/SpriteKit 知识照样整包注入。knowledge scope 是唯一的跨项目污染向量(user/project scope 本已隔离)。
 
 ## 核心设计(取其精华)
 
@@ -19,9 +19,9 @@
   - **硬排除** `platforms 非空 && 与 ctx 无交集`(iOS 内存建议进 Android 任务会误导,优先级高于其它轴匹配)。
 - **写入时归一化到 canonical**(`ios`/`iOS`/`iphone`/`苹果`→`ios`),绝不在检索时临时归一——漏召回是静默的。
 
-## 关键适配:dao-code 没有"检索时的任务标签"
+## 关键适配:anvil 没有"检索时的任务标签"
 
-参考文档假设"当前任务带语境标签来检索"。dao-code 注入是**会话启动一次性冻结、召回无 query**。所以"当前语境"要从 **cwd/项目文件**确定性推导(`*.xcodeproj`/`Package.swift`→ios;`package.json`→web/server)。这是能否落地的枢纽,且契合"启动算定+前缀缓存"模型。
+参考文档假设"当前任务带语境标签来检索"。anvil 注入是**会话启动一次性冻结、召回无 query**。所以"当前语境"要从 **cwd/项目文件**确定性推导(`*.xcodeproj`/`Package.swift`→ios;`package.json`→web/server)。这是能否落地的枢纽,且契合"启动算定+前缀缓存"模型。
 
 ## 为什么暂缓(YAGNI,与暂缓物化视图同一判断)
 

@@ -1,8 +1,8 @@
 # 案例研究:自主构建一个 SQL 数据库引擎(长任务稳健 + 成本)
 
-> 2026-06-25 · dao v0.1.20(当前源码现编二进制)
+> 2026-06-25 · anvil v0.1.20(当前源码现编二进制)
 
-`dao --goal` 全自主、零人工干预,用 Rust 标准库从零写出一个**功能完善的 SQL 数据库引擎**
+`anvil --goal` 全自主、零人工干预,用 Rust 标准库从零写出一个**功能完善的 SQL 数据库引擎**
 (2760 行 / 6 模块),并用它写真实分析报表。引擎在 **3000+ 条它从没见过的随机 SQL 上与真 SQLite 逐行一致**;
 整个过程 **76 分钟、661 次 API 调用、多次穿越自动压缩仍跑到全绿**。总成本 **¥10.61**,缓存命中 **93.0%**。
 
@@ -10,7 +10,7 @@
 
 任务:用 Rust 标准库实现一个 SQL 引擎(禁止链接 sqlite),并写两个真实分析脚本。
 
-验收用**差分测试**对照**真正的 SQLite**(Python 内置 `sqlite3`):同一脚本在 dao 的引擎与 SQLite 上
+验收用**差分测试**对照**真正的 SQLite**(Python 内置 `sqlite3`):同一脚本在 anvil 的引擎与 SQLite 上
 逐字节比对输出。用例 = 手写 golden(子查询/EXISTS/事务/集合运算/CASE/自连接…)+ 错误用例 + 真实 demo +
 **数百个随机生成的脚本**(随机数据 + 随机查询,每个 SELECT 都 `ORDER BY` 定序)。SQLite 是独立权威,
 随机程序无法被预先硬编码 —— "对"是真的对。
@@ -27,7 +27,7 @@
 集合运算(`UNION/UNION ALL/INTERSECT/EXCEPT`)、`ORDER BY`(多键/序号/ASC|DESC)、`LIMIT ... OFFSET`、
 列别名,以及完整的 **NULL 三值逻辑**。
 
-dao 用这引擎写的真实报表片段(输出与 SQLite 逐字节一致):
+anvil 用这引擎写的真实报表片段(输出与 SQLite 逐字节一致):
 
 ```sql
 SELECT dept.dname, COUNT(*), SUM(emp.salary)
@@ -56,16 +56,16 @@ SELECT name, salary FROM emp
 | 输出 token | 223,816 |
 | 缓存命中率 | **93.0%** |
 
-成本低的核心是吃满 DeepSeek 前缀缓存(命中价 ≈ 未命中的 1/10):dao 请求前缀逐字节稳定,93% 输入走缓存价。
+成本低的核心是吃满 DeepSeek 前缀缓存(命中价 ≈ 未命中的 1/10):anvil 请求前缀逐字节稳定,93% 输入走缓存价。
 
 ## 测量方法说明(诚实优先)
 
-- **缓存命中**两路交叉验证:dao 自报 93.0% == 一个透明日志代理在 wire 层独立统计的 92.9%(代理记录每次请求体 + usage)。
-- **关于压缩窗口**:dao 默认上下文窗口 = **1,000,000**(对齐 DeepSeek 真实窗口,见 `src/index.ts`)。
-  本案例用 `DAO_CONTEXT_WINDOW=200000` 把窗口压到 200k,才使压缩在 ~140-170k 被观测到。
-  **若用默认 1M,这个任务(峰值 171k)不会触发压缩** —— 它装得下,这本身说明 dao 上下文不膨胀。
+- **缓存命中**两路交叉验证:anvil 自报 93.0% == 一个透明日志代理在 wire 层独立统计的 92.9%(代理记录每次请求体 + usage)。
+- **关于压缩窗口**:anvil 默认上下文窗口 = **1,000,000**(对齐 DeepSeek 真实窗口,见 `src/index.ts`)。
+  本案例用 `ANVIL_CONTEXT_WINDOW=200000` 把窗口压到 200k,才使压缩在 ~140-170k 被观测到。
+  **若用默认 1M,这个任务(峰值 171k)不会触发压缩** —— 它装得下,这本身说明 anvil 上下文不膨胀。
   要在真实 1M 默认下自然触发压缩,需要峰值逼近 1M 的超大任务。本案例的"压缩稳健"是在 200k 窗口下演示的。
-- **运行方式**:一次性命令行 `dao --goal "<指令>"`(非交互)。该路径下反思层关闭,因此本案例展示的是
+- **运行方式**:一次性命令行 `anvil --goal "<指令>"`(非交互)。该路径下反思层关闭,因此本案例展示的是
   "自主连续推进 + 压缩 + 持续正确",不含反思器纠偏。
 
 ## 复现配方
@@ -74,8 +74,8 @@ SELECT name, salary FROM emp
 # 1) 准备一个带 SQL 差分验收的工作区(reference = python sqlite3,fuzzer 生成随机脚本对照)
 # 2) 现编当前源码二进制:npm run bundle:install
 # 3) 跑:
-DEEPSEEK_API_KEY=... DAO_CONTEXT_WINDOW=200000 \
-  dao --goal "按 DAO.md 实现 SQL 引擎 + 写 demos/,跑通 python3 tests/sql_diff.py"
+DEEPSEEK_API_KEY=... ANVIL_CONTEXT_WINDOW=200000 \
+  anvil --goal "按 ANVIL.md 实现 SQL 引擎 + 写 demos/,跑通 python3 tests/sql_diff.py"
 # 4) 独立复核(换种子防过拟合):
 SQL_SEED=99999 SQL_FUZZ=1500 python3 tests/sql_diff.py
 ```

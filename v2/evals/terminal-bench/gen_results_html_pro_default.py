@@ -145,7 +145,7 @@ parts.append(f"""<!DOCTYPE html>
 <h1>Terminal-Bench 结果汇总 — pro + default账号 独立赛道</h1>
 <div class="meta">
   最后更新: {now} |
-  DAO版本: <code>{esc(git_log)}</code> |
+  ANVIL版本: <code>{esc(git_log)}</code> |
   二进制commit: <code>{esc(git_hash)}</code> |
   与主赛道(results.json)、flash+default 赛道(results-flash-default.json)完全隔离，不共享 jobs/ 目录
 </div>

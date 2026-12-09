@@ -7,7 +7,7 @@ const OPS = [
 ] as const;
 type Op = (typeof OPS)[number];
 
-// 不接入任何语言的二进制:纯协议客户端,server 命令由用户在 .dao/lsp.json 配(见 src/lsp/config.ts)。
+// 不接入任何语言的二进制:纯协议客户端,server 命令由用户在 .anvil/lsp.json 配(见 src/lsp/config.ts)。
 // 没配置对应文件类型的语言 → 报错,不负责帮用户装。操作集合统一 的 LSP 工具接口。
 export const lspTool = defineTool({
   name: "LSP",
@@ -18,7 +18,7 @@ export const lspTool = defineTool({
     "(这两个内部会自动先 prepareCallHierarchy,不用你分两步调)。line/character 都是 1-based(同编辑器/Read" +
     "的行号习惯),workspaceSymbol 用 query 不用 line/character,documentSymbol 不需要具体位置。\n" +
     "'某个标识符实际指向哪、被谁用了'这类语义问题用 lsp,比 Grep 精确(理解代码语义,不会把同名但无关的字符串" +
-    "误判为同一个符号);单纯按文本/正则找字符串还是用 Grep 更快。只对 .dao/lsp.json 配置过 server 的文件类型" +
+    "误判为同一个符号);单纯按文本/正则找字符串还是用 Grep 更快。只对 .anvil/lsp.json 配置过 server 的文件类型" +
     "有效——没配置会直接报错说明缺什么配置,不会静默退化成瞎猜的答案。",
   descriptionEn:
     "Uses a Language Server (LSP) for semantic code understanding: goToDefinition / findReferences (all usages) / hover (type info) / documentSymbol " +
@@ -28,7 +28,7 @@ export const lspTool = defineTool({
     "workspaceSymbol uses query instead of line/character, documentSymbol needs no position at all.\n" +
     "Use lsp for semantic questions like 'what does this identifier actually resolve to, who uses it' — more precise than Grep (understands code semantics, " +
     "won't mistake an unrelated same-named string for the same symbol); for plain text/regex string matching, Grep is faster. Only works for file types with " +
-    "a server configured in .dao/lsp.json — errors with what's missing rather than silently degrading into a guessed answer.",
+    "a server configured in .anvil/lsp.json — errors with what's missing rather than silently degrading into a guessed answer.",
   capability: "read",
   approval: "auto",
   schema: z.object({

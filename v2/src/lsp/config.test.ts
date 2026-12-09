@@ -6,7 +6,7 @@ import { loadLspConfig, resolveServerForFile } from "./config.js";
 
 describe("loadLspConfig", () => {
   let dir: string;
-  beforeEach(async () => { dir = await fs.mkdtemp(path.join(os.tmpdir(), "dao-lsp-test-")); });
+  beforeEach(async () => { dir = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-lsp-test-")); });
   afterEach(async () => { await fs.rm(dir, { recursive: true, force: true }); });
 
   it("读一个配置文件", async () => {

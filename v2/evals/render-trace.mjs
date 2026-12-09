@@ -7,9 +7,9 @@
 //     → 读同目录的 meta.json 拿 pass/fail,渲染 evals/runs/02-dedupe/run-1/trace/trace.html
 //   node evals/render-trace.mjs evals/runs/02-dedupe/run-1/trace
 //     → 直接给 trace 目录也行(不带 meta.json 时 pass 显示"判定见外部 harness")
-//   node evals/render-trace.mjs .dao/sessions/<id>
+//   node evals/render-trace.mjs .anvil/sessions/<id>
 //     → dogfooding 会话不是 eval run,先手动跑一次
-//     `node -e "import('./evals/materialize-trace.mjs').then(m=>m.materializeTrace('.dao/sessions/<id>'))"`
+//     `node -e "import('./evals/materialize-trace.mjs').then(m=>m.materializeTrace('.anvil/sessions/<id>'))"`
 //     物化出 turns.jsonl 再指这个目录
 
 import { promises as fs } from "node:fs";

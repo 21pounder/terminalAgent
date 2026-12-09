@@ -5,12 +5,11 @@
 
 ## 有记忆 vs 无记忆
 
-![reflector demo](../assets/demo-reflect.gif)
 
 同一个问题("用 setTimeout 做搜索框防抖,可靠吗?"),上个会话教过它「回答务必极简、先给 ✅ 结论」:
 
 - **有记忆**:`✅ 可靠,但光有防抖不够` —— 6 行,先结论。
-- **无记忆**(`DAO_NO_MEMORY=1`):58 行长篇铺陈。
+- **无记忆**(`ANVIL_NO_MEMORY=1`):58 行长篇铺陈。
 
 跨会话偏好被**自动召回**,不用每次重说。
 
@@ -39,19 +38,10 @@
 
 | 环境变量 | 作用 |
 |---|---|
-| `DAO_REFLECT_MAX_INTERVAL` | 自适应节奏上限(默认 3) |
-| `DAO_REFLECT_EVERY=1` | 固定每回合(关自适应) |
-| `DAO_NO_MEMORY=1` | 禁注入 + 禁反思器记忆(demo 对照) |
-| `DAO_DEBUG_REFLECT=1` | 每回合 stderr 打 `[reflect] onTrack/mem/interval` |
-| `DAO_REFLECT_SYNC=1` | 反思同步完成再继续(测试/录制) |
+| `ANVIL_REFLECT_MAX_INTERVAL` | 自适应节奏上限(默认 3) |
+| `ANVIL_REFLECT_EVERY=1` | 固定每回合(关自适应) |
+| `ANVIL_NO_MEMORY=1` | 禁注入 + 禁反思器记忆(demo 对照) |
+| `ANVIL_DEBUG_REFLECT=1` | 每回合 stderr 打 `[reflect] onTrack/mem/interval` |
+| `ANVIL_REFLECT_SYNC=1` | 反思同步完成再继续(测试/录制) |
 
 - **`/audit reflect`**:汇总 N 回合里跑/跳几次、advisory 几次、记忆新增/合并、当前节奏。
-
-## 复现 demo
-
-```bash
-# 隔离环境(key 放被 gitignore 的 .env,别贴进任何会被提交的文件)
-vhs scripts/demo-reflect.tape   # 输出 docs/assets/demo-reflect.gif
-```
-
-> demo 用真模型录制,模型非确定;脚本里 `Sleep` 需按模型时延调整(回合慢于 Sleep 会被截断)。

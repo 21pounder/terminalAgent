@@ -24,14 +24,14 @@ interface AgentDef {
 
 | 名字 | 用途 | 工具/模型限制 |
 |---|---|---|
-| `explore` | 只读彻底探查 | 限定 read/grep/list/search/fetch 等只读工具;默认继承当前主模型;`DAO_EXPLORE_MODEL` 可显式指定网关支持的完整模型 ID |
+| `explore` | 只读彻底探查 | 限定 read/grep/list/search/fetch 等只读工具;默认继承当前主模型;`ANVIL_EXPLORE_MODEL` 可显式指定网关支持的完整模型 ID |
 | `verify` | 对抗性验证 | 允许 `exec_shell*`;严格要求"判定:通过/不通过/部分"格式 |
 | `general-purpose` | 通用兜底 | 不设 model(跟随主会话)、不设 tools(继承全部);`agent_type` 省略时的默认值(`tools/agent.ts:848`) |
 | `plan` | 架构规划 | `toolsExclude` 排除写/执行类工具,不设 model |
 
 ## 自定义子代理
 
-`loadAgentDefs(projectDir, userDir, pluginDirs)`(`agent_defs.ts:66-74`)从项目 `.dao/agents/*.md`、用户 `~/.dao/agents/*.md`、插件目录加载,同名时项目 > 用户 > 插件,且磁盘定义可覆盖同名内置(`bundled_agents.ts:3`)。
+`loadAgentDefs(projectDir, userDir, pluginDirs)`(`agent_defs.ts:66-74`)从项目 `.anvil/agents/*.md`、用户 `~/.anvil/agents/*.md`、插件目录加载,同名时项目 > 用户 > 插件,且磁盘定义可覆盖同名内置(`bundled_agents.ts:3`)。
 
 ## 运行模型(`subagent.ts`)
 
@@ -39,7 +39,7 @@ interface AgentDef {
 
 **防递归**:`subagentDepth = ctx.subagentDepth+1`(44 行),`tools/agent.ts:64` 硬限制 `subagentDepth>=2` 时拒绝再派发(最多两层嵌套);且 `depth>=1` 时并行度从 10 收紧到 3(`agent.ts:126-127`),防指数爆炸。
 
-子代理跑在 `background:true` 模式(不重试 529)、不设轮数上限(与主会话一致,靠父代理 JobStop 或中断停止),完成后转录写入 `.dao/subagents/*.jsonl`(`index.ts:873-880`)。
+子代理跑在 `background:true` 模式(不重试 529)、不设轮数上限(与主会话一致,靠父代理 JobStop 或中断停止),完成后转录写入 `.anvil/subagents/*.jsonl`(`index.ts:873-880`)。
 
 ## `src/tools/agent.ts`(派发入口)
 
@@ -78,10 +78,10 @@ interface AgentDef {
 - Esc 暂停自动续跑,保留未消费的结果;新输入恢复。暂停不等于取消后台任务。
 - TaskStop/KillShell 发出取消请求;真实执行先进入 canceling,执行器退出后才确认 canceled。无法取消的 adopt Promise 不伪报停止。
 - TaskUpdate 只允许手动待办改变终态;真实执行由生命周期结算。
-- 会话通过 `dao -c [id]` 或交互态 `/resume <id>` 恢复原 sessionId。消息只存 `state.json`;后台运行快照、未送达事件、已送达事件 id、等待和子代理消息存 `background.json`,两者都是临时文件 + fsync + rename 原子写。先写 state.json 再写后台检查点:中间崩溃最多重复送达一次后台结果,不会丢。会话目录的 `owner.lock` 记录持有进程的身份(pid + 启动时间),持有者还活着时拒绝第二个进程恢复同一会话。
-- 显式后台 Bash 由独立 runner 执行。DAO 被 SIGKILL 后命令继续，重启可认证接回；离线完成依靠持久终态收据导入，不重跑命令。停止时先核实 runner 仍是当初那个进程(pid + 启动时间,防 pid 复用),再向它发 SIGTERM,由它停掉整个进程组并写终态收据;runner 已不在但命令进程还活着时,核实命令进程身份后直接停它的进程组;都对不上就不发信号,结果按未知上报。普通退出/SIGTERM 请求取消；`/quit --keep-background` 保留 runner。Ctrl+B 接管的旧式进程标记 `legacy-adopted`，不承诺跨进程恢复。
+- 会话通过 `anvil -c [id]` 或交互态 `/resume <id>` 恢复原 sessionId。消息只存 `state.json`;后台运行快照、未送达事件、已送达事件 id、等待和子代理消息存 `background.json`,两者都是临时文件 + fsync + rename 原子写。先写 state.json 再写后台检查点:中间崩溃最多重复送达一次后台结果,不会丢。会话目录的 `owner.lock` 记录持有进程的身份(pid + 启动时间),持有者还活着时拒绝第二个进程恢复同一会话。
+- 显式后台 Bash 由独立 runner 执行。ANVIL 被 SIGKILL 后命令继续，重启可认证接回；离线完成依靠持久终态收据导入，不重跑命令。停止时先核实 runner 仍是当初那个进程(pid + 启动时间,防 pid 复用),再向它发 SIGTERM,由它停掉整个进程组并写终态收据;runner 已不在但命令进程还活着时,核实命令进程身份后直接停它的进程组;都对不上就不发信号,结果按未知上报。普通退出/SIGTERM 请求取消；`/quit --keep-background` 保留 runner。Ctrl+B 接管的旧式进程标记 `legacy-adopted`，不承诺跨进程恢复。
 - 有效 waiting 自动恢复；上次是 paused/running 或有待处理后台结果时先暂停一次,用户发消息即继续。结果未知(unknown)或已中断(interrupted)的运行不挡自动唤醒,作为需要处理的事件交给模型。连接断开只做有限次数本地 I/O 重连，耗尽后按结果未知上报。
-- 子代理仍在 DAO 进程内执行,不支持续跑:重启时仍在跑的子代理以 failed 结算并送达模型,由模型决定是否重新派发。旧运行的工具不自动重放。
+- 子代理仍在 ANVIL 进程内执行,不支持续跑:重启时仍在跑的子代理以 failed 结算并送达模型,由模型决定是否重新派发。旧运行的工具不自动重放。
 - 崩溃时已发出但没有结果的工具调用,续写时补一条"结果未知,先核实"的工具结果:模型必须先只读核实实际效果,禁止自动重试。
 - 只有 `session.db`(旧版 SQLite 存储)的会话:没有 state.json 时无法续写;有 state.json 时只恢复消息,后台状态为空,不迁移。background.json 损坏时拒绝打开,不静默回退。恢复机制支持本地 macOS/Linux。
 
@@ -103,8 +103,8 @@ CLI 脚本使用脚本化模型响应及真实 Shell/FIFO,验证等待期零请�
 ```sh
 npx vitest run src/session/background_store.test.ts src/tools/managed_shell.test.ts
 node --import tsx scripts/verify-background-recovery.ts
-bun build src/index.ts --compile --outfile /tmp/dao-recovery
-DAO_RECOVERY_TEST_BINARY=/tmp/dao-recovery node --import tsx scripts/verify-background-recovery.ts
+bun build src/index.ts --compile --outfile /tmp/anvil-recovery
+ANVIL_RECOVERY_TEST_BINARY=/tmp/anvil-recovery node --import tsx scripts/verify-background-recovery.ts
 node --import tsx scripts/verify-background-recovery-live.mjs running
 # 其他真实 GLM 场景：offline、all、paused、agent、unknown
 ```
@@ -115,7 +115,7 @@ node --import tsx scripts/verify-background-recovery-live.mjs running
 
 ## 模型选择与网关
 
-- 内置 general-purpose / explore / plan / verify 和 fork 默认继承当前主模型；explore 的 `DAO_EXPLORE_MODEL` 属于显式配置。
+- 内置 general-purpose / explore / plan / verify 和 fork 默认继承当前主模型；explore 的 `ANVIL_EXPLORE_MODEL` 属于显式配置。
 - 自定义与插件定义的 `model` 保留完整 ID。优先级为调用级 `model` > agent 定义 > 当前主模型；调用级 `inherit` 可覆盖定义。缺少可继承模型时明确报配置错误，不猜测 DeepSeek。
 - 前台、后台和 worktree 使用同一模型解析。后台支持调用级 `model` / `mode`；fork 仍禁止调用级换模型。remote 当前复用 worktree 路径，没有独立的模型配置链路。
 - 恢复持久任务时保留已保存的模型 ID。旧转录缺少模型时，按 agent 定义与当前主模型解析；显示和执行使用同一结果。

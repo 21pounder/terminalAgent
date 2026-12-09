@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 给记忆/工具/权限三子系统各加一条按会话落盘的审计 trace,统一受总开关 `DAO_AUDIT`(默认开)控制,并把五条审计流收口到一个 `/audit <子系统> [id]` 命令下(删 `/cache`、`/skills audit`)。
+**Goal:** 给记忆/工具/权限三子系统各加一条按会话落盘的审计 trace,统一受总开关 `ANVIL_AUDIT`(默认开)控制,并把五条审计流收口到一个 `/audit <子系统> [id]` 命令下(删 `/cache`、`/skills audit`)。
 
-**Architecture:** 每子系统一个自包含审计模块(领域专用 sink + summarize + readAll + format),照 `src/skills/skill_audit.ts` 模板;sink 经 `ToolContext` 或 index.ts 直接注入,会话 store 就绪后赋值(无 store 路径自然 NOOP);共享 `auditEnabled(env,key)` 收口开关。skill「该加载没加载」由外部 cc 裁判,dao 只补会话级技能目录快照。
+**Architecture:** 每子系统一个自包含审计模块(领域专用 sink + summarize + readAll + format),照 `src/skills/skill_audit.ts` 模板;sink 经 `ToolContext` 或 index.ts 直接注入,会话 store 就绪后赋值(无 store 路径自然 NOOP);共享 `auditEnabled(env,key)` 收口开关。skill「该加载没加载」由外部 cc 裁判,anvil 只补会话级技能目录快照。
 
 **Tech Stack:** TypeScript(ESM,`.js` import 后缀)、Node `fs`、Vitest。单文件:`npx vitest run <file>`;全量:`npm test`;类型:`npm run typecheck`;lint:`npm run lint`(须 0 error)。
 
@@ -45,15 +45,15 @@ import { auditEnabled } from "./audit_switch.js";
 const env = (o: Record<string, string>) => o as unknown as NodeJS.ProcessEnv;
 
 describe("auditEnabled", () => {
-  it("默认开:DAO_AUDIT 未设 → true", () => {
+  it("默认开:ANVIL_AUDIT 未设 → true", () => {
     expect(auditEnabled(env({}), "MEMORY")).toBe(true);
   });
-  it("DAO_AUDIT=0 → 全关", () => {
-    expect(auditEnabled(env({ DAO_AUDIT: "0" }), "TOOL")).toBe(false);
+  it("ANVIL_AUDIT=0 → 全关", () => {
+    expect(auditEnabled(env({ ANVIL_AUDIT: "0" }), "TOOL")).toBe(false);
   });
-  it("DAO_<X>_AUDIT 覆盖优先", () => {
-    expect(auditEnabled(env({ DAO_AUDIT: "0", DAO_TOOL_AUDIT: "1" }), "TOOL")).toBe(true);
-    expect(auditEnabled(env({ DAO_AUDIT: "1", DAO_CACHE_AUDIT: "0" }), "CACHE")).toBe(false);
+  it("ANVIL_<X>_AUDIT 覆盖优先", () => {
+    expect(auditEnabled(env({ ANVIL_AUDIT: "0", ANVIL_TOOL_AUDIT: "1" }), "TOOL")).toBe(true);
+    expect(auditEnabled(env({ ANVIL_AUDIT: "1", ANVIL_CACHE_AUDIT: "0" }), "CACHE")).toBe(false);
   });
 });
 ```
@@ -63,15 +63,15 @@ describe("auditEnabled", () => {
 - [ ] **Step 3: 实现** — `src/session/audit_switch.ts`:
 
 ```ts
-// 审计总开关判定。默认开:DAO_AUDIT 未设即启用;DAO_AUDIT=0 一键全关。
-// 每流细粒度覆盖优先:DAO_<KEY>_AUDIT=0/1。收口一处,默认值后续可一行改。
+// 审计总开关判定。默认开:ANVIL_AUDIT 未设即启用;ANVIL_AUDIT=0 一键全关。
+// 每流细粒度覆盖优先:ANVIL_<KEY>_AUDIT=0/1。收口一处,默认值后续可一行改。
 export type AuditKey = "MEMORY" | "TOOL" | "PERM" | "CACHE" | "SKILL";
 
 export function auditEnabled(env: NodeJS.ProcessEnv, key: AuditKey): boolean {
-  const specific = env[`DAO_${key}_AUDIT`];
+  const specific = env[`ANVIL_${key}_AUDIT`];
   if (specific === "0") return false;
   if (specific === "1") return true;
-  return env.DAO_AUDIT !== "0"; // 默认开
+  return env.ANVIL_AUDIT !== "0"; // 默认开
 }
 ```
 
@@ -82,7 +82,7 @@ export function auditEnabled(env: NodeJS.ProcessEnv, key: AuditKey): boolean {
 ```bash
 npm run typecheck
 git add src/session/audit_switch.ts src/session/audit_switch.test.ts
-git commit -m "feat(audit): 共享总开关 auditEnabled(env,key)——默认开,DAO_AUDIT=0 全关"
+git commit -m "feat(audit): 共享总开关 auditEnabled(env,key)——默认开,ANVIL_AUDIT=0 全关"
 ```
 
 ---
@@ -117,9 +117,9 @@ describe("memory_audit sink", () => {
     expect(ev[3]).toMatchObject({ kind: "distilled", extracted: 5, added: 3, updated: 2 });
   });
 
-  it("DAO_MEMORY_AUDIT=0 → no-op", () => {
+  it("ANVIL_MEMORY_AUDIT=0 → no-op", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "mem-a-"));
-    const s = createMemoryAuditSink(dir, { DAO_MEMORY_AUDIT: "0" } as unknown as NodeJS.ProcessEnv);
+    const s = createMemoryAuditSink(dir, { ANVIL_MEMORY_AUDIT: "0" } as unknown as NodeJS.ProcessEnv);
     s.wrote("user", false);
     expect(existsSync(path.join(dir, "memory-trace.jsonl"))).toBe(false);
   });
@@ -152,7 +152,7 @@ import path from "node:path";
 import { auditEnabled } from "../session/audit_switch.js";
 
 // 记忆审计:召回(会话启动注入了什么)/写入(memory_write 新建 vs 合并)/蒸馏(退出抽取)。
-// 落盘 <sessionDir>/memory-trace.jsonl。受总开关 DAO_AUDIT(默认开)/DAO_MEMORY_AUDIT 控制。
+// 落盘 <sessionDir>/memory-trace.jsonl。受总开关 ANVIL_AUDIT(默认开)/ANVIL_MEMORY_AUDIT 控制。
 export type MemoryTraceEvent =
   | { kind: "recalled"; ts: number; injected: number; stale: number; changed: number; types: Record<string, number> }
   | { kind: "wrote"; ts: number; type: string; merged: boolean }
@@ -264,9 +264,9 @@ describe("tool_audit sink", () => {
     expect((ev[0] as { args: string }).args.length).toBeLessThanOrEqual(120);
   });
 
-  it("DAO_TOOL_AUDIT=0 → no-op", () => {
+  it("ANVIL_TOOL_AUDIT=0 → no-op", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "tool-a-"));
-    const s = createToolAuditSink(dir, { DAO_TOOL_AUDIT: "0" } as unknown as NodeJS.ProcessEnv);
+    const s = createToolAuditSink(dir, { ANVIL_TOOL_AUDIT: "0" } as unknown as NodeJS.ProcessEnv);
     s.call("x", "read", true, 1, "");
     expect(existsSync(path.join(dir, "tool-trace.jsonl"))).toBe(false);
   });
@@ -298,7 +298,7 @@ import path from "node:path";
 import { auditEnabled } from "../session/audit_switch.js";
 
 // 工具审计:每次工具执行记 名/能力/成败/耗时/参数摘要。落盘 <sessionDir>/tool-trace.jsonl。
-// 受总开关 DAO_AUDIT(默认开)/DAO_TOOL_AUDIT 控制。
+// 受总开关 ANVIL_AUDIT(默认开)/ANVIL_TOOL_AUDIT 控制。
 export type ToolTraceEvent = { kind: "call"; ts: number; name: string; cap: string; ok: boolean; durationMs: number; args: string };
 
 export interface ToolAuditSink {
@@ -399,9 +399,9 @@ describe("perm_audit sink", () => {
     expect(read(dir)[0]).toMatchObject({ tool: "write_file", cap: "write", mode: "auto", decision: "ask-approved", source: "ask" });
   });
 
-  it("DAO_PERM_AUDIT=0 → no-op", () => {
+  it("ANVIL_PERM_AUDIT=0 → no-op", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "perm-a-"));
-    const s = createPermAuditSink(dir, () => "default", { DAO_PERM_AUDIT: "0" } as unknown as NodeJS.ProcessEnv);
+    const s = createPermAuditSink(dir, () => "default", { ANVIL_PERM_AUDIT: "0" } as unknown as NodeJS.ProcessEnv);
     s.decided("x", "read", "allow", "rule");
     expect(existsSync(path.join(dir, "perm-trace.jsonl"))).toBe(false);
   });
@@ -432,7 +432,7 @@ import path from "node:path";
 import { auditEnabled } from "../session/audit_switch.js";
 
 // 权限审计:每次工具裁决记 工具/能力/模式/裁决/来源。落盘 <sessionDir>/perm-trace.jsonl。
-// 受总开关 DAO_AUDIT(默认开)/DAO_PERM_AUDIT 控制。
+// 受总开关 ANVIL_AUDIT(默认开)/ANVIL_PERM_AUDIT 控制。
 // decision:规则直接 allow/deny;走审批后人工准/驳为 ask-approved/ask-denied。
 // source:rule=规则直接定;ask=进了审批流(分类器/人工更细归因待 gate 改造)。
 export type PermDecision = "allow" | "deny" | "ask-approved" | "ask-denied";
@@ -543,7 +543,7 @@ describe("formatCacheReport", () => {
 
 顶部 import 加:`import { auditEnabled } from "./audit_switch.js";`
 
-把 `createCacheAuditSink` 里 `if (env.DAO_CACHE_AUDIT === "0") return NOOP;` 改为 `if (!auditEnabled(env, "CACHE")) return NOOP;`
+把 `createCacheAuditSink` 里 `if (env.ANVIL_CACHE_AUDIT === "0") return NOOP;` 改为 `if (!auditEnabled(env, "CACHE")) return NOOP;`
 
 文件末尾导出(搬 index.ts `/cache` 块的渲染为纯函数):
 
@@ -585,9 +585,9 @@ git commit -m "refactor(audit): cache 抽 formatCacheReport 纯函数 + 开关�
 
 **Files:** Modify `src/skills/skill_audit.ts`
 
-- [ ] **Step 1: 改开关** — 顶部 import 加 `import { auditEnabled } from "../session/audit_switch.js";`;把 `if (env.DAO_SKILL_AUDIT === "0") return NOOP;` 改为 `if (!auditEnabled(env, "SKILL")) return NOOP;`。
+- [ ] **Step 1: 改开关** — 顶部 import 加 `import { auditEnabled } from "../session/audit_switch.js";`;把 `if (env.ANVIL_SKILL_AUDIT === "0") return NOOP;` 改为 `if (!auditEnabled(env, "SKILL")) return NOOP;`。
 
-- [ ] **Step 2: 验证既有测试** — `npx vitest run src/skills/skill_audit.test.ts` → PASS（`DAO_SKILL_AUDIT=0` 显式 → `auditEnabled` 返 false,行为不变）。
+- [ ] **Step 2: 验证既有测试** — `npx vitest run src/skills/skill_audit.test.ts` → PASS（`ANVIL_SKILL_AUDIT=0` 显式 → `auditEnabled` 返 false,行为不变）。
 
 - [ ] **Step 3: typecheck + 提交**
 
@@ -654,7 +654,7 @@ git commit -m "refactor(audit): skill 审计开关改用 auditEnabled(纳入总�
 ```ts
     const decision = tool ? gate.decide(tc.function.name, tc.function.arguments, tool) : "allow";
     if (decision === "allow") toRun.add(tc.id);
-    else if (decision === "deny") results.set(tc.id, rejectMsg(tc, "该操作被权限规则拒绝(deny)。如需放行,请在 .dao/settings.json 调整 permissions。"));
+    else if (decision === "deny") results.set(tc.id, rejectMsg(tc, "该操作被权限规则拒绝(deny)。如需放行,请在 .anvil/settings.json 调整 permissions。"));
     else {
 ```
 
@@ -664,7 +664,7 @@ git commit -m "refactor(audit): skill 审计开关改用 auditEnabled(纳入总�
     const decision = tool ? gate.decide(tc.function.name, tc.function.arguments, tool) : "allow";
     const cap0 = tool?.capability ?? "unknown";
     if (decision === "allow") { toRun.add(tc.id); ctx.permAudit?.decided(tc.function.name, cap0, "allow", "rule"); }
-    else if (decision === "deny") { results.set(tc.id, rejectMsg(tc, "该操作被权限规则拒绝(deny)。如需放行,请在 .dao/settings.json 调整 permissions。")); ctx.permAudit?.decided(tc.function.name, cap0, "deny", "rule"); }
+    else if (decision === "deny") { results.set(tc.id, rejectMsg(tc, "该操作被权限规则拒绝(deny)。如需放行,请在 .anvil/settings.json 调整 permissions。")); ctx.permAudit?.decided(tc.function.name, cap0, "deny", "rule"); }
     else {
 ```
 

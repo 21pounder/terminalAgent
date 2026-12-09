@@ -9,12 +9,12 @@ import { prepareAccount, fetchModelIds } from "./config/model_catalog.js";
 import { resolveCredential } from "./config/credential.js";
 import { probeModel } from "./config/validate_key.js";
 import { runtimeKeychain, noopKeychain, keychainAvailable } from "./config/keychain.js";
-import { migrateLegacyDir } from "./config/migrate_dirs.js";
+import { applyLegacyEnvironment, migrateAnvilHome } from "./config/migrate_dirs.js";
 import { shouldTrustProject, addTrusted } from "./config/trust.js";
 import { resolveLang, setLang, getLang, t, readUserLang, writeUserLang } from "./i18n/i18n.js";
 import { parseCliArgs, UnknownFlagError, type CliOptions } from "./cli/args.js";
 import { runSubcommand } from "./cli/subcommands.js";
-import { helpText } from "./cli/help.js";
+import { helpText, isHelpRequest } from "./cli/help.js";
 import { storeAccount, type AccountStorage } from "./cli/accounts.js";
 import { createLineReader } from "./cli/line_reader.js";
 import { buildRuntime } from "./cli/runtime.js";
@@ -48,6 +48,17 @@ async function main() {
   process.on("SIGTERM", () => handleInterrupt(143, (code) => { cleanupForce(); process.exit(code); }));
 
   const rawArgs = process.argv.slice(2);
+  applyLegacyEnvironment(process.env);
+  if (isHelpRequest(rawArgs) || rawArgs.includes("--version") || rawArgs.includes("-v")) {
+    await runSubcommand(rawArgs);
+    return;
+  }
+  const workspaceRoot = process.cwd();
+  const migrated: Array<[string, string]> = [];
+  for (const base of new Set([os.homedir(), workspaceRoot])) {
+    const old = await migrateAnvilHome(base);
+    if (old) migrated.push([old, path.join(base, ".anvil")]);
+  }
   if (await runSubcommand(rawArgs)) return;
   let opts: CliOptions;
   try {
@@ -57,8 +68,8 @@ async function main() {
     process.stderr.write(`未知参数:${e.flag}(运行 anvil --help 查看可用参数)\n`);
     process.exit(2);
   }
-  // 语言先于 stdin 提示与迁移提示解析:readUserLang 读 ~/.dao/settings.json(缺失→undefined,容错)。
   setLang(resolveLang(process.env, await readUserLang()));
+  for (const [old, target] of migrated) process.stderr.write(`${t("ui.migrated", old, target)}\n`);
   // 非终端且没给提示词(管道/重定向):读完 stdin 作为一次性提示词走 headless;空输入给用法提示。
   if (!opts.prompt && !(process.stdin.isTTY && process.stdout.isTTY)) {
     opts.prompt = await readStdinPrompt(process.stdin);
@@ -68,13 +79,6 @@ async function main() {
     }
   }
   isHeadlessOneShot = !!opts.prompt; // 回填给上面注册好的 exit cleanup 用
-  const workspaceRoot = process.cwd();
-  // codeds → DAO CODE 改名:一次性把旧 .codeds/ 数据(项目级+用户级)整体迁到 .dao/。
-  // 必须在任何 .dao 路径被读写之前做;失败不阻塞启动(等价于全新环境)。
-  for (const base of [workspaceRoot, os.homedir()]) {
-    const r = await migrateLegacyDir(path.join(base, ".codeds"), path.join(base, ".dao")).catch(() => "absent" as const);
-    if (r === "migrated") process.stdout.write(`${t("ui.migrated", path.join(base, ".codeds"), path.join(base, ".dao"))}\n`);
-  }
   const write = (s: string) => process.stdout.write(s);
   const lines = createLineReader();
 
@@ -83,7 +87,7 @@ async function main() {
 
   // ---- 解析当前生效凭证:CLI --api-key(如有) > 激活 profile(钥匙串/文件)> 首次运行引导 ----
   const storage: AccountStorage = {
-    keyFile: path.join(os.homedir(), ".dao", "config.json"),
+    keyFile: path.join(os.homedir(), ".anvil", "config.json"),
     kc: keychainAvailable() ? runtimeKeychain : noopKeychain, // keychain 优先,文件兜底
   };
   const accountsHost = { profilesCfg: await loadProfiles(storage.keyFile) }; // 自动迁移旧版 { apiKey }
@@ -99,10 +103,10 @@ async function main() {
   }
   let firstRun = false; // 跑过 key 引导 → 信任步骤呈现为同一 onboarding 的下一步
 
-  // welcome 束(纯数据):banner 信息 + 能力 + 背景 + 箴言。Ink onboarding 与 runInkApp 共用同一束。
+  // Ink 首启与主界面共享欢迎屏数据。
   const welcomeInfo = {
     model: opts.model || resolved?.model || "", // 首启尚无凭证时为空,引导完成后回填
-    thinking: process.env.DAO_REASONING_EFFORT || "max",
+    thinking: process.env.ANVIL_REASONING_EFFORT || "max",
     cwd: workspaceRoot,
     version: VERSION,
     branch: readGitHead(workspaceRoot).branch,
@@ -177,7 +181,7 @@ async function main() {
 
 // 收尾后显式退出:HTTP keep-alive socket 等滞留 handle 会让 Node 排不空事件循环、不自然退出。
 // 要紧的 await(mcp.close 等)都已在 main 内完成。
-(process.argv[2] === "--dao-shell-runner" && process.argv[3] ? runShellRunner(process.argv[3]) : main()).then(
+(process.argv[2] === "--anvil-shell-runner" && process.argv[3] ? runShellRunner(process.argv[3]) : main()).then(
   () => { process.exit(0); },
   (err) => {
     console.error("\n" + (err as Error).message);

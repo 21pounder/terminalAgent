@@ -1,7 +1,7 @@
 // 生成 docs/harness/wire/*.wire.{md,json}:真实拼装出"最终要发给 LLM 接口的内容"
 // (system prompt 全文、tools 的 JSON Schema、以及嵌入 system prompt 里的技能目录/子代理清单/记忆段落)。
 //
-// 用真实的本仓库 workspaceRoot + 真实的 ~/.dao 数据(记忆/技能/自定义子代理)跑一遍 index.ts 里
+// 用真实的本仓库 workspaceRoot + 真实的 ~/.anvil 数据(记忆/技能/自定义子代理)跑一遍 index.ts 里
 // 组装 systemPrompt 的同一段逻辑(不 import index.ts 本身——它是交互式 CLI 入口,直接 import 会拉起整个程序)。
 // 跑法:npm run debug:harness-wire
 //
@@ -66,21 +66,21 @@ async function main() {
 
   const toolSummaries = apiTools.map((t) => `- ${t.function.name}:${t.function.description}`).join("\n");
 
-  // ---- 记忆(真实读 ~/.dao/projects/<slug>/memory/MEMORY.md 索引) ----
+  // ---- 记忆(真实读 ~/.anvil/projects/<slug>/memory/MEMORY.md 索引) ----
   const today = new Date().toISOString().slice(0, 10);
   const memoryDir = memoryDirFor(workspaceRoot);
   const memoryIndex = loadMemoryIndex(memoryDir);
   const memoryText = memoryIndex.text;
   writeFileSync(
     path.join(outDir, "memory.wire.md"),
-    `<!-- 这是 buildSystemPrompt 记忆段里 {memory_index} 实际填入的 MEMORY.md 索引,真实生成于 ${today}(本仓库 + 你的 ~/.dao)。 -->\n\n` +
+    `<!-- 这是 buildSystemPrompt 记忆段里 {memory_index} 实际填入的 MEMORY.md 索引,真实生成于 ${today}(本仓库 + 你的 ~/.anvil)。 -->\n\n` +
       "```text\n" + memoryText + "\n```\n",
   );
 
-  // ---- 子代理类型(真实内置 + 本仓库 .dao/agents,若有) ----
+  // ---- 子代理类型(真实内置 + 本仓库 .anvil/agents,若有) ----
   const diskAgentDefs = await loadAgentDefs(
-    path.join(workspaceRoot, ".dao", "agents"),
-    path.join(os.homedir(), ".dao", "agents"),
+    path.join(workspaceRoot, ".anvil", "agents"),
+    path.join(os.homedir(), ".anvil", "agents"),
     [],
   );
   const diskAgentNames = new Set(diskAgentDefs.map((d) => d.agentType));
@@ -100,8 +100,8 @@ async function main() {
   // ---- 技能(内置 + 本仓库/用户磁盘技能,按真实禁用集) ----
   const skills = createSkillSwitches({
     bundled: BUNDLED_SKILLS,
-    disk: await loadSkills(path.join(os.homedir(), ".dao", "skills"), path.join(workspaceRoot, ".dao", "skills")),
-    disabledPath: path.join(os.homedir(), ".dao", "skills-disabled.json"),
+    disk: await loadSkills(path.join(os.homedir(), ".anvil", "skills"), path.join(workspaceRoot, ".anvil", "skills")),
+    disabledPath: path.join(os.homedir(), ".anvil", "skills-disabled.json"),
     sourceOf: () => "",
   }).active();
   const skillsSection = skillsSectionOf(skills);
@@ -127,7 +127,7 @@ async function main() {
     }) + agentTypesSection + skillsSection;
   writeFileSync(
     path.join(outDir, "system-prompt.wire.md"),
-    `<!-- 真实生成于 ${today}(本仓库 + 你的 ~/.dao),约 ${systemPrompt.length} 字符。` +
+    `<!-- 真实生成于 ${today}(本仓库 + 你的 ~/.anvil),约 ${systemPrompt.length} 字符。` +
       ` 由 buildSystemPrompt(...) + agentTypesSection + skillsSection 拼成,即 messages[0] 的完整 system 消息内容。 -->\n\n` +
       "```text\n" + systemPrompt + "\n```\n",
   );

@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import type { Skill } from "./skills.js";
 import type { BundledSkill } from "./bundled.js";
 
-// 技能开关:内置 + 磁盘(用户/项目/插件)技能的启用状态,持久化到禁用集文件(~/.dao/skills-disabled.json)。
+// 技能开关:内置 + 磁盘(用户/项目/插件)技能的启用状态,持久化到禁用集文件(~/.anvil/skills-disabled.json)。
 // /skills 文本命令、TUI 选择器、启动时组装可用列表、/context 统计都走这一处。
 // 同名磁盘技能覆盖内置;禁用集按名字记,同名的内置与磁盘共用一个开关。开关即时生效(见 syncSkills)。
 

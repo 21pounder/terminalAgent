@@ -170,7 +170,7 @@ async function executeBatch(
     else { results.set(tc.id, rejectMsg(tc, "用户拒绝执行该工具。")); ctx.permAudit?.decided(tc.function.name, capA, "ask-denied", "human"); }
   }
 
-  // S3.3 审计:记录写/执行/网络类工具的最终裁决(放行/拒绝)到 .dao/audit.log。
+  // S3.3 审计:记录写/执行/网络类工具的最终裁决(放行/拒绝)到 .anvil/audit.log。
   const auditIso = new Date().toISOString();
   for (const tc of toolCalls) {
     const cap = registry.get(tc.function.name)?.capability;

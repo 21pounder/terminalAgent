@@ -5,7 +5,7 @@ import { readFile, rm } from "node:fs/promises";
 /** 从剪贴板读取 PNG 图片，返回 base64 + mediaType。无图片或失败返回 null。 */
 export async function getImageFromClipboard(): Promise<{ base64: string; mediaType: string } | null> {
   if (process.platform !== "darwin") return null;
-  const tmpPath = `/tmp/dao_paste_${Date.now()}.png`;
+  const tmpPath = `/tmp/anvil_paste_${Date.now()}.png`;
   try {
     // 先检查剪贴板是否有 PNG 图片
     const check = execFileSync("osascript", ["-e", "the clipboard as «class PNGf»"], { timeout: 5000, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim();

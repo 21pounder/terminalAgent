@@ -30,7 +30,7 @@ export const GENERAL_PURPOSE_AGENT: BuiltInAgentDef = {
 export const EXPLORE_AGENT: BuiltInAgentDef = {
   agentType: "explore",
   whenToUse: "只读·彻底探查子代理:多策略搜索代码库/资料,跨多位置与命名惯例,只回提炼后的结论(适合范围广、要点散的调查)。",
-  get model() { return process.env.DAO_EXPLORE_MODEL?.trim() || "inherit"; },
+  get model() { return process.env.ANVIL_EXPLORE_MODEL?.trim() || "inherit"; },
   disallowedTools: ["Agent", "Edit", "Write"],
   omitClaudeMd: true,
   source: "built-in",

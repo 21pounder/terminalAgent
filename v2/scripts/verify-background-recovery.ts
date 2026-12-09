@@ -15,7 +15,7 @@ import { createTaskManager } from "../src/agent/tasks.js";
 import { recoverBackground } from "../src/session/recovery.js";
 import { Session } from "../src/session/session.js";
 const worker = process.argv[2] === "worker";
-const dir = process.argv[3] ?? mkdtempSync(path.join(tmpdir(), "dao-recovery-live-"));
+const dir = process.argv[3] ?? mkdtempSync(path.join(tmpdir(), "anvil-recovery-live-"));
 function awaitFile(file: string, limit = 20000) { return new Promise<void>((resolve, reject) => { const w = watch(path.dirname(file), () => { if (existsSync(file))
     end(); }); const t = setTimeout(() => end(Error(`timeout ${file}`)), limit); function end(e?: Error) { clearTimeout(t); w.close(); e ? reject(e) : resolve(); } if (existsSync(file))
     end(); }); }
@@ -25,14 +25,14 @@ if (worker) {
     processManager.bindStore(store);
     const command = "printf 'start\\n' >> starts; sleep 3; printf recovered > result";
     let id: string;
-    if (process.env.DAO_RECOVERY_TEST_BINARY) {
+    if (process.env.ANVIL_RECOVERY_TEST_BINARY) {
         const runId = randomUUID(), taskId = `proc-${runId.slice(0, 8)}`, runnerDir = path.join(dir, "runs", runId);
         mkdirSync(runnerDir, { recursive: true });
         const snapshot = { taskId, runId, kind: "shell" as const, background: true, description: command, status: "running" as const, recovery: "runner" as const, runnerDir };
         runtime.publish({ type: "started", snapshot });
-        durableJson(path.join(runnerDir, "manifest.json"), { sessionId: store.sessionId, taskId, runId, command, cwd: dir, endpoint: path.join(tmpdir(), `dao-${runId}.sock`) });
+        durableJson(path.join(runnerDir, "manifest.json"), { sessionId: store.sessionId, taskId, runId, command, cwd: dir, endpoint: path.join(tmpdir(), `anvil-${runId}.sock`) });
         writeFileSync(path.join(runnerDir, "capability"), randomUUID(), { mode: 0o600 });
-        const runner = spawn(process.env.DAO_RECOVERY_TEST_BINARY, ["--dao-shell-runner", runnerDir], { detached: true, stdio: "ignore" });
+        const runner = spawn(process.env.ANVIL_RECOVERY_TEST_BINARY, ["--anvil-shell-runner", runnerDir], { detached: true, stdio: "ignore" });
         runner.unref();
         await awaitFile(path.join(runnerDir, "runner-state.json"));
         const shell = new ManagedShell(store, snapshot, event => runtime.publish(event));

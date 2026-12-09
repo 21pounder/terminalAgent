@@ -2,9 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 给 DAO 的关键路径 UI 文案做中英双语——启动按系统 locale 检测语言(检测不到默认英文),onboarding/首启引导/目录信任/凭证报错/Ink 欢迎屏页脚跟随语言切换。
+**Goal:** 给 ANVIL 的关键路径 UI 文案做中英双语——启动按系统 locale 检测语言(检测不到默认英文),onboarding/首启引导/目录信任/凭证报错/Ink 欢迎屏页脚跟随语言切换。
 
-**Architecture:** 新增 `src/i18n/`(`resolveLang`+`setLang`+`t`+`tips`+`readUserLang`,两套扁平字典 zh/en),`main()` 早期定一次语言;把 `index.ts`/`auth_wizard.ts`/`Welcome.tsx`/`tips.ts` 的关键路径中文串换成 `t(key)`/`tips()`。名句/落款/太极与模型输出语言一律不动。
 
 **Tech Stack:** TypeScript (ESM, `.js` import 后缀)、vitest(`npm test`)、注入式 env 做单测。
 
@@ -12,9 +11,8 @@
 
 ## Global Constraints
 
-- 检测优先级:`DAO_LANG` > `~/.dao/settings.json` 顶层 `lang` > 系统 `LC_ALL`||`LC_MESSAGES`||`LANG`(首段 `zh*`→zh,其余→en)> 默认 `en`。
-- 支持语言仅 `zh`/`en`;`DAO_LANG`/`lang` 只认 `zh`/`en`(及 `zh-CN`/`zh_CN`→zh),非法值忽略后继续向下。
-- **不动**:系统提示词/模型输出语言;`Welcome.tsx` 的 `maxim`/`WORDMARK`/`taiji`/`DAO CODE` 落款;`/account` 选择器等非关键路径文案。
+- 检测优先级:`ANVIL_LANG` > `~/.anvil/settings.json` 顶层 `lang` > 系统 `LC_ALL`||`LC_MESSAGES`||`LANG`(首段 `zh*`→zh,其余→en)> 默认 `en`。
+- 支持语言仅 `zh`/`en`;`ANVIL_LANG`/`lang` 只认 `zh`/`en`(及 `zh-CN`/`zh_CN`→zh),非法值忽略后继续向下。
 - **不做**:`/lang` 运行时命令;第三方 i18n 库;项目级 settings 参与语言决策。
 - `t()` 缺 key → 返回 key 本身(不崩);占位用 `{0}{1}…` 位置插值。
 - ESM import 带 `.js` 后缀;commit message 不加任何 AI 署名。
@@ -34,7 +32,7 @@
   - `setLang(l: Lang): void` / `getLang(): Lang`
   - `t(key: string, ...args: (string|number)[]): string`
   - `tips(): string[]`
-  - `readUserLang(): Promise<string|undefined>`(读 `~/.dao/settings.json` 顶层 `lang`,容错)
+  - `readUserLang(): Promise<string|undefined>`(读 `~/.anvil/settings.json` 顶层 `lang`,容错)
 
 - [ ] **Step 1: 写失败测试** — 创建 `src/i18n/i18n.test.ts`:
 
@@ -43,8 +41,8 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { resolveLang, setLang, getLang, t, tips } from "./i18n.js";
 
 describe("resolveLang", () => {
-  it("DAO_LANG 压过 settings 压过系统 locale", () => {
-    expect(resolveLang({ DAO_LANG: "zh", LANG: "en_US" }, "en")).toBe("zh");
+  it("ANVIL_LANG 压过 settings 压过系统 locale", () => {
+    expect(resolveLang({ ANVIL_LANG: "zh", LANG: "en_US" }, "en")).toBe("zh");
   });
   it("settings.lang 压过系统 locale", () => {
     expect(resolveLang({ LANG: "en_US.UTF-8" }, "zh")).toBe("zh");
@@ -59,11 +57,11 @@ describe("resolveLang", () => {
   it("全空 → 默认 en", () => {
     expect(resolveLang({})).toBe("en");
   });
-  it("非法 DAO_LANG 忽略后向下取系统 locale", () => {
-    expect(resolveLang({ DAO_LANG: "xx", LANG: "zh_CN" })).toBe("zh");
+  it("非法 ANVIL_LANG 忽略后向下取系统 locale", () => {
+    expect(resolveLang({ ANVIL_LANG: "xx", LANG: "zh_CN" })).toBe("zh");
   });
-  it("DAO_LANG=zh-CN 归一化为 zh", () => {
-    expect(resolveLang({ DAO_LANG: "zh-CN" })).toBe("zh");
+  it("ANVIL_LANG=zh-CN 归一化为 zh", () => {
+    expect(resolveLang({ ANVIL_LANG: "zh-CN" })).toBe("zh");
   });
 });
 
@@ -101,20 +99,20 @@ Expected: FAIL — 模块不存在。
 
 ```ts
 export const zh: Record<string, string> = {
-  "onboard.welcome": "欢迎使用 DAO CODE。先完成两步设置。",
+  "onboard.welcome": "欢迎使用 ANVIL。先完成两步设置。",
   "onboard.step1": "[1/2] DeepSeek API key",
   "onboard.done": "✓ 设置完成,开始吧。",
   "key.help": "获取 key:https://platform.deepseek.com/api_keys",
   "key.missing.title": "未找到 DeepSeek API key。请用以下任一方式设置:",
   "key.missing.env": "  • 环境变量:export DEEPSEEK_API_KEY=sk-...",
   "key.missing.dotenv": "  • 项目 .env:在 .env 写一行 DEEPSEEK_API_KEY=sk-...",
-  "key.missing.tty": "  • 在终端直接运行 dao(不接管道),会引导你粘贴并保存 key",
+  "key.missing.tty": "  • 在终端直接运行 anvil(不接管道),会引导你粘贴并保存 key",
   "key.envSource": "※ 正在使用来自环境变量 {0} 的 key(覆盖了已存 profile)。",
   "trust.step2": "[2/2] 目录信任",
-  "trust.prompt": "⚠ 此文件夹尚未信任:\n  {0}\ndao 会加载并可能执行它的项目配置(.dao/settings.json 与 hooks.json)。\n是否信任此文件夹?[y/N] ",
+  "trust.prompt": "⚠ 此文件夹尚未信任:\n  {0}\ndao 会加载并可能执行它的项目配置(.anvil/settings.json 与 hooks.json)。\n是否信任此文件夹?[y/N] ",
   "trust.trusted": "✓ 已信任此文件夹,加载其项目配置。",
-  "trust.untrusted": "已继续(未信任):项目级 settings/hooks 不加载。之后可运行 `dao trust` 信任。",
-  "trust.nonTty": "⚠ 未信任此目录的项目配置(.dao/settings.json 与 hooks.json 未加载)。确认安全后运行 `dao trust` 再启动以加载。",
+  "trust.untrusted": "已继续(未信任):项目级 settings/hooks 不加载。之后可运行 `anvil trust` 信任。",
+  "trust.nonTty": "⚠ 未信任此目录的项目配置(.anvil/settings.json 与 hooks.json 未加载)。确认安全后运行 `anvil trust` 再启动以加载。",
   "wizard.paste": "请粘贴你的 key: ",
   "wizard.abandoned": "未输入 key,已放弃。",
   "wizard.validating": "正在校验 key…",
@@ -135,24 +133,24 @@ export const zh: Record<string, string> = {
 
 export const zhTips: string[] = [
   "输入 / 看全部命令 · @ 引用文件 · Shift+Tab 切权限模式 · Esc 打断",
-  "新项目先 /init —— 扫描仓库生成 DAO.md,以后每次会话自动加载项目约定",
-  "/skills 看可用技能;dao skill add <git> 装一套(如 superpowers),会自动适配工具名",
-  "dao plugin add <git> 装插件 —— 一个插件可打包多个技能",
+  "新项目先 /init —— 扫描仓库生成 ANVIL.md,以后每次会话自动加载项目约定",
+  "/skills 看可用技能;anvil skill add <git> 装一套(如 superpowers),会自动适配工具名",
+  "anvil plugin add <git> 装插件 —— 一个插件可打包多个技能",
   "/context 看上下文占用;接近上限会自动压缩,也可手动 /compact",
   "/rewind 回退对话;/rewind <n> code 连文件一起回滚(影子 git,不动你的真实 git 提交)",
   "/restore 把工作区文件回退到上一个检查点;回退前会自动存档,可再找回",
   "/resume 列出历史会话并载入其上下文;/branch 存分支,/rename 命名会话",
-  "/diff 看未提交改动;/review 让 dao 审一遍(也能审 gh PR);/security-review 查安全",
+  "/diff 看未提交改动;/review 让 anvil 审一遍(也能审 gh PR);/security-review 查安全",
   "大任务:/goal <目标> 自主连续推进(直接带目标开跑);任务够大时会自动按研究→综合→实现→验证分阶段编排子代理",
   "/batch 把大改拆给多个 worktree 子代理并行做,各自一个分支",
-  "/loop 5m <要做的事> 会话内周期跑;dao schedule 用本地 cron 定时跑",
+  "/loop 5m <要做的事> 会话内周期跑;anvil schedule 用本地 cron 定时跑",
   "Shift+Tab 循环权限模式:默认 → auto(AI 裁决) → 规划;接受编辑用 /mode acceptEdits 进",
   "/bypass 免审批(慎用);deny 规则与敏感路径(.ssh/.git/凭据…)仍会拦你",
-  "dao 会自动记忆;/remember <事> 手动记一条,/memory 看用户/知识/项目三层记忆",
+  "anvil 会自动记忆;/remember <事> 手动记一条,/memory 看用户/知识/项目三层记忆",
   "/effort 调思考强度(low/medium/high/max);/cost 看用量与缓存命中率",
   "粘贴大段文字会自动折叠成占位;/copy 复制最后一条回答到剪贴板",
   "卡住了?/debug 读会话日志诊断;/doctor 自检环境(API key / PATH / 二进制签名)",
-  "可让 dao 派 explore 子代理彻底查、verify 子代理对抗性验证(它会真跑起来找反例)",
+  "可让 anvil 派 explore 子代理彻底查、verify 子代理对抗性验证(它会真跑起来找反例)",
   "/simplify 清理刚改的代码(只质量不抓 bug);/skillify 把本次经验提炼成技能",
   "/tasks 看后台子代理;/mcp 看已连 MCP 服务器;/agents 看可用子代理类型",
   "运行中可继续输入,回车排队执行;Esc 随时优雅打断(模型流与 shell 一起停)",
@@ -163,20 +161,20 @@ export const zhTips: string[] = [
 
 ```ts
 export const en: Record<string, string> = {
-  "onboard.welcome": "Welcome to DAO CODE. Two quick setup steps.",
+  "onboard.welcome": "Welcome to ANVIL. Two quick setup steps.",
   "onboard.step1": "[1/2] DeepSeek API key",
   "onboard.done": "✓ Setup complete. Let's go.",
   "key.help": "Get a key: https://platform.deepseek.com/api_keys",
   "key.missing.title": "No DeepSeek API key found. Set one up via any of:",
   "key.missing.env": "  • Env var: export DEEPSEEK_API_KEY=sk-...",
   "key.missing.dotenv": "  • Project .env: add a line DEEPSEEK_API_KEY=sk-...",
-  "key.missing.tty": "  • Run dao directly in a terminal (no pipe) to be guided through pasting and saving a key",
+  "key.missing.tty": "  • Run anvil directly in a terminal (no pipe) to be guided through pasting and saving a key",
   "key.envSource": "※ Using the key from env var {0} (overriding the stored profile).",
   "trust.step2": "[2/2] Folder trust",
-  "trust.prompt": "⚠ This folder is not yet trusted:\n  {0}\ndao will load and may execute its project config (.dao/settings.json and hooks.json).\nTrust this folder? [y/N] ",
+  "trust.prompt": "⚠ This folder is not yet trusted:\n  {0}\ndao will load and may execute its project config (.anvil/settings.json and hooks.json).\nTrust this folder? [y/N] ",
   "trust.trusted": "✓ Folder trusted; loading its project config.",
-  "trust.untrusted": "Continuing (untrusted): project-level settings/hooks not loaded. Run `dao trust` later to trust.",
-  "trust.nonTty": "⚠ This folder's project config is untrusted (.dao/settings.json and hooks.json not loaded). Run `dao trust` once you've confirmed it's safe, then restart to load.",
+  "trust.untrusted": "Continuing (untrusted): project-level settings/hooks not loaded. Run `anvil trust` later to trust.",
+  "trust.nonTty": "⚠ This folder's project config is untrusted (.anvil/settings.json and hooks.json not loaded). Run `anvil trust` once you've confirmed it's safe, then restart to load.",
   "wizard.paste": "Paste your key: ",
   "wizard.abandoned": "No key entered; aborted.",
   "wizard.validating": "Validating key…",
@@ -197,24 +195,24 @@ export const en: Record<string, string> = {
 
 export const enTips: string[] = [
   "Type / for all commands · @ to reference files · Shift+Tab to switch permission mode · Esc to interrupt",
-  "New project? Run /init — it scans the repo into DAO.md, auto-loaded every session afterward",
-  "/skills lists available skills; dao skill add <git> installs a set (e.g. superpowers), tool names auto-adapted",
-  "dao plugin add <git> installs a plugin — one plugin can bundle several skills",
+  "New project? Run /init — it scans the repo into ANVIL.md, auto-loaded every session afterward",
+  "/skills lists available skills; anvil skill add <git> installs a set (e.g. superpowers), tool names auto-adapted",
+  "anvil plugin add <git> installs a plugin — one plugin can bundle several skills",
   "/context shows context usage; it auto-compacts near the limit, or run /compact manually",
   "/rewind rewinds the conversation; /rewind <n> code rolls back files too (shadow git, your real commits untouched)",
   "/restore reverts workspace files to the last checkpoint; it auto-saves before reverting, so you can recover",
   "/resume lists past sessions and loads their context; /branch saves a branch, /rename names a session",
-  "/diff shows uncommitted changes; /review has dao review them (gh PRs too); /security-review checks security",
+  "/diff shows uncommitted changes; /review has anvil review them (gh PRs too); /security-review checks security",
   "Big tasks: /goal <goal> drives autonomously; when large enough it orchestrates subagents in research→synthesize→implement→verify phases",
   "/batch splits a big change across parallel worktree subagents, each on its own branch",
-  "/loop 5m <thing> runs periodically in-session; dao schedule runs it on local cron",
+  "/loop 5m <thing> runs periodically in-session; anvil schedule runs it on local cron",
   "Shift+Tab cycles permission modes: default → auto (AI-judged) → plan; for accept-edits use /mode acceptEdits",
   "/bypass skips approvals (careful); deny rules and sensitive paths (.ssh/.git/credentials…) still block you",
-  "dao remembers automatically; /remember <thing> notes one manually, /memory shows the user/knowledge/project layers",
+  "anvil remembers automatically; /remember <thing> notes one manually, /memory shows the user/knowledge/project layers",
   "/effort tunes thinking depth (low/medium/high/max); /cost shows usage and cache hit rate",
   "Large pasted text auto-collapses to a placeholder; /copy copies the last answer to the clipboard",
   "Stuck? /debug reads the session log to diagnose; /doctor checks your env (API key / PATH / binary signature)",
-  "Have dao dispatch an explore subagent to dig, or a verify subagent to adversarially test (it actually runs things to find counterexamples)",
+  "Have anvil dispatch an explore subagent to dig, or a verify subagent to adversarially test (it actually runs things to find counterexamples)",
   "/simplify cleans up code you just changed (quality only, no bug hunting); /skillify distills this session into a skill",
   "/tasks shows background subagents; /mcp shows connected MCP servers; /agents shows available subagent types",
   "Keep typing while it runs — Enter queues; Esc interrupts gracefully anytime (model stream and shell stop together)",
@@ -235,7 +233,7 @@ export type Lang = "zh" | "en";
 const DICTS: Record<Lang, Record<string, string>> = { zh, en };
 const TIPS: Record<Lang, string[]> = { zh: zhTips, en: enTips };
 
-// 归一化一个显式语言值(DAO_LANG / settings.lang):zh*/zh-CN → zh;en → en;其余 → undefined(非法,忽略)。
+// 归一化一个显式语言值(ANVIL_LANG / settings.lang):zh*/zh-CN → zh;en → en;其余 → undefined(非法,忽略)。
 function normExplicit(v: string | undefined): Lang | undefined {
   if (!v) return undefined;
   const s = v.toLowerCase();
@@ -244,10 +242,10 @@ function normExplicit(v: string | undefined): Lang | undefined {
   return undefined;
 }
 
-// 优先级:DAO_LANG > settingsLang > 系统 locale(LC_ALL||LC_MESSAGES||LANG)> 默认 en。
+// 优先级:ANVIL_LANG > settingsLang > 系统 locale(LC_ALL||LC_MESSAGES||LANG)> 默认 en。
 export function resolveLang(env: Record<string, string | undefined>, settingsLang?: string): Lang {
   return (
-    normExplicit(env.DAO_LANG) ??
+    normExplicit(env.ANVIL_LANG) ??
     normExplicit(settingsLang) ??
     (((env.LC_ALL || env.LC_MESSAGES || env.LANG || "").toLowerCase().startsWith("zh")) ? "zh" : "en")
   );
@@ -265,10 +263,10 @@ export function t(key: string, ...args: (string | number)[]): string {
 
 export function tips(): string[] { return TIPS[current]; }
 
-// 读 ~/.dao/settings.json 顶层 lang;缺失/损坏/无字段 → undefined(容错,绝不抛)。
+// 读 ~/.anvil/settings.json 顶层 lang;缺失/损坏/无字段 → undefined(容错,绝不抛)。
 export async function readUserLang(): Promise<string | undefined> {
   try {
-    const raw = await fs.readFile(path.join(os.homedir(), ".dao", "settings.json"), "utf8");
+    const raw = await fs.readFile(path.join(os.homedir(), ".anvil", "settings.json"), "utf8");
     const v = (JSON.parse(raw) as { lang?: unknown }).lang;
     return typeof v === "string" ? v : undefined;
   } catch {
@@ -429,7 +427,6 @@ git commit -m "feat(i18n): auth_wizard 文案与校验报错走 t();修受影响
 ### Task 4: 接线 Welcome.tsx 页脚 + tips.ts
 
 **Files:**
-- Modify: `src/tui/Welcome.tsx`(页脚 104-130;**不动** maxim/wordmark/taiji)
 - Modify: `src/tui/tips.ts`(`randomTip` 改从 `tips()` 取)
 
 **Interfaces:**
@@ -468,7 +465,6 @@ export function randomTip(): string {
           <Text color={c("dim")}>{t("welcome.hint")}</Text>
           <Text color={c("jade")}>{t("welcome.try")}{tip}</Text>
 ```
-**不动** `sealLine`(maxim/落款)与 taiji/wordmark。
 
 - [ ] **Step 3: 跑测试确认通过**
 
@@ -481,7 +477,7 @@ Expected: 全套全绿。
 
 ```bash
 git add src/tui/Welcome.tsx src/tui/tips.ts
-git commit -m "feat(i18n): 欢迎屏页脚与 tips 走 i18n(名句/太极不动)"
+git commit -m "feat(i18n): 欢迎屏页脚与 tips 走 i18n"
 ```
 
 ---
@@ -503,10 +499,10 @@ Expected: 均成功。
 - [ ] **Step 3: 双语启动自查(手动,可选)**
 
 ```bash
-DAO_LANG=en npm run dev   # 预期:欢迎/页脚/提示为英文,名句仍中文
-DAO_LANG=zh npm run dev   # 预期:全中文
+ANVIL_LANG=en npm run dev   # 预期:欢迎/页脚/提示为英文
+ANVIL_LANG=zh npm run dev   # 预期:全中文
 ```
-Expected: 英文路径无残留中文功能文案;名句/太极保持中文。
+Expected: 英文路径无残留中文功能文案。
 
 - [ ] **Step 4:(无代码改动则无 commit)**
 
@@ -514,7 +510,7 @@ Expected: 英文路径无残留中文功能文案;名句/太极保持中文。
 
 ## Self-Review
 
-- **Spec 覆盖**:§2.1 i18n.ts→Task1;§2.2 readUserLang→Task1;§2.3 启动接线→Task2;§2.4 替换清单 index→Task2 / auth_wizard→Task3 / Welcome+tips→Task4;§5 测试→Task1 内联 + Task3 修 auth_wizard.test + Task5 全量。§3 不做项(无 /lang、不碰系统提示、名句不动)无对应任务(正确)。
+- **Spec 覆盖**:§2.1 i18n.ts→Task1;§2.2 readUserLang→Task1;§2.3 启动接线→Task2;§2.4 替换清单 index→Task2 / auth_wizard→Task3 / Welcome+tips→Task4;§5 测试→Task1 内联 + Task3 修 auth_wizard.test + Task5 全量。§3 不做项(无 /lang、不碰系统提示)无对应任务(正确)。
 - **占位符扫描**:无 TBD/TODO;zh 值逐字抄源、en 值全部给出;每个 code step 含完整代码与命令、预期输出。
 - **类型一致**:`Lang`/`resolveLang`/`setLang`/`getLang`/`t`/`tips`/`readUserLang` 在 Task1 定义,Task2-4 一致消费;字典 key(`onboard.*`/`trust.*`/`wizard.*`/`validate.reason.*`/`welcome.*`/`key.*`)在 zh/en 两表与各替换点完全对应。
 - **回归面**:经全库 grep,替换范围内唯一断中文串的旧测试是 `auth_wizard.test.ts:67`(Task3 Step2 修);`App.test.tsx` 的"粘贴新账户"等不在范围。

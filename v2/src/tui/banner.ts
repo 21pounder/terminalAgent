@@ -48,7 +48,7 @@ export function logoRows(art: readonly string[], face: Semantic): { text: string
 }
 
 export const anvilRows = logoRows(ANVIL, "dim");
-export const wordmarkRows = logoRows(WORDMARK, "jade");
+export const wordmarkRows = logoRows(WORDMARK, "accent");
 
 export function shortenPath(p: string): string {
   const segments = p.split(/[\\/]/).filter(Boolean);
@@ -99,12 +99,12 @@ export function buildWelcome(
     ` ${P("·", "dim")} ${P("1M 上下文", "ink")}`;
   const l2 =
     `${P("目录", "dim")} ${P(shortenPath(info.cwd), "ink")}` +
-    (info.branch ? `   ${P(`⎇ ${info.branch}`, "jade")}` : "");
+    (info.branch ? `   ${P(`⎇ ${info.branch}`, "accent")}` : "");
   out.push(indent + l1);
   out.push(indent + l2);
 
   blank();
-  // 水墨分隔(随终端加宽,填得更满)+ 提示
+  // 分隔线(随终端加宽,填得更满)+ 提示
   const ruleW = Math.max(0, Math.min(cols - 8, 100));
   const ruleRaw = "╌".repeat(ruleW);
   out.push(centerColored(P(ruleRaw, "dim"), ruleW, cols));

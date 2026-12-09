@@ -1,4 +1,4 @@
-import { promises as fs, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { promises as fs, existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname as pathDirname } from "node:path";
 
 // 权限模式只有两个:default(工作区内放行、越界/凭据/MCP/硬黑名单才问)与 bypassPermissions(=yolo,
@@ -45,9 +45,15 @@ export function parseSettings(raw: string): PermissionsConfig & { legacy: string
 
 // 企业托管策略文件(最高优先级,参考 managed-settings.json)。平台可注入便于测试。
 export function enterpriseSettingsPath(platform: NodeJS.Platform = process.platform): string {
-  if (platform === "darwin") return "/Library/Application Support/DaoCode/managed-settings.json";
-  if (platform === "win32") return "C:/ProgramData/DaoCode/managed-settings.json";
-  return "/etc/dao/managed-settings.json";
+  if (platform === "darwin") return "/Library/Application Support/Anvil/managed-settings.json";
+  if (platform === "win32") return "C:/ProgramData/Anvil/managed-settings.json";
+  return "/etc/anvil/managed-settings.json";
+}
+
+export function activeEnterpriseSettingsPath(): string {
+  const current = enterpriseSettingsPath();
+  if (existsSync(current)) return current;
+  return current.replace("/Anvil/", "/DaoCode/").replace("/etc/anvil/", "/etc/dao/");
 }
 
 // 从命令行参数抽取权限设置,并返回剔除了这些 flag(及其取值)后的剩余参数。

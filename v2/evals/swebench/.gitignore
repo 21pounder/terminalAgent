@@ -1,5 +1,5 @@
 runs/
 instances.jsonl
 predictions*.jsonl
-dao-linux-x64
+anvil-linux-x64
 *.log

@@ -2,8 +2,8 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 // LSP 集成不接入任何语言的 server 二进制——纯协议客户端 + 用户自己配"扩展名→server 命令"的映射
-// (同 diagnostics.ts 的 DAO_DIAGNOSTICS_CMD 思路,只是这里是双向协议)。没配置的文件类型直接报错,
-// 不负责帮用户装好每种语言的 server。配置文件 .dao/lsp.json(用户级 ~/.dao/lsp.json 优先级更低,
+// (同 diagnostics.ts 的 ANVIL_DIAGNOSTICS_CMD 思路,只是这里是双向协议)。没配置的文件类型直接报错,
+// 不负责帮用户装好每种语言的 server。配置文件 .anvil/lsp.json(用户级 ~/.anvil/lsp.json 优先级更低,
 // 项目级覆盖同名 server):
 //   { "servers": { "typescript": { "command": "typescript-language-server", "args": ["--stdio"],
 //                                   "extensions": [".ts", ".tsx"] } } }

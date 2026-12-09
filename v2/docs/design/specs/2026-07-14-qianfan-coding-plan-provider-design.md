@@ -1,6 +1,6 @@
 # 千帆 Token Plan provider — 设计定稿
 
-> 给 DAO 接百度千帆 Token Plan(个人版):新增 `qianfan` provider。**关键事实**:千帆 Token Plan 个人版的模型列表里含 `deepseek-v4-pro`/`deepseek-v4-flash`,串与 DAO 现用**完全一致**(与 `volcengine` 子项目同款结论)。因此复用 `volcengine` 已验证的最小改动模式:扩 provider 枚举/DEFAULTS、按 provider 选校验探针、onboarding 加一项。**不引入模型映射/分档表**。
+> 给 ANVIL 接百度千帆 Token Plan(个人版):新增 `qianfan` provider。**关键事实**:千帆 Token Plan 个人版的模型列表里含 `deepseek-v4-pro`/`deepseek-v4-flash`,串与 ANVIL 现用**完全一致**(与 `volcengine` 子项目同款结论)。因此复用 `volcengine` 已验证的最小改动模式:扩 provider 枚举/DEFAULTS、按 provider 选校验探针、onboarding 加一项。**不引入模型映射/分档表**。
 
 定稿日期 2026-07-14。参考先例:`docs/design/specs/2026-06-28-volcengine-coding-plan-provider-design.md`(同款 coding-plan provider,已实现并验收)。
 
@@ -19,11 +19,11 @@
 - **协议**:文档给出两条兼容路径——
   - OpenAI 兼容:base `https://qianfan.baidubce.com/v2/tokenplan/personal`,完整端点 `.../chat/completions`。
   - Anthropic 兼容:base `https://qianfan.baidubce.com/anthropic/tokenplan/personal`,完整端点 `.../v1/messages`。
-  DAO 的 client 固定走 `${baseUrl}/chat/completions` + `Authorization: Bearer`(OpenAI 兼容),故取 **OpenAI 兼容 base**,协议层零改动,与 `volcengine` 同款。
-- **模型**:文档列出的 Token Plan 个人版模型含 `deepseek-v4-pro`、`deepseek-v4-flash`、`glm-5.2`、`glm-5.1`、`kimi-k2.6`、`ernie-5.1`。**DeepSeek 两档串与 DAO 现用的完全相同**——与 `volcengine` 子项目一样的幸运结论,不引入分档表。
+  ANVIL 的 client 固定走 `${baseUrl}/chat/completions` + `Authorization: Bearer`(OpenAI 兼容),故取 **OpenAI 兼容 base**,协议层零改动,与 `volcengine` 同款。
+- **模型**:文档列出的 Token Plan 个人版模型含 `deepseek-v4-pro`、`deepseek-v4-flash`、`glm-5.2`、`glm-5.1`、`kimi-k2.6`、`ernie-5.1`。**DeepSeek 两档串与 ANVIL 现用的完全相同**——与 `volcengine` 子项目一样的幸运结论,不引入分档表。
 - **Key 来源**:Token Plan 个人版**要求专用 API Key**,不能用千帆平台通用 Key;从控制台「我的订阅」页(`console.bce.baidu.com/qianfan/resource/token-plan`)获取。
 - **套餐**:月度共享 token 池,Mini(10M/¥9.9)、Lite(42M/¥40)、Pro(230M/¥200)、Max(700M/¥600),按月计费刷新。
-- **使用限制**(文档原文强调):仅限编程工具/Agent 平台内的交互式使用,不可用于自动化脚本或应用后端,违反可能导致订阅暂停或 Key 被封禁。这是外部约束,不在 DAO 代码里做强制(DAO 本身就是交互式编程工具,天然符合)。
+- **使用限制**(文档原文强调):仅限编程工具/Agent 平台内的交互式使用,不可用于自动化脚本或应用后端,违反可能导致订阅暂停或 Key 被封禁。这是外部约束,不在 ANVIL 代码里做强制(ANVIL 本身就是交互式编程工具,天然符合)。
 - **`/models` 端点是否存在**:文档只列出 `chat/completions`(OpenAI 兼容)与 `v1/messages`(Anthropic 兼容)两个端点,**未提及 `/models`**。与 `volcengine` coding-plan 路径一样,判定为大概率不存在,采用同款最小 `chat/completions` 探针兜底(§2.3);留待真实 key 实测确认(§5)。
 
 > 取消分档表的理由:与 `volcengine` 完全一致——DeepSeek 两档串两边一字不差,分档表是过度设计(YAGNI)。
@@ -48,7 +48,7 @@ export const DEFAULTS: Record<Provider, { baseUrl: string; model: string }> = {
 
 ### 2.2 凭证来源
 
-无需新增 env 源——DAO 已在 volcengine 上线后的一次改动里**去掉了环境变量 API key 支持**(`CHANGELOG.md:23`),统一走 profile(`~/.dao/config.json`/钥匙串,`/account`/`/login` 管理)或 headless 的 `--api-key <key> --provider <provider>`。千帆直接复用这条路径,只需把 `"qianfan"` 加进 `--provider` 的合法值列表(`src/index.ts:244`)。
+无需新增 env 源——ANVIL 已在 volcengine 上线后的一次改动里**去掉了环境变量 API key 支持**(`CHANGELOG.md:23`),统一走 profile(`~/.anvil/config.json`/钥匙串,`/account`/`/login` 管理)或 headless 的 `--api-key <key> --provider <provider>`。千帆直接复用这条路径,只需把 `"qianfan"` 加进 `--provider` 的合法值列表(`src/index.ts:244`)。
 
 ### 2.3 校验探针(`src/config/validate_key.ts`)
 
@@ -77,9 +77,9 @@ if (cred.provider === "volcengine" || cred.provider === "qianfan") {
 
 - **不引入分档表/模型映射层**(DeepSeek 两档串两边一致)。
 - 不支持 Token Plan 里的 glm/kimi/ernie 等非 DeepSeek 模型。
-- 不接 Anthropic 兼容协议路径(DAO 是 OpenAI 兼容 client)。
-- 不做套餐额度(Mini/Lite/Pro/Max)的用量追踪/展示——DAO 对 volcengine 的额度同样只是透传错误,不建模。
-- 不在代码里强制"仅限交互式使用"的平台限制——DAO 本身即交互式编程工具,天然合规,无需运行时校验。
+- 不接 Anthropic 兼容协议路径(ANVIL 是 OpenAI 兼容 client)。
+- 不做套餐额度(Mini/Lite/Pro/Max)的用量追踪/展示——ANVIL 对 volcengine 的额度同样只是透传错误,不建模。
+- 不在代码里强制"仅限交互式使用"的平台限制——ANVIL 本身即交互式编程工具,天然合规,无需运行时校验。
 
 ## 4. 单元测试(mock fetch,不依赖真实 key)
 
@@ -102,13 +102,13 @@ if (cred.provider === "volcengine" || cred.provider === "qianfan") {
 | 项 | 风险 | 处置 |
 |---|---|---|
 | `/models` 探针 | 文档未列出该端点,可能确实不存在,也可能只是文档遗漏 | 先用 volcengine 同款 chat 探针兜底;实测若发现 `/models` 其实可用,不影响正确性(chat 探针更贵一点点但仍是最小 token) |
-| 模型串 | 官方文档已列出 `deepseek-v4-pro`/`deepseek-v4-flash`,与 DAO 现用一致 | 低风险;`DEFAULTS` 仍可后续覆盖以防改名 |
+| 模型串 | 官方文档已列出 `deepseek-v4-pro`/`deepseek-v4-flash`,与 ANVIL 现用一致 | 低风险;`DEFAULTS` 仍可后续覆盖以防改名 |
 | 套餐额度 | 月度共享 token 池,超限行为未知(报错/降级/断流) | 超限错误透传给用户,呈现来源;不在本子项目建模 |
-| 使用限制 | 平台明文禁止脚本/后端自动化调用 | DAO 是交互式工具,天然合规;不写运行时校验 |
+| 使用限制 | 平台明文禁止脚本/后端自动化调用 | ANVIL 是交互式工具,天然合规;不写运行时校验 |
 
 ## 7. 与既有子项目的关系
 
-千帆是 `volcengine`(子项目 C)之后的第二个 coding-plan 型 provider,复用同一套已验证的最小改动骨架(provider 枚举/DEFAULTS/探针选择/onboarding 加项),不新增抽象层。i18n 展示层(子项目 B)与道家 onboarding 整合层(子项目 A)已支持"任意 provider 的 meta",千帆直接消费,无需改动 A/B 的既有机制。
+千帆是 `volcengine`(子项目 C)之后的第二个 coding-plan 型 provider,复用同一套已验证的最小改动骨架(provider 枚举/DEFAULTS/探针选择/onboarding 加项),不新增抽象层。i18n 展示层(子项目 B)与首启向导 整合层(子项目 A)已支持"任意 provider 的 meta",千帆直接消费,无需改动 A/B 的既有机制。
 
 ## 8. 实测后回填(真实 key 验证 + 账户/模型管理加固)
 

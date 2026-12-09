@@ -4,7 +4,7 @@
 //   (b) 刚写完、这次运行完全没有执行到的新代码分支,是未验证代码,需要静态回读或主动触发。
 //
 // 真实卡点:model-extraction-relu-logits(pro+default 赛道 2026-08-02,
-// jobs-pro-default/pro-2048mb-0802/model-extraction-relu-logits__2SZyhky)。DAO 重写
+// jobs-pro-default/pro-2048mb-0802/model-extraction-relu-logits__2SZyhky)。ANVIL 重写
 // steal.py 后跑了一次,Phase 1(60条随机直线扫描)恰好凑齐20个神经元,得到 "20/20 perfect
 // matches",随即 TodoWrite 全部勾完、调用 VerifyDone、收尾。脚本里 Phase 3(找不到足够神经元
 // 时的重试分支)全新写入但这次运行完全没有执行到,其中 `all_changes.extend(changes)` 对着一个

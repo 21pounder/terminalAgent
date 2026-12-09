@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""失败题自动体检——把"这题是任务难度还是DAO框架的锅"这个问题,从每次靠人记得去查
+"""失败题自动体检——把"这题是任务难度还是ANVIL框架的锅"这个问题,从每次靠人记得去查
 变成每道失败题跑一遍就有的固定产出。对应 README"基准驱动自进化"设计里说的"经验可观测"
 debugger 那一层,之前一直是手工读日志时想起来才查,这个脚本把检查项固化下来。
 
@@ -16,8 +16,8 @@ debugger 那一层,之前一直是手工读日志时想起来才查,这个脚本
    的强信号(schemelike-metacircular-eval/tune-mjcf 的 eval.scm/eval.py 假阳性就是
    这么揪出来的:文件名撞上 isDangerousCommand 的 eval/sudo 检测正则,无 TTY 下
    ask 自动转 deny,模型反复重试却始终被拦,最后被迫放弃真实验证)。占比高时应该去
-   dao_stdout.txt 搜"reject"/"denied"/"拒绝"找模型自己对这件事的反应原文。
-6. dao_stdout.txt 最后 30 行原文,供人工再读一遍收尾方式
+   anvil_stdout.txt 搜"reject"/"denied"/"拒绝"找模型自己对这件事的反应原文。
+6. anvil_stdout.txt 最后 30 行原文,供人工再读一遍收尾方式
 """
 import json
 import sys
@@ -44,8 +44,8 @@ def main():
         print("[1] exception: 无(干净完成或干净失败)")
 
     # 2. tool-trace 跨度 vs 预算
-    trace_files = list((task_dir / "agent" / "dao_snapshot" / ".dao" / "sessions").glob("*/tool-trace.jsonl")) \
-        if (task_dir / "agent" / "dao_snapshot" / ".dao" / "sessions").exists() else []
+    trace_files = list((task_dir / "agent" / "anvil_snapshot" / ".anvil" / "sessions").glob("*/tool-trace.jsonl")) \
+        if (task_dir / "agent" / "anvil_snapshot" / ".anvil" / "sessions").exists() else []
     meta_path = Path(__file__).parent.parent / "task_meta.json"
     budget = None
     if meta_path.exists():
@@ -60,23 +60,23 @@ def main():
                   + ("" if budget is None else f"(占比 {span/budget*100:.0f}%)"))
             if budget and span < budget * 0.5 and not exc.exists():
                 print("    ⚠ 跨度远小于预算但无 exception——疑似静默提前结束,不要直接归为'任务难度',",
-                      "去读 dao_stdout.txt 最后一段原始收尾方式确认。")
+                      "去读 anvil_stdout.txt 最后一段原始收尾方式确认。")
     else:
         print("[2] 未找到 tool-trace.jsonl")
 
     # 3/4. verify_done + 收尾前检查
-    stdout_path = task_dir / "agent" / "dao_stdout.txt"
+    stdout_path = task_dir / "agent" / "anvil_stdout.txt"
     if stdout_path.exists():
         text = stdout_path.read_text(errors="ignore")
         print(f"[3] verify_done 调用次数: {text.count('verify_done')}")
         print(f"[4] '[收尾前检查]'提醒出现次数: {text.count('收尾前检查')}")
     else:
         text = None
-        print("[3/4] 未找到 dao_stdout.txt")
+        print("[3/4] 未找到 anvil_stdout.txt")
 
     # 5. perm-trace ask-denied 占比
-    perm_files = list((task_dir / "agent" / "dao_snapshot" / ".dao" / "sessions").glob("*/perm-trace.jsonl")) \
-        if (task_dir / "agent" / "dao_snapshot" / ".dao" / "sessions").exists() else []
+    perm_files = list((task_dir / "agent" / "anvil_snapshot" / ".anvil" / "sessions").glob("*/perm-trace.jsonl")) \
+        if (task_dir / "agent" / "anvil_snapshot" / ".anvil" / "sessions").exists() else []
     if perm_files:
         perm_lines = [json.loads(l) for l in perm_files[0].read_text().splitlines() if l.strip()]
         total = len(perm_lines)
@@ -85,7 +85,7 @@ def main():
             pct = denied / total * 100
             print(f"[5] 权限裁决: 共 {total} 次,ask-denied {denied} 次({pct:.0f}%)")
             if pct >= 15:
-                print(f"    ⚠ ask-denied 占比 {pct:.0f}% 偏高——去 dao_stdout.txt 搜",
+                print(f"    ⚠ ask-denied 占比 {pct:.0f}% 偏高——去 anvil_stdout.txt 搜",
                       "'reject'/'denied'/'拒绝' 看模型自己对这件事的反应,",
                       "很可能是某个正常操作(比如文件名撞上 eval/sudo 检测正则)被系统性误拦,",
                       "不是任务难度本身。")
@@ -94,7 +94,7 @@ def main():
 
     # 6. 最后30行原文
     if text is not None:
-        print("\n[6] dao_stdout.txt 最后 30 行(人工复核收尾方式):")
+        print("\n[6] anvil_stdout.txt 最后 30 行(人工复核收尾方式):")
         print("-" * 60)
         print("\n".join(text.splitlines()[-30:]))
 

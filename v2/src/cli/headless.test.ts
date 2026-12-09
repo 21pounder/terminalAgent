@@ -23,7 +23,7 @@ function fakeRuntime(root: string) {
     opts: { continue: false },
     session,
     workspaceRoot: root,
-    sessionsDir: path.join(root, ".dao", "sessions"),
+    sessionsDir: path.join(root, ".anvil", "sessions"),
     systemPrompt: "SYS",
     backgroundRuntime,
     hooks: [],
@@ -38,7 +38,7 @@ function fakeRuntime(root: string) {
 
 describe("headless", () => {
   it("非 TTY 且无参数时 stdin 全文作为一次性提示", async () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "dao-headless-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "anvil-headless-"));
     dirs.push(root);
     const prompt = await readStdinPrompt(Readable.from(["版本号", "是多少\n第二行\n"]));
     expect(prompt).toBe("版本号是多少\n第二行");
@@ -57,7 +57,7 @@ describe("headless", () => {
   });
 
   it("-c <id> 指向只有 session.db 没有 state.json 的旧会话:给出无法续写提示并失败退出,不跑回合", async () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "dao-headless-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "anvil-headless-"));
     dirs.push(root);
     const { rt, runMainTurn } = fakeRuntime(root);
     (rt.opts as { continue: boolean; resumeId?: string }).continue = true;

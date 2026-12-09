@@ -4,7 +4,7 @@
 
 ## 命名映射说明
 
-dao-code 里没有一个模块直接叫"middleware"。这个词借自 AHE 论文对编码智能体框架的拆解——论文里的 middleware 指"控制上下文、执行与恢复"的横切逻辑。在 dao-code 里,这块职责分散在以下几处,彼此边界清晰但**不共享一个统一入口**:
+anvil 里没有一个模块直接叫"middleware"。这个词借自 AHE 论文对编码智能体框架的拆解——论文里的 middleware 指"控制上下文、执行与恢复"的横切逻辑。在 anvil 里,这块职责分散在以下几处,彼此边界清晰但**不共享一个统一入口**:
 
 - **Hooks 系统**(`src/hooks/hooks.ts`)——外部命令级别的事件钩子
 - **主循环**(`src/agent/loop.ts`)——每回合的编排骨架
@@ -18,7 +18,7 @@ dao-code 里没有一个模块直接叫"middleware"。这个词借自 AHE 论文
 ## 1. Hooks 系统(`src/hooks/hooks.ts`)
 
 - 事件类型是开放字符串,不是枚举。实际接入的有 `PreToolUse`/`PostToolUse`/`SessionStart`/`SessionEnd`/`UserPromptSubmit`(接线见 `src/index.ts:819,823,832,840,1222`)。
-- 配置来源:`loadHooks()`(`hooks.ts:54`)读取 Claude Code 兼容格式的 JSON——用户级 `~/.dao/hooks.json`、插件目录下的 `hooks.json`、以及**信任项目**下的 `.dao/hooks.json`(`index.ts:812-818`;未信任目录不加载项目级 hook,这是安全闸门)。
+- 配置来源:`loadHooks()`(`hooks.ts:54`)读取 Claude Code 兼容格式的 JSON——用户级 `~/.anvil/hooks.json`、插件目录下的 `hooks.json`、以及**信任项目**下的 `.anvil/hooks.json`(`index.ts:812-818`;未信任目录不加载项目级 hook,这是安全闸门)。
 - 触发:`selectHooks()`(`hooks.ts:90`,按事件名 + matcher 正则 + `if` 表达式过滤)和 `runHooks()`(`hooks.ts:123`,当前只执行 `command` 类型,起子进程、按 stdout JSON/exit code 解析出 block/additionalContext/permissionDecision/updatedInput)。
 - **实际集成点不在 `loop.ts`**,而在 `src/index.ts` 把 `ctx.preToolHook`/`ctx.postToolHook` 挂到 `ToolContext` 上(`index.ts:819-824`),真正调用点是工具派发层 `src/tools/execute.ts`(约 39/59/72/98/119 行附近)——即在"裁决阶段"和"派发后"各跑一次,而非 loop 主循环本身。
 - `integration.test.ts` 只覆盖 `loadHooks+runHooks` 本身,不含 loop/execute 集成,是纯单元验证。
@@ -64,14 +64,14 @@ dao-code 里没有一个模块直接叫"middleware"。这个词借自 AHE 论文
 
 ## 6. 清理与隔离
 
-- `cleanup.ts`:启动时限流到每日一次的 `.dao` 目录卫生清理——清 spill/subagents/sessions 过期产物 + `git worktree prune`(`maybeCleanup`,38 行)。
+- `cleanup.ts`:启动时限流到每日一次的 `.anvil` 目录卫生清理——清 spill/subagents/sessions 过期产物 + `git worktree prune`(`maybeCleanup`,38 行)。
 - `worktree.ts`:给并行子代理创建独立 git worktree + 分支实现隔离(`createWorktree`,14 行),非 git 仓库时优雅回退 `null`。
 
 两者职责边界清晰:一个管"清旧的",一个管"隔离新的"。
 
 ## 持久执行与恢复边界
 
-每个会话目录(`~/.dao/projects/<仓库>/sessions/<id>/`)只有三个权威文件:
+每个会话目录(`~/.anvil/projects/<仓库>/sessions/<id>/`)只有三个权威文件:
 
 - `state.json` — 消息、用量、标题等会话状态(`src/session/log.ts`)。续写只读它;不再有逐工具预写日志。
 - `background.json` — 后台运行快照、未送达事件、已送达事件 id、等待与暂停状态(`src/session/background_store.ts`)。
@@ -79,6 +79,6 @@ dao-code 里没有一个模块直接叫"middleware"。这个词借自 AHE 论文
 
 两个 JSON 都是临时文件 + fsync + rename 原子写;先写 state.json 再写后台检查点,中间崩溃最多重复送达一次后台结果,不会丢。崩溃时已发出但没有结果的工具调用,续写时补一条"结果未知,先核实"的工具结果。
 
-`recoverBackground`(`src/session/recovery.ts`)在启动调度器前装载 background.json:后台 Shell 读 runner 收据或重连;运行中的子代理以 failed 结算;其他未结束运行标为 interrupted。结果未知或已中断的运行作为需处理事件交给模型,不挡自动唤醒。SIGINT/SIGTERM 退出前同步把后台状态落成 paused,下次 `dao -c` 不自动续跑被停掉的轮次。
+`recoverBackground`(`src/session/recovery.ts`)在启动调度器前装载 background.json:后台 Shell 读 runner 收据或重连;运行中的子代理以 failed 结算;其他未结束运行标为 interrupted。结果未知或已中断的运行作为需处理事件交给模型,不挡自动唤醒。SIGINT/SIGTERM 退出前同步把后台状态落成 paused,下次 `anvil -c` 不自动续跑被停掉的轮次。
 
 Shell runner 的 `manifest.json`、`capability` 令牌、`terminal.json` 和 stdout/stderr 位于会话 runs 目录;控制连接校验令牌与 runId。运行时不使用模型轮询或无界重连。

@@ -81,7 +81,7 @@ export function inBoundary(abs: string, dirs: string[]): boolean {
 const HOME = os.homedir();
 const SECRET_DIRS = [".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", ".config/gcloud", ".config/gh"]
   .map((d) => path.join(HOME, d));
-const SECRET_FILES = new Set([".netrc", ".npmrc", ".pypirc", ".git-credentials", ".dao/config.json"]
+const SECRET_FILES = new Set([".netrc", ".npmrc", ".pypirc", ".git-credentials", ".anvil/config.json", ".dao/config.json", ".codeds/config.json"]
   .map((f) => path.join(HOME, f)).concat(["/etc/shadow", "/etc/gshadow", "/etc/sudoers"]));
 
 export function isCredentialPath(abs: string): boolean {

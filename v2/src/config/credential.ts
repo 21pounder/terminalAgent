@@ -9,7 +9,7 @@ export interface KeychainPort {
 }
 
 const KEYREF_PREFIX = "keychain:";
-const accountOf = (name: string) => `dao/${name}`;
+const accountOf = (name: string) => `anvil/${name}`;
 const keyRefOf = (name: string) => `${KEYREF_PREFIX}${accountOf(name)}`;
 
 // 解析当前生效凭证:激活 profile(内联 key 直接用,keyRef 则从钥匙串取)。

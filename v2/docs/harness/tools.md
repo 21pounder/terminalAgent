@@ -101,10 +101,10 @@ interface Tool {
 
 ## 工具审计(`tool_audit.ts`)
 
-`ToolAuditSink`:每次工具调用记录 `{name, cap, ok, durationMs, args摘要}` 落盘到 `<sessionDir>/tool-trace.jsonl`(受 `DAO_AUDIT`/`DAO_TOOL_AUDIT` 开关控制,默认开)。提供 `summarizeToolTrace`(按错误率/调用量聚合)和 `readAllToolTraces`(跨会话读取),`formatToolReport` 生成"调用次数/错误率/耗时"报告——事后诊断用,不参与实时审批决策。
+`ToolAuditSink`:每次工具调用记录 `{name, cap, ok, durationMs, args摘要}` 落盘到 `<sessionDir>/tool-trace.jsonl`(受 `ANVIL_AUDIT`/`ANVIL_TOOL_AUDIT` 开关控制,默认开)。提供 `summarizeToolTrace`(按错误率/调用量聚合)和 `readAllToolTraces`(跨会话读取),`formatToolReport` 生成"调用次数/错误率/耗时"报告——事后诊断用,不参与实时审批决策。
 
 ## 安全相关文件
 
-- `sandbox.ts` —— OS 级沙箱:`DAO_SANDBOX=1` 时把 shell 命令包进 macOS Seatbelt / Linux bubblewrap,限制为工作区可写、其余只读,是应用层审批之外的纵深防御。
+- `sandbox.ts` —— OS 级沙箱:`ANVIL_SANDBOX=1` 时把 shell 命令包进 macOS Seatbelt / Linux bubblewrap,限制为工作区可写、其余只读,是应用层审批之外的纵深防御。
 - `safe_env.ts` —— 子进程环境变量脱敏:spawn 前剥除 `API_KEY`/`SECRET`/`TOKEN` 等敏感环境变量,防止被提示注入诱导泄露凭据。
 - `ssrf.ts` —— `fetch_url`/`web_search` 抓取前拦截 localhost/内网/云元数据端点等目标,防止被诱导攻击内部服务。

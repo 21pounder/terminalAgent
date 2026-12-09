@@ -40,8 +40,8 @@ const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
 const STATE_PATH =
-  "/Users/huaruoxu/ClaudeProject/dao-code/evals/terminal-bench/jobs/retest-todowrite-write-compressor-0728/" +
-  "write-compressor__wRmYB9T/agent/dao_snapshot/.dao/sessions/20260728-081857-jy02/state.json";
+  "evals/terminal-bench/jobs/retest-todowrite-write-compressor-0728/" +
+  "write-compressor__wRmYB9T/agent/anvil_snapshot/.anvil/sessions/20260728-081857-jy02/state.json";
 
 const state = JSON.parse(await fs.readFile(STATE_PATH, "utf8")) as { messages: ChatMessage[] };
 // 截到 msg26(缺 Math::BigInt 报错)为止——这是真实卡点,后面 msg27-31 是要重放对照的"自然续跑"。

@@ -18,7 +18,7 @@ function runnerEndpoint(runId: string): string {
     // TMPDIR can be inherited from another user (e.g. root's private macOS temp).
     // Keep the socket below macOS's 104-byte sockaddr_un limit, including NUL.
     for (const dir of new Set([tmpdir(), "/tmp"])) {
-        const endpoint = path.join(dir, `dao-${runId}.sock`);
+        const endpoint = path.join(dir, `anvil-${runId}.sock`);
         if (Buffer.byteLength(endpoint) >= 104) continue;
         try {
             if (!statSync(dir).isDirectory()) continue;
@@ -233,7 +233,7 @@ export class ManagedShell {
             const log = openSync(startupLog, "a", 0o600);
             let child;
             try {
-                child = spawn(process.execPath, [...args, "--dao-shell-runner", dir], { cwd, detached: true, stdio: ["ignore", log, log], env: scrubbedEnv({ TMPDIR: path.dirname(manifest.endpoint) }) });
+                child = spawn(process.execPath, [...args, "--anvil-shell-runner", dir], { cwd, detached: true, stdio: ["ignore", log, log], env: scrubbedEnv({ TMPDIR: path.dirname(manifest.endpoint) }) });
             } finally {
                 closeSync(log);
             }

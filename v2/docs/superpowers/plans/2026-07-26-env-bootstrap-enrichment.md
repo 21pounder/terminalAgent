@@ -309,7 +309,7 @@ import { gatherEnvSnapshotData, formatEnvSnapshot, probeTopLevelDir, probeMemory
 
 ```ts
 beforeEach(async () => {
-  ws = await fs.mkdtemp(path.join(os.tmpdir(), "dao-envsnap-"));
+  ws = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-envsnap-"));
   // 默认模拟"无网络",避免单测真的打外网(慢/flaky/CI 沙箱可能本来就没网)。
   // 需要"网络可达"场景的用例自己覆盖这个 stub。
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network disabled in tests")));
@@ -873,7 +873,7 @@ Run: `npm run dev`(即 `tsx src/index.ts`),在一个真实项目目录下启动�
 1. 确认 Ink 界面挂载后可以立刻输入(不应有明显卡顿——对比改动前后主观感受即可,这个仓库没有自动化的启动耗时基准)。
 2. 发一条简单消息(如 "你好"),等模型回复后,用 `/verbose` 或直接看终端里模型是否提到了顶层目录/系统内存(system prompt 里的快字段应该在第一条请求就已经存在)。
 3. 观察后续几轮对话,确认某个时刻模型上下文里出现了 `<环境探测补充>` 包裹的工具链/git/网络信息(具体在第几轮取决于慢探测完成得多快,不追求确定性时机)。
-4. 用 `DAO_VERBOSE=1`(或仓库已有的等价 debug 开关)确认没有报错/未捕获异常。
+4. 用 `ANVIL_VERBOSE=1`(或仓库已有的等价 debug 开关)确认没有报错/未捕获异常。
 
 如果第 1 步观察到明显的启动卡顿,或第 3 步始终没有等到补充信息出现,回头检查 Task 3-5 的实现,不要跳过这一步直接提交。
 

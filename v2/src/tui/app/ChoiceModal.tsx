@@ -119,11 +119,11 @@ export function ChoiceModal({ ctl, c }: { ctl: ChoiceCtl; c: Paint }) {
   ));
   const shownOpts = choice.options.slice(start, start + WIN);
   return (
-    <Box flexDirection="column" marginTop={1} borderStyle="round" borderColor={c("jade")} paddingX={1}>
+    <Box flexDirection="column" marginTop={1} borderStyle="round" borderColor={c("accent")} paddingX={1}>
       {choice.header || choice.progress ? (
         <Text color={c("dim")}>{[choice.header, choice.progress].filter(Boolean).join(" · ")}</Text>
       ) : null}
-      <Text color={c("jade")}>{choice.question}</Text>
+      <Text color={c("accent")}>{choice.question}</Text>
       {start > 0 ? <Text color={c("dim")}>{t("ui.resume.more", start)}</Text> : null}
       {shownOpts.map((o, j) => {
         const i = start + j;
@@ -132,7 +132,7 @@ export function ChoiceModal({ ctl, c }: { ctl: ChoiceCtl; c: Paint }) {
         const detail = choice.details[i];
         return (
           <Box key={i} flexDirection="column">
-            <Text color={focused ? c("jade") : c("ink")}>
+            <Text color={focused ? c("accent") : c("ink")}>
               {focused ? "❯ " : "  "}{i + 1}. {box}{stripEnum(o)}
             </Text>
             {detail ? <Text color={c("dim")}>{"     "}{truncateWidth(detail, Math.max(10, (process.stdout.columns ?? 80) - 12))}</Text> : null}
@@ -145,16 +145,16 @@ export function ChoiceModal({ ctl, c }: { ctl: ChoiceCtl; c: Paint }) {
         const focused = i === choiceIdx;
         if (i === fillIdx) {
           return (
-            <Text key={i} color={focused ? c("jade") : c("dim")}>
+            <Text key={i} color={focused ? c("accent") : c("dim")}>
               {focused ? "❯ " : "  "}{i + 1}. {focused
                 ? (fillInput ? <Text color={c("ink")}>{fillInput}</Text> : <Text color={c("dim")}>{t("ui.choice.fillActive")}</Text>)
                 : <Text color={c("dim")}>{t("ui.choice.fill")}</Text>}
-              {focused ? <Text color={c("jade")}>▎</Text> : null}
+              {focused ? <Text color={c("accent")}>▎</Text> : null}
             </Text>
           );
         }
         return (
-          <Text key={i} color={focused ? c("jade") : c("ink")}>
+          <Text key={i} color={focused ? c("accent") : c("ink")}>
             {focused ? "❯ " : "  "}{i + 1}. {o}
           </Text>
         );
@@ -164,7 +164,7 @@ export function ChoiceModal({ ctl, c }: { ctl: ChoiceCtl; c: Paint }) {
           ? t("ui.choice.hintFill")
           : choice.multi ? t("ui.choice.hintMulti") : t("ui.choice.hintSingle")}
       </Text>
-      {choiceWarn ? <Text color={c("vermilion")}>{t("ui.choice.warn")}</Text> : null}
+      {choiceWarn ? <Text color={c("error")}>{t("ui.choice.warn")}</Text> : null}
     </Box>
   );
 }

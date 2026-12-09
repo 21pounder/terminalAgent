@@ -2,14 +2,14 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 // S4 OS 沙箱:把 shell 命令裹进 macOS Seatbelt / Linux bubblewrap——工作区可写、其余只读,
-// 让 auto/yolo 下的误判或注入不致命(应用层审批之外的纵深兜底)。DAO_SANDBOX=1 启用。
+// 让 auto/yolo 下的误判或注入不致命(应用层审批之外的纵深兜底)。ANVIL_SANDBOX=1 启用。
 export function sandboxActive(): boolean {
-  return process.env.DAO_SANDBOX === "1";
+  return process.env.ANVIL_SANDBOX === "1";
 }
 
-// 可选网络隔离:默认关闭(不破坏 npm/网络),DAO_SANDBOX_NO_NET=1 才切断子进程网络。
+// 可选网络隔离:默认关闭(不破坏 npm/网络),ANVIL_SANDBOX_NO_NET=1 才切断子进程网络。
 export function sandboxNoNet(): boolean {
-  return process.env.DAO_SANDBOX_NO_NET === "1";
+  return process.env.ANVIL_SANDBOX_NO_NET === "1";
 }
 
 function binPath(name: string): string | null {
@@ -29,7 +29,7 @@ function sbpl(cwd: string): string {
     "(deny file-write*)",
     `(allow file-write* (subpath "${w}") (subpath "/tmp") (subpath "/private/tmp") (subpath "/private/var/folders") (literal "/dev/null") (literal "/dev/stdout") (literal "/dev/stderr") (literal "/dev/dtracehelper"))`,
   ];
-  // 可选:切断网络(默认放行,DAO_SANDBOX_NO_NET=1 才加)。
+  // 可选:切断网络(默认放行,ANVIL_SANDBOX_NO_NET=1 才加)。
   if (sandboxNoNet()) lines.push("(deny network*)");
   return lines.join(" ");
 }
@@ -42,12 +42,12 @@ export function sandboxSpawn(command: string, cwd: string, disableSandbox?: bool
   if (!sandboxActive() || disableSandbox) return null;
   if (process.platform === "darwin") {
     const bin = binPath("sandbox-exec");
-    if (!bin) return { error: "DAO_SANDBOX=1 但找不到 sandbox-exec" };
+    if (!bin) return { error: "ANVIL_SANDBOX=1 但找不到 sandbox-exec" };
     return { file: bin, args: ["-p", sbpl(cwd), "/bin/sh", "-c", command] };
   }
   if (process.platform === "linux") {
     const bin = binPath("bwrap");
-    if (!bin) return { error: "DAO_SANDBOX=1 但找不到 bwrap(请装 bubblewrap)" };
+    if (!bin) return { error: "ANVIL_SANDBOX=1 但找不到 bwrap(请装 bubblewrap)" };
     // 全盘只读挂载,仅工作区可写;/tmp 用 tmpfs;隔离 pid/网络命名空间外的写。
     const args = [
       "--ro-bind", "/", "/",
@@ -57,7 +57,7 @@ export function sandboxSpawn(command: string, cwd: string, disableSandbox?: bool
       "--dev", "/dev",
       "--die-with-parent",
     ];
-    // 可选:隔离网络命名空间(默认不加,DAO_SANDBOX_NO_NET=1 才切断网络)。
+    // 可选:隔离网络命名空间(默认不加,ANVIL_SANDBOX_NO_NET=1 才切断网络)。
     if (sandboxNoNet()) args.push("--unshare-net");
     args.push("/bin/sh", "-c", command);
     return { file: bin, args };

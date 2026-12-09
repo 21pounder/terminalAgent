@@ -54,7 +54,7 @@ const ZH = (v: string) => `Anvil v${v} —— 终端编程助手
   --no-skills              不加载技能、自定义子代理与命令
   --no-mcp                 不连接 MCP server
   --no-hooks               不运行 hooks
-  --no-project-instructions 不加载 DAO.md 等项目指令
+  --no-project-instructions 不加载 ANVIL.md 等项目指令
   --no-web                 关闭 WebSearch/WebFetch
 
 诊断
@@ -63,7 +63,7 @@ const ZH = (v: string) => `Anvil v${v} —— 终端编程助手
   -h, --help               显示本帮助
 
 子命令
-  anvil trust                信任当前目录(加载其 .dao/settings.json 与 hooks)
+  anvil trust                信任当前目录(加载其 .anvil/settings.json 与 hooks)
   anvil schedule add "<cron>" "<任务>" | list | remove <n>
                            用系统 crontab 定时跑 headless 任务
   anvil plugin add <git-url|路径> | list | remove <名>
@@ -101,7 +101,7 @@ Isolation (evals/debugging)
   --no-skills              don't load skills, custom subagents or commands
   --no-mcp                 don't connect MCP servers
   --no-hooks               don't run hooks
-  --no-project-instructions don't load DAO.md project instructions
+  --no-project-instructions don't load ANVIL.md project instructions
   --no-web                 disable WebSearch/WebFetch
 
 Diagnostics
@@ -110,7 +110,7 @@ Diagnostics
   -h, --help               print this help
 
 Subcommands
-  anvil trust                trust this directory (load its .dao/settings.json and hooks)
+  anvil trust                trust this directory (load its .anvil/settings.json and hooks)
   anvil schedule add "<cron>" "<task>" | list | remove <n>
                            run headless tasks on a schedule via the system crontab
   anvil plugin add <git-url|path> | list | remove <name>

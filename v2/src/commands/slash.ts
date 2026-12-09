@@ -1,5 +1,5 @@
 // 斜杠命令:单一命令表 + 分发器。/help 与补全都由命令表生成。
-// 分发顺序:命令表(含内置 prompt 命令) → 自定义命令(.dao/commands) → 可 /调用的技能 → 未知命令提示。
+// 分发顺序:命令表(含内置 prompt 命令) → 自定义命令(.anvil/commands) → 可 /调用的技能 → 未知命令提示。
 import type { Session } from "../session/session.js";
 import type { SessionStore } from "../session/log.js";
 import type { BackgroundStore } from "../session/background_store.js";

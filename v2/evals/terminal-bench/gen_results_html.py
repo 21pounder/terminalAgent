@@ -166,7 +166,7 @@ parts.append(f"""<!DOCTYPE html>
 <h1>Terminal-Bench 结果汇总</h1>
 <div class="meta">
   最后更新: {now} |
-  DAO版本: <code>{esc(git_log)}</code> |
+  ANVIL版本: <code>{esc(git_log)}</code> |
   二进制commit: <code>{esc(git_hash)}</code>
 </div>
 <div class="stats">

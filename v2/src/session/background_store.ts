@@ -32,7 +32,7 @@ interface BackgroundFile {
 }
 const MAX_FINISHED = 200, MAX_DELIVERED = 1000;
 type Identities = { current: () => ProcessIdentity; alive: (identity: ProcessIdentity) => boolean };
-/** 一个会话同一时刻只由一个 dao 进程驱动:owner.lock 记录持有者的进程身份(pid + 启动时间),持有者已不在才可接管。 */
+/** 一个会话同一时刻只由一个 anvil 进程驱动:owner.lock 记录持有者的进程身份(pid + 启动时间),持有者已不在才可接管。 */
 function acquireLock(file: string, identities: Identities) {
     for (let attempt = 0; attempt < 3; attempt++) {
         try {

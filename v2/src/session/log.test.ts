@@ -8,7 +8,7 @@ import type { ChatMessage } from "../client/types.js";
 
 let base: string;
 beforeEach(() => {
-  base = mkdtempSync(path.join(os.tmpdir(), "dao-sess-"));
+  base = mkdtempSync(path.join(os.tmpdir(), "anvil-sess-"));
 });
 
 const msgs = (): ChatMessage[] => [

@@ -1,4 +1,4 @@
-# codeds M8 — 子代理 实现计划
+# anvil M8 — 子代理 实现计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -166,7 +166,7 @@ export async function runSubagent(deps: SubagentDeps): Promise<string> {
 - [ ] **Step 5:** `npx tsc --noEmit` — clean。
 - [ ] **Step 6:** 提交
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git add src/agent/subagent.ts src/agent/subagent.test.ts
 git commit -m "feat(agent): one-shot subagent runner over an isolated session"
 ```
@@ -306,7 +306,7 @@ import { agentTool } from "./tools/agent.js";
   REPL 命令:`printf '/help\n/exit\n' | DEEPSEEK_API_KEY=x npm run dev` → banner/help/再见,退出 0。
 - [ ] **Step 5:** 提交
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git add src/index.ts
 git commit -m "feat: wire ctx.runSubagent and register agent tool (15 tools)"
 ```
@@ -321,7 +321,7 @@ git commit -m "feat: wire ctx.runSubagent and register agent tool (15 tools)"
 ```bash
 set -a && . ./.env && set +a && DEEPSEEK_API_KEY="$DS_API_KEY" npm run dev -- "用 agent 工具派一个子代理:让它读取 package.json,告诉我这个项目的 name 字段和有哪些 npm scripts。把子代理的结论转达给我" 2>&1; echo "---EXIT=$?---"
 ```
-Expected:主 agent 出现 `→ agent`,随后 `[子代理开始]` … 子代理自己的 `→ read_file`(只读 auto,无审批)… `[子代理完成]`;主 agent 拿到子代理的最终结果文本、转达项目 name(codeds)与 scripts(dev/test/typecheck 等)。退出 0。验证:一次性派发、子代理隔离上下文自跑、最终结果回传主 agent。
+Expected:主 agent 出现 `→ agent`,随后 `[子代理开始]` … 子代理自己的 `→ read_file`(只读 auto,无审批)… `[子代理完成]`;主 agent 拿到子代理的最终结果文本、转达项目 name(anvil)与 scripts(dev/test/typecheck 等)。退出 0。验证:一次性派发、子代理隔离上下文自跑、最终结果回传主 agent。
 
 - [ ] **Step 2: (可选)防递归现象** —— 若想看防递归,可让子代理任务里要求它"再派一个子代理":子代理调 agent 工具会得到"子代理内不能再派发子代理"。非必须,单测已覆盖。
 

@@ -1,6 +1,6 @@
 // Live-model acceptance: observes the real CLI and real HTTP responses, never mocks the model.
 // Run: node scripts/verify-background-wait-live.mjs single|all|failure|agent [--auto]
-// Uses the active DAO profile. Synthetic workspaces and credential-free evidence stay in /tmp.
+// Uses the active ANVIL profile. Synthetic workspaces and credential-free evidence stay in /tmp.
 // --auto preapproves only the two fixture commands; other operations use the real classifier.
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -12,9 +12,9 @@ import assert from 'node:assert/strict';
 
 const script = fileURLToPath(import.meta.url);
 const repo = path.resolve(path.dirname(script), '..');
-const childRoot = process.env.DAO_WAIT_REPLAY_CHILD;
+const childRoot = process.env.ANVIL_WAIT_REPLAY_CHILD;
 if (childRoot) {
-  const scenario = process.env.DAO_WAIT_REPLAY_CASE;
+  const scenario = process.env.ANVIL_WAIT_REPLAY_CASE;
   const log = (type, data = {}) => appendFileSync(path.join(childRoot, 'events.jsonl'), JSON.stringify({ at: Date.now(), type, ...data }) + '\n');
   const sockets = new Map();
   const gatesReleased = new Set();
@@ -82,10 +82,10 @@ if (childRoot) {
   const scenario = process.argv[2] || 'single';
   const auto = process.argv.includes('--auto');
   assert(['single', 'all', 'failure', 'agent'].includes(scenario), 'Unknown scenario');
-  const config = JSON.parse(readFileSync(path.join(homedir(), '.dao/config.json'), 'utf8'));
+  const config = JSON.parse(readFileSync(path.join(homedir(), '.anvil/config.json'), 'utf8'));
   const profile = config.profiles[config.activeProfile];
   assert.equal(profile.model.toLowerCase(), 'glm-5.3-joybuilder', 'Select the GLM profile before replay');
-  const root = mkdtempSync(path.join(tmpdir(), 'dao-glm-wait-' + scenario + '-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'anvil-glm-wait-' + scenario + '-'));
   const workspace = path.join(root, 'workspace');
   mkdirSync(workspace);
   writeFileSync(path.join(workspace, 'worker.mjs'), `
@@ -113,7 +113,7 @@ process.exit(${scenario === 'failure' ? "id === 'a' ? 7 : 0" : '0'});
   console.log(JSON.stringify({ scenario, permissionMode: auto ? 'auto' : 'bypass', model: profile.model, evidence: root }));
   const child = spawn(process.execPath, ['--import', path.join(repo, 'node_modules/tsx/dist/loader.mjs'), '--import', script,
     path.join(repo, 'src/index.ts'), '--eval', '--no-skills', '--no-hooks', ...(auto ? ['--permission-mode', 'auto', '--allow', 'Bash(node worker.mjs a)', '--allow', 'Bash(node worker.mjs b)'] : ['--yolo']), prompts[scenario]], {
-    cwd: workspace, env: { ...process.env, DAO_WAIT_REPLAY_CHILD: root, DAO_WAIT_REPLAY_CASE: scenario },
+    cwd: workspace, env: { ...process.env, ANVIL_WAIT_REPLAY_CHILD: root, ANVIL_WAIT_REPLAY_CASE: scenario },
     stdio: ['ignore', 'pipe', 'pipe'], detached: true,
   });
   const stop = () => { try { process.kill(-child.pid, 'SIGTERM'); } catch {} };
@@ -125,7 +125,7 @@ process.exit(${scenario === 'failure' ? "id === 'a' ? 7 : 0" : '0'});
   writeFileSync(path.join(root, 'cli.log'), output);
   stop();
   const events = readFileSync(path.join(root, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-  const sessions = path.join(workspace, '.dao/sessions');
+  const sessions = path.join(workspace, '.anvil/sessions');
   const stateFile = readdirSync(sessions).map(s => path.join(sessions, s, 'state.json')).find(p => { try { readFileSync(p); return true; } catch { return false; } });
   const state = JSON.parse(readFileSync(stateFile, 'utf8'));
   const calls = state.messages.flatMap(m => m.tool_calls || []).map(t => ({ name: t.function.name, args: JSON.parse(t.function.arguments) }));

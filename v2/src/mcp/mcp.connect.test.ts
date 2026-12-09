@@ -75,7 +75,7 @@ describe("McpManager(真实 stdio 子进程)", () => {
 
   it("单个 server 失败不影响其余;失败原因保留在 status.error(不是笼统的未连接)", async () => {
     const { registry, mgr } = await startMgr({
-      bad: { command: "dao-no-such-cmd-xyz", args: [] },
+      bad: { command: "anvil-no-such-cmd-xyz", args: [] },
       fake: { command: "node", args: [FAKE] },
     });
     try {
@@ -105,7 +105,7 @@ describe("McpManager(真实 stdio 子进程)", () => {
   }, 20000);
 
   it("server 崩溃 → 自动重连重试一次并成功返回", async () => {
-    const crashFile = path.join(mkdtempSync(path.join(os.tmpdir(), "dao-mcp-crash-")), "count");
+    const crashFile = path.join(mkdtempSync(path.join(os.tmpdir(), "anvil-mcp-crash-")), "count");
     const { registry, mgr } = await startMgr({
       fake: { command: "node", args: [FAKE], env: { MCP_FAKE_CRASH_FILE: crashFile, MCP_FAKE_CRASH_ON: "0" } },
     });
@@ -120,7 +120,7 @@ describe("McpManager(真实 stdio 子进程)", () => {
   }, 20000);
 
   it("并发调用同时撞上崩溃 → 只重连一次,两个调用都成功", async () => {
-    const crashFile = path.join(mkdtempSync(path.join(os.tmpdir(), "dao-mcp-crash-")), "count");
+    const crashFile = path.join(mkdtempSync(path.join(os.tmpdir(), "anvil-mcp-crash-")), "count");
     const { registry, mgr } = await startMgr({
       fake: { command: "node", args: [FAKE], env: { MCP_FAKE_CRASH_FILE: crashFile, MCP_FAKE_CRASH_ON: "0" } },
     });
@@ -152,7 +152,7 @@ describe("McpManager(resources / prompts / elicitation / isError)", () => {
       expect(await listRes.handler({}, ctx)).toContain("mem://greeting");
       expect(await listPrompts.handler({}, ctx)).toContain("greet");
       expect(await readRes.handler({ uri: "mem://greeting" }, ctx)).toBe("hello-resource");
-      expect(await getPrompt.handler({ name: "greet", arguments: { who: "dao" } }, ctx)).toContain("say hi to dao");
+      expect(await getPrompt.handler({ name: "greet", arguments: { who: "anvil" } }, ctx)).toContain("say hi to anvil");
     } finally {
       await mgr.close();
     }
@@ -168,9 +168,9 @@ describe("McpManager(resources / prompts / elicitation / isError)", () => {
   }, 20000);
 
   it("elicitation:server 中途要输入 → 转 onElicit;accept 带 content 回灌 server", async () => {
-    const { registry, mgr } = await rich(async () => ({ action: "accept", content: { name: "dao" } }));
+    const { registry, mgr } = await rich(async () => ({ action: "accept", content: { name: "anvil" } }));
     try {
-      expect(await registry.get("mcp__fake__ask_name")!.handler({}, ctx)).toBe("hi dao");
+      expect(await registry.get("mcp__fake__ask_name")!.handler({}, ctx)).toBe("hi anvil");
     } finally {
       await mgr.close();
     }

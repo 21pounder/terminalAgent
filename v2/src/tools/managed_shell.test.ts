@@ -12,7 +12,7 @@ import { createTaskManager } from "../agent/tasks.js";
 import { processManager } from "./process_manager.js";
 import type { ExecutionEvent } from "../agent/background_types.js";
 const roots: string[] = [], stores: BackgroundStore[] = [], shells: ManagedShell[] = [];
-function open(dir = mkdtempSync(path.join(tmpdir(), "dao-runner-test-"))) { if (!roots.includes(dir))
+function open(dir = mkdtempSync(path.join(tmpdir(), "anvil-runner-test-"))) { if (!roots.includes(dir))
     roots.push(dir); const store = new BackgroundStore(dir, "test"); stores.push(store); return store; }
 function nextEvent() { let resolve!: (e: ExecutionEvent) => void; const promise = new Promise<ExecutionEvent>(r => resolve = r); return { promise, emit: (e: ExecutionEvent) => { if (["completed", "failed", "canceled", "unknown"].includes(e.type))
         resolve(e); } }; }
@@ -149,7 +149,7 @@ describe("managed shell durable boundaries (real processes)", () => {
         shells.push(other);
         await expect(other.connect()).rejects.toThrow(/身份/);
     }, 15000);
-    it("常驻服务在 dao 退出后存活,dao -c 后 JobStop 能按原 id 停止", async () => {
+    it("常驻服务在 anvil 退出后存活,anvil -c 后 JobStop 能按原 id 停止", async () => {
         const store = open();
         processManager.bindStore(store);
         const id = await processManager.startManaged("sleep 60", store.dir, { service: true });
@@ -157,11 +157,11 @@ describe("managed shell durable boundaries (real processes)", () => {
         const stateFile = path.join(runDir, "runner-state.json");
         for (let i = 0; i < 100 && !JSON.parse(readFileSync(stateFile, "utf8")).childIdentity; i++) await new Promise(r => setTimeout(r, 50));
         const child = JSON.parse(readFileSync(stateFile, "utf8")).childIdentity;
-        // 模拟 dao 退出:断开连接、释放会话锁
+        // 模拟 anvil 退出:断开连接、释放会话锁
         processManager.detach(); store.close();
         await new Promise(r => setTimeout(r, 200));
         expect(processIdentity(child.pid)?.start).toBe(child.start);
-        // dao -c:重开同一会话,恢复后台记录,按原 id 停止
+        // anvil -c:重开同一会话,恢复后台记录,按原 id 停止
         const next = open(store.dir), runtime = new BackgroundRuntime([processManager]);
         await recoverBackground(next, runtime, createTaskManager());
         expect(runtime.running().map(r => r.taskId)).toEqual([id]);

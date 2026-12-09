@@ -24,7 +24,7 @@ export function Select({
   return (
     <Box flexDirection="column">
       {items.slice(start, start + limit).map((it, i) => (
-        <Text key={it.value} color={start + i === idx ? c("jade") : c("ink")}>
+        <Text key={it.value} color={start + i === idx ? c("accent") : c("ink")}>
           {start + i === idx ? "▸ " : "  "}{it.label}
         </Text>
       ))}

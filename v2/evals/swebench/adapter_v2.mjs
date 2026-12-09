@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// SWE-bench 推理适配器 v2 —— "容器进驻"版:DAO 本身在官方 harness 建的精确环境容器里干活
-// (和判定阶段同一套镜像),而不是在宿主机瞎凑合。零 DAO 源码改动——把 DAO 编译成 linux-x64
+// SWE-bench 推理适配器 v2 —— "容器进驻"版:ANVIL 本身在官方 harness 建的精确环境容器里干活
+// (和判定阶段同一套镜像),而不是在宿主机瞎凑合。零 ANVIL 源码改动——把 ANVIL 编译成 linux-x64
 // 二进制,docker cp 进容器,docker exec 直接跑;所有工具调用(read/write/exec_shell)天然
 // 作用于容器文件系统/环境(真实依赖、真实 Python 版本),不是宿主机的错配环境。
 //
@@ -12,7 +12,7 @@
 //
 // 产出:evals/swebench/predictions_v2.jsonl,交给官方 harness 判定(镜像已建好,判定阶段直接复用):
 //   python -m swebench.harness.run_evaluation --dataset_name SWE-bench/SWE-bench_Verified \
-//     --predictions_path evals/swebench/predictions_v2.jsonl --run_id dao-v2 --namespace ''
+//     --predictions_path evals/swebench/predictions_v2.jsonl --run_id anvil-v2 --namespace ''
 
 import { spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
@@ -26,12 +26,12 @@ const REPO = path.resolve(__dirname, "..", "..");
 const HARNESS_DIR = process.env.SWEBENCH_HARNESS_DIR; // 见下方校验:必须显式指定 harness venv 所在目录
 const PYTHON = HARNESS_DIR ? path.join(HARNESS_DIR, ".venv", "bin", "python3") : null;
 const HELPER = path.join(__dirname, "container_helper.py");
-const BIN = path.join(__dirname, "dao-linux-x64");
+const BIN = path.join(__dirname, "anvil-linux-x64");
 const PREDICTIONS_FILE = path.join(__dirname, "predictions_v2.jsonl");
 const RUNS_DIR = path.join(__dirname, "runs");
 const TIMEOUT = Number(process.env.EVAL_TIMEOUT_MS || 900_000);
-const MODEL_NAME = "dao-container-" + (process.env.DAO_EVAL_TAG || "v0.3.0");
-const RUN_ID = "dao-v2";
+const MODEL_NAME = "anvil-container-" + (process.env.ANVIL_EVAL_TAG || "local");
+const RUN_ID = "anvil-v2";
 
 function exec(cmd, args, { timeout = TIMEOUT, cwd } = {}) {
   return new Promise((resolve) => {
@@ -67,7 +67,7 @@ function buildPrompt(inst) {
 // 建容器(调用 Python 助手,复用官方 build_env_images/build_container)
 async function startContainer(instanceId) {
   // cwd 固定到 harness 目录:它内部用相对路径写 build 日志(logs/build_images/...),
-  // 不设 cwd 会散落进 Node 进程的 cwd(之前误落进了 DAO 仓库目录)。
+  // 不设 cwd 会散落进 Node 进程的 cwd(之前误落进了 ANVIL 仓库目录)。
   const r = await exec(PYTHON, [HELPER, instanceId, RUN_ID], { timeout: TIMEOUT, cwd: HARNESS_DIR });
   const dir = path.join(RUNS_DIR, instanceId);
   await fs.mkdir(dir, { recursive: true });
@@ -85,30 +85,30 @@ async function runOne(inst, apiKey) {
 
   const { container, workdir } = await startContainer(inst.instance_id);
   try {
-    const cp = await exec("docker", ["cp", BIN, `${container}:/dao`]);
+    const cp = await exec("docker", ["cp", BIN, `${container}:/anvil`]);
     if (cp.code !== 0) return { instance_id: inst.instance_id, error: `docker cp 失败: ${cp.out.slice(0, 300)}` };
-    await exec("docker", ["exec", container, "chmod", "+x", "/dao"]);
+    await exec("docker", ["exec", container, "chmod", "+x", "/anvil"]);
 
     const agent = await exec("docker", [
-      "exec", "-e", "DAO_AUTO_APPROVE=1", "-w", workdir, container,
-      "/dao", "-p", buildPrompt(inst), "--api-key", apiKey, "--provider", "deepseek",
+      "exec", "-e", "ANVIL_AUTO_APPROVE=1", "-w", workdir, container,
+      "/anvil", "-p", buildPrompt(inst), "--api-key", apiKey, "--provider", "deepseek",
     ]);
     await fs.writeFile(path.join(dir, "agent.log"), agent.out, "utf8");
 
-    // 排除 .dao/(DAO 自己的项目级状态目录),同 adapter.mjs 的手法。
+    // 排除 .anvil/(ANVIL 自己的项目级状态目录),同 adapter.mjs 的手法。
     await exec("docker", ["exec", "-w", workdir, container, "git", "add", "-A"]);
-    await exec("docker", ["exec", "-w", workdir, container, "git", "reset", "--", ".dao"]);
+    await exec("docker", ["exec", "-w", workdir, container, "git", "reset", "--", ".anvil"]);
     const diff = await exec("docker", ["exec", "-w", workdir, container, "git", "diff", "--cached"]);
     const patch = diff.out;
     await fs.writeFile(path.join(dir, "agent.diff"), patch || "(无改动)", "utf8");
 
-    // 完整结构化 trace:容器里的 .dao/sessions/ 先 docker cp 到宿主临时目录,再物化 + 归档,
+    // 完整结构化 trace:容器里的 .anvil/sessions/ 先 docker cp 到宿主临时目录,再物化 + 归档,
     // 容器删掉前必须做完(finally 里就 docker rm 了)。
-    const localCopy = path.join(os.tmpdir(), `dao-swebench-v2-sessions-${inst.instance_id}-${Math.random().toString(36).slice(2, 8)}`);
+    const localCopy = path.join(os.tmpdir(), `anvil-swebench-v2-sessions-${inst.instance_id}-${Math.random().toString(36).slice(2, 8)}`);
     try {
-      const cpR = await exec("docker", ["cp", `${container}:${workdir}/.dao/sessions`, localCopy]);
-      // docker cp 的目标若不存在会新建同名目录并把 .dao/sessions/ 的内容拷进去,故 localCopy 本身就是那层目录
-      // (一次容器只跑一次 dao,理论上只有一个 session 子目录,但仍按目录逐个物化,不假设数量)。
+      const cpR = await exec("docker", ["cp", `${container}:${workdir}/.anvil/sessions`, localCopy]);
+      // docker cp 的目标若不存在会新建同名目录并把 .anvil/sessions/ 的内容拷进去,故 localCopy 本身就是那层目录
+      // (一次容器只跑一次 anvil,理论上只有一个 session 子目录,但仍按目录逐个物化,不假设数量)。
       if (cpR.code === 0) {
         const names = await fs.readdir(localCopy).catch(() => []);
         for (const n of names) {
@@ -161,7 +161,7 @@ async function main() {
   }
   await fs.writeFile(PREDICTIONS_FILE, lines.join("\n") + (lines.length ? "\n" : ""), "utf8");
   console.log(`\n写入 ${PREDICTIONS_FILE}(${lines.length}/${instances.length} 题产出 patch）`);
-  console.log(`接下来交给官方 harness 判定:\n  python -m swebench.harness.run_evaluation --dataset_name SWE-bench/SWE-bench_Verified --predictions_path ${PREDICTIONS_FILE} --run_id dao-v2 --namespace ''`);
+  console.log(`接下来交给官方 harness 判定:\n  python -m swebench.harness.run_evaluation --dataset_name SWE-bench/SWE-bench_Verified --predictions_path ${PREDICTIONS_FILE} --run_id anvil-v2 --namespace ''`);
 }
 
 main();

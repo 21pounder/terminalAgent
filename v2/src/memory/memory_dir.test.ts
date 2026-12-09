@@ -15,7 +15,7 @@ describe("memoryDirFor", () => {
     const repo = path.join(root, "repo");
     fs.mkdirSync(path.join(repo, ".git"), { recursive: true });
     fs.mkdirSync(path.join(repo, "a", "b"), { recursive: true });
-    const expected = path.join(home, ".dao", "projects", repo.replaceAll("/", "-"), "memory");
+    const expected = path.join(home, ".anvil", "projects", repo.replaceAll("/", "-"), "memory");
     expect(memoryDirFor(path.join(repo, "a", "b"), home)).toBe(expected);
     expect(memoryDirFor(repo, home)).toBe(expected);
   });
@@ -23,7 +23,7 @@ describe("memoryDirFor", () => {
   it("无 git 时用 workspaceRoot", () => {
     const ws = tmp();
     const home = tmp();
-    expect(memoryDirFor(ws, home)).toBe(path.join(home, ".dao", "projects", ws.replaceAll("/", "-"), "memory"));
+    expect(memoryDirFor(ws, home)).toBe(path.join(home, ".anvil", "projects", ws.replaceAll("/", "-"), "memory"));
   });
 });
 

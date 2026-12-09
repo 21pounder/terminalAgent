@@ -27,8 +27,8 @@ const baseUrl = "https://ark.cn-beijing.volces.com/api/coding/v3";
 const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
-const systemPrompt = readFileSync("/private/tmp/claude-503/-Users-huaruoxu-ClaudeProject-dao-code/cfb093b3-1cab-42f9-999c-8cecebc3ea4d/scratchpad/mjcf_sysprompt.txt", "utf-8");
-const taskText = readFileSync("/private/tmp/claude-503/-Users-huaruoxu-ClaudeProject-dao-code/cfb093b3-1cab-42f9-999c-8cecebc3ea4d/scratchpad/mjcf_task.txt", "utf-8");
+const systemPrompt = readFileSync(`${process.env.ANVIL_REPLAY_INPUT_DIR ?? "evals/replay-inputs"}/mjcf_sysprompt.txt`, "utf-8");
+const taskText = readFileSync(`${process.env.ANVIL_REPLAY_INPUT_DIR ?? "evals/replay-inputs"}/mjcf_task.txt`, "utf-8");
 
 const REASONING_EXCERPT = `
 【第0/1次工具调用,t=0s】读了 /app/model_ref.xml 和 /app/eval.py。

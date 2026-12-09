@@ -16,7 +16,7 @@ describe("expandCommand", () => {
 describe("loadCustomCommands", () => {
   let base: string;
   beforeEach(() => {
-    base = mkdtempSync(path.join(os.tmpdir(), "dao-cmds-"));
+    base = mkdtempSync(path.join(os.tmpdir(), "anvil-cmds-"));
   });
   it("加载 .md;项目覆盖用户;解析 description", async () => {
     const proj = path.join(base, "p");

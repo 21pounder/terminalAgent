@@ -1,6 +1,6 @@
 # 记忆模块架构(写入 / 读取全景)
 
-> 本文是 DAO CODE 记忆模块的目标架构,综合了一轮深入设计讨论的结论。
+> 本文是 ANVIL 记忆模块的目标架构,综合了一轮深入设计讨论的结论。
 > 现有机器底子好(相似度分带去重、艾宾浩斯衰减、分层、staleness),本架构是围绕
 > **三处结构缺陷**重构数据流、复用现有组件——不是重写。
 
@@ -81,7 +81,7 @@
 
 ## 三、存储与数据模型
 
-- **.md 是真身(source of truth)**,分层目录已存在:`<项目>/.dao/memory/` + `~/.dao/memory/`(+ 知识库)。`loadFromDirs` 合并,项目覆盖用户。
+- **.md 是真身(source of truth)**,分层目录已存在:`<项目>/.anvil/memory/` + `~/.anvil/memory/`(+ 知识库)。`loadFromDirs` 合并,项目覆盖用户。
 - frontmatter:`type / importance(粗档) / uses / confidence / lastUsed / locked / status(active|provisional|confirmed|superseded)`。
 - **索引 = 这些 .md 的生成视图,不是第二份存储**;横跨本会话可见的所有层,每行标 tier。索引行直接用记忆的一句话 `text`(distill 产出本就是一句话),无需额外 description 字段。
 - **零迁移**:同文件、同目录、同 frontmatter;仅 `status` 扩一个值。
@@ -105,8 +105,8 @@
 2. ✅ **写入热边界 + 增量 + 后台**:`capture_policy` + 回合边界 `captureMemories`,退出不再蒸。解缺陷 #1。(`0c263e7`)
 3. ✅ **耐久门 + tier 解耦 + importance 粗档**:provisional=uses0、confirmed=uses≥1,GC 快剪未确认;routeScope 只按作用域;importance 3 档。解缺陷 #3。(`d708777`)
 4. ✅ **反思层**:`turn_health`(确定性回合监控,治"活动≠进展")+ 挑战者/纠偏 fork(同模型热缓存,结论作 advisory 参考)。
-   - 挑战者:连续失败/同错复发触发(`DAO_FAIL_STREAK`/`DAO_REPEAT_ERR`)。
-   - 纠偏者:仅长任务、每 N 轮(`DAO_REFOCUS_EVERY`,默认 0=关)。
-   - `DAO_REFLECT=0` 全关;一次性/eval 不反思。additive 接入,不动既有 idle advisor。
+   - 挑战者:连续失败/同错复发触发(`ANVIL_FAIL_STREAK`/`ANVIL_REPEAT_ERR`)。
+   - 纠偏者:仅长任务、每 N 轮(`ANVIL_REFOCUS_EVERY`,默认 0=关)。
+   - `ANVIL_REFLECT=0` 全关;一次性/eval 不反思。additive 接入,不动既有 idle advisor。
 
 > 反思层是独立子系统(非记忆模块),与记忆捕获共用同一回合边界监控点。

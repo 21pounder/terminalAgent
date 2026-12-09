@@ -46,7 +46,7 @@ run_bucket() {
   log "=== 开始 ${bucket_name} 桶: ${#tasks[@]} 题, -n ${concurrency}, job-name=${job_name}, force_build=${force_build} ==="
 
   local args=(-d terminal-bench/terminal-bench-2-1
-    --agent-import-path agent.harbor_dao_agent:DaoAgent
+    --agent-import-path agent.harbor_anvil_agent:AnvilAgent
     --ak "provider=${PROVIDER}"
     --ak "model=${MODEL}"
     --env-file "${ENV_FILE}"

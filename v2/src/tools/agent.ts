@@ -65,7 +65,7 @@ export const agentTool = defineTool({
 
     const agentId = randomAgentId();
     const bg = tm.registerAsyncAgent({ agentId, description: args.description });
-    const limit = Number(process.env.DAO_MAX_PARALLEL_AGENTS) || 10;
+    const limit = Number(process.env.ANVIL_MAX_PARALLEL_AGENTS) || 10;
     const slots = slotsFor(tm);
     const queued = slots.running >= limit;
 

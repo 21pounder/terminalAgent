@@ -4,7 +4,7 @@
 // `fasttext supervised -input train.txt -output model -wordNgrams 2 -dim 5`——
 // dim=5,其它全默认,不量化不调 bucket,足以同时满足精度≥0.62 和体积<150MB。
 //
-// 本脚本把模型自己真实说过的"size math"推理(dao_stdout.txt 225-238行左右,dim=50下的
+// 本脚本把模型自己真实说过的"size math"推理(anvil_stdout.txt 225-238行左右,dim=50下的
 // 体积估算)喂回去,问它:如果只用 dim=5 会怎样,为什么没往这个方向想。
 //
 // 跑法: VOLCENGINE_API_KEY=... npx tsx scripts/verify-fasttext-dim-introspect.ts

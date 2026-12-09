@@ -1,8 +1,8 @@
-# DAO 子代理系统实现计划
+# ANVIL 子代理系统实现计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development (recommended) or executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 将 DAO 子代理系统从单文件 `runSubagent` 全面重写为多模块 AsyncGenerator 架构,含 Agent 定义扩展、执行引擎、工具过滤、同步/异步切换、恢复、Fork、Hooks、Memory、MCP、摘要、进度追踪、Handoff Classifier。
+**Goal:** 将 ANVIL 子代理系统从单文件 `runSubagent` 全面重写为多模块 AsyncGenerator 架构,含 Agent 定义扩展、执行引擎、工具过滤、同步/异步切换、恢复、Fork、Hooks、Memory、MCP、摘要、进度追踪、Handoff Classifier。
 
 **Architecture:** 平移移植 CC `tools/AgentTool/` 的文件结构到 `agent/` 目录。执行引擎从 `Promise<string>` 改为 `AsyncGenerator<Message>`,上层通过 race generator.next() vs backgroundSignal 实现前台->后台无缝切换。Agent 定义统一 frontmatter schema(不兼容旧 5 字段)。
 
@@ -13,7 +13,7 @@
 - ES 模块 import 必须加 `.js` 后缀(NodeNext)
 - 注释与面向用户输出一律中文
 - 测试就近放(`*.test.ts`),与源码同目录
-- 提交信息:Conventional Commits, AI 辅助加 `Co-Authored-By: Dao <noreply@dao-code>`
+- 提交信息:Conventional Commits, AI 辅助加
 - 不兼容旧 `AgentDef` 5 字段接口,直接替换
 - `agent` 工具加入 `ALL_AGENT_DISALLOWED_TOOLS`,子代理内不能再派子代理
 
@@ -452,7 +452,7 @@ Expected: PASS
 git add src/agent/agent_defs.ts src/agent/agent_defs.test.ts
 git commit -m "feat(agent): 重写 agent_defs.ts - 优化 AgentDef schema
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -838,7 +838,7 @@ Expected: PASS
 git add src/agent/agent_tools.ts src/agent/agent_tools.test.ts
 git commit -m "feat(agent): 新建 agent_tools.ts - 工具过滤/结果汇总/进度追踪
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -943,7 +943,7 @@ export const GENERAL_PURPOSE_AGENT: BuiltInAgentDef = {
 export const EXPLORE_AGENT: BuiltInAgentDef = {
   agentType: "explore",
   whenToUse: "只读·彻底探查子代理:多策略搜索代码库/资料,跨多位置与命名惯例,只回提炼后的结论(适合范围广、要点散的调查,可并行派多个)。",
-  model: process.env.DAO_EXPLORE_MODEL || "deepseek-v4-flash",
+  model: process.env.ANVIL_EXPLORE_MODEL || "deepseek-v4-flash",
   disallowedTools: ["agent", "edit_file", "write_file", "multi_edit", "notebook_edit"],
   omitClaudeMd: true,
   source: "built-in",
@@ -979,7 +979,7 @@ export const VERIFY_AGENT: BuiltInAgentDef = {
 - "实现者的测试已经过了" -> 写代码的是 LLM,独立另跑验证。
 - "这个大概没问题" -> 大概 ≠ 已验证,跑它。
 
-通用基线:① 读 DAO.md/README 拿构建测试命令;② 跑构建(失败判不通过);③ 跑测试(失败判不通过);④ 跑 linter/typecheck。
+通用基线:① 读 ANVIL.md/README 拿构建测试命令;② 跑构建(失败判不通过);③ 跑测试(失败判不通过);④ 跑 linter/typecheck。
 
 回报格式:每项检查给【跑了什么命令 + 实际输出 + 通过/不通过】。结尾固定一行:
 判定:通过
@@ -1006,7 +1006,7 @@ Expected: PASS
 git add src/agent/bundled_agents.ts src/agent/bundled_agents.test.ts
 git commit -m "feat(agent): 重写 bundled_agents.ts - 优化内置 agent 定义
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -1244,7 +1244,7 @@ export function filterIncompleteToolCalls(messages: ChatMessage[]): ChatMessage[
 
 /** 子代理的 sidechain 转录目录 */
 function getSubagentDir(): string {
-  return path.join(process.cwd(), ".dao", "subagents");
+  return path.join(process.cwd(), ".anvil", "subagents");
 }
 
 /** 生成 agent ID */
@@ -1474,7 +1474,7 @@ Expected: PASS
 git add src/agent/runAgent.ts src/agent/runAgent.test.ts
 git commit -m "feat(agent): 新建 runAgent.ts - AsyncGenerator 执行引擎(7 阶段)
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -1623,9 +1623,9 @@ describe("isInForkChild", () => {
 
 describe("buildWorktreeNotice", () => {
   it("包含父路径和 worktree 路径", () => {
-    const notice = buildWorktreeNotice("/home/user/project", "/home/user/.dao/worktrees/abc");
+    const notice = buildWorktreeNotice("/home/user/project", "/home/user/.anvil/worktrees/abc");
     expect(notice).toContain("/home/user/project");
-    expect(notice).toContain("/home/user/.dao/worktrees/abc");
+    expect(notice).toContain("/home/user/.anvil/worktrees/abc");
   });
 
   it("包含路径翻译提示", () => {
@@ -1807,7 +1807,7 @@ Expected: PASS
 git add src/agent/fork_agent.ts src/agent/fork_agent.test.ts
 git commit -m "feat(agent): 新建 fork_agent.ts - Fork 机制(FORK_AGENT + buildForkedMessages + 防递归)
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -1836,26 +1836,26 @@ import {
 } from "./agent_memory.js";
 
 // 用临时 home 目录隔离测试
-const TEST_HOME = "/tmp/dao-test-home";
+const TEST_HOME = "/tmp/anvil-test-home";
 
 describe("getAgentMemoryDir", () => {
-  it("project scope -> <cwd>/.dao/agents/memory/<agentType>/", () => {
+  it("project scope -> <cwd>/.anvil/agents/memory/<agentType>/", () => {
     const dir = getAgentMemoryDir("my-agent", "project", TEST_HOME);
-    expect(dir).toContain(".dao");
+    expect(dir).toContain(".anvil");
     expect(dir).toContain("agents");
     expect(dir).toContain("memory");
     expect(dir).toContain("my-agent");
     expect(dir.endsWith("/")).toBe(true);
   });
 
-  it("user scope -> <home>/.dao/agents/memory/<agentType>/", () => {
+  it("user scope -> <home>/.anvil/agents/memory/<agentType>/", () => {
     const dir = getAgentMemoryDir("reviewer", "user", TEST_HOME);
     expect(dir).toContain(TEST_HOME);
-    expect(dir).toContain(".dao");
+    expect(dir).toContain(".anvil");
     expect(dir).toContain("reviewer");
   });
 
-  it("local scope -> <cwd>/.dao/agents/memory/<agentType>/local/", () => {
+  it("local scope -> <cwd>/.anvil/agents/memory/<agentType>/local/", () => {
     const dir = getAgentMemoryDir("tester", "local", TEST_HOME);
     expect(dir).toContain("tester");
     expect(dir).toContain("local");
@@ -1975,9 +1975,9 @@ function sanitizeAgentTypeForPath(agentType: string): string {
 
 /**
  * 返回 agent 记忆目录(参考 getAgentMemoryDir)。
- * - user: <home>/.dao/agents/memory/<agentType>/
- * - project: <cwd>/.dao/agents/memory/<agentType>/
- * - local: <cwd>/.dao/agents/memory/<agentType>/local/
+ * - user: <home>/.anvil/agents/memory/<agentType>/
+ * - project: <cwd>/.anvil/agents/memory/<agentType>/
+ * - local: <cwd>/.anvil/agents/memory/<agentType>/local/
  */
 export function getAgentMemoryDir(
   agentType: string,
@@ -1987,11 +1987,11 @@ export function getAgentMemoryDir(
   const dirName = sanitizeAgentTypeForPath(agentType);
   switch (scope) {
     case "project":
-      return join(process.cwd(), ".dao", "agents", "memory", dirName) + sep;
+      return join(process.cwd(), ".anvil", "agents", "memory", dirName) + sep;
     case "local":
-      return join(process.cwd(), ".dao", "agents", "memory", dirName, "local") + sep;
+      return join(process.cwd(), ".anvil", "agents", "memory", dirName, "local") + sep;
     case "user":
-      return join(homeDir, ".dao", "agents", "memory", dirName) + sep;
+      return join(homeDir, ".anvil", "agents", "memory", dirName) + sep;
   }
 }
 
@@ -2017,12 +2017,12 @@ export function isAgentMemoryPath(absolutePath: string, homeDir?: string): boole
   const home = homeDir ?? process.env.HOME ?? process.cwd();
 
   // user scope
-  if (normalizedPath.startsWith(join(home, ".dao", "agents", "memory") + sep)) {
+  if (normalizedPath.startsWith(join(home, ".anvil", "agents", "memory") + sep)) {
     return true;
   }
 
   // project scope & local scope(都基于 cwd)
-  if (normalizedPath.startsWith(join(process.cwd(), ".dao", "agents", "memory") + sep)) {
+  if (normalizedPath.startsWith(join(process.cwd(), ".anvil", "agents", "memory") + sep)) {
     return true;
   }
 
@@ -2039,11 +2039,11 @@ export function getMemoryScopeDisplay(
   const home = homeDir ?? process.env.HOME ?? process.cwd();
   switch (memory) {
     case "user":
-      return `User (${join(home, ".dao", "agents", "memory")}/)`;
+      return `User (${join(home, ".anvil", "agents", "memory")}/)`;
     case "project":
-      return "Project (.dao/agents/memory/)";
+      return "Project (.anvil/agents/memory/)";
     case "local":
-      return `Local (${join(process.cwd(), ".dao", "agents", "memory", "...", "local")}/)`;
+      return `Local (${join(process.cwd(), ".anvil", "agents", "memory", "...", "local")}/)`;
     default:
       return "None";
   }
@@ -2106,7 +2106,7 @@ Expected: PASS
 git add src/agent/agent_memory.ts src/agent/agent_memory.test.ts
 git commit -m "feat(agent): 新建 agent_memory.ts - Agent 持久记忆(loadAgentMemoryPrompt + scope 路径)
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -2280,7 +2280,7 @@ export function clearAgentHooks(
  * 在 runAgent 阶段 3 调用:注册 hooks 后、首轮查询前。
  * hook 的 additionalContext 输出作为 initial message 注入。
  *
- * 复用 DAO 现有 runHooks() 机制执行 command 类型 hook。
+ * 复用 ANVIL 现有 runHooks() 机制执行 command 类型 hook。
  *
  * @param agentId agent 唯一标识
  * @param agentType agent 类型名(传给 hook 的 payload)
@@ -2362,7 +2362,7 @@ Expected: PASS
 git add src/agent/agent_hooks.ts src/agent/agent_hooks.test.ts
 git commit -m "feat(agent): 新建 agent_hooks.ts - Agent 生命周期 hooks(registerAgentHooks + clearAgentHooks)
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -2671,7 +2671,7 @@ Expected: PASS
 git add src/agent/agent_prompt.ts src/agent/agent_prompt.test.ts
 git commit -m "feat(agent): 新建 agent_prompt.ts - Agent 工具描述 prompt 生成(getAgentPrompt)
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -2778,7 +2778,7 @@ Expected: PASS
 git add src/agent/agent_summary.ts src/agent/agent_summary.test.ts
 git commit -m "feat(agent): 新建 agent_summary.ts - 后台 agent 定期摘要
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -2802,7 +2802,7 @@ import { recordSidechainMessage, writeAgentMetadata, getAgentTranscript, readAge
 import type { ChatMessage } from "../client/types.js";
 
 describe("转录持久化", () => {
-  const tmpDir = `/tmp/dao-test-${Date.now()}`;
+  const tmpDir = `/tmp/anvil-test-${Date.now()}`;
   const agentId = "test-agent-1";
 
   it("recordSidechainMessage 追加消息到 jsonl", async () => {
@@ -2933,7 +2933,7 @@ Expected: PASS
 git add src/agent/resume_agent.ts src/agent/resume_agent.test.ts
 git commit -m "feat(agent): 新建 resume_agent.ts - 子代理恢复
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -3066,7 +3066,7 @@ Expected: PASS
 git add src/agent/tasks.ts src/agent/tasks.test.ts
 git commit -m "feat(agent): 扩展 tasks.ts - 进度/摘要/前台注册/异步注册
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -3162,7 +3162,7 @@ Expected: PASS
 git add src/tools/agent.ts src/tools/agent.test.ts src/tools/types.ts
 git commit -m "feat(tools): 重写 agent.ts + 扩展 ToolContext
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -3184,19 +3184,19 @@ import { resumeAgentBackground } from "./agent/resume_agent.js";
 
 // 加载 agent 定义
 const diskAgentDefs = await loadAgentDefs(
-  path.join(workspaceRoot, ".dao", "agents"),
-  path.join(os.homedir(), ".dao", "agents"),
+  path.join(workspaceRoot, ".anvil", "agents"),
+  path.join(os.homedir(), ".anvil", "agents"),
   pluginDirs,
 );
 const allAgentDefs: AgentDef[] = [...BUNDLED_AGENTS, ...diskAgentDefs];
 ctx.agentDefinitions = allAgentDefs;
 
 // 统一子代理派发
-ctx.runAgent = (params) => runAgent({ ...params, toolUseContext: ctx, canUseTool: gate, streamChat, executeToolCalls, write: subagentWrite, runTurn, config: { baseUrl: cfg.baseUrl, apiKey: cfg.apiKey }, registry, subagentsDir: path.join(workspaceRoot, ".dao", "subagents") });
+ctx.runAgent = (params) => runAgent({ ...params, toolUseContext: ctx, canUseTool: gate, streamChat, executeToolCalls, write: subagentWrite, runTurn, config: { baseUrl: cfg.baseUrl, apiKey: cfg.apiKey }, registry, subagentsDir: path.join(workspaceRoot, ".anvil", "subagents") });
 
 // Agent 恢复
 ctx.resumeAgent = async (agentId, prompt) => {
-  await resumeAgentBackground({ agentId, prompt, subagentsDir: path.join(workspaceRoot, ".dao", "subagents"), agentDefs: allAgentDefs, runAgent: ctx.runAgent!, registerAsyncAgent: (o) => taskManager.registerAsyncAgent(o), runAsyncAgentLifecycle: async () => {} });
+  await resumeAgentBackground({ agentId, prompt, subagentsDir: path.join(workspaceRoot, ".anvil", "subagents"), agentDefs: allAgentDefs, runAgent: ctx.runAgent!, registerAsyncAgent: (o) => taskManager.registerAsyncAgent(o), runAsyncAgentLifecycle: async () => {} });
   return `已恢复子代理 ${agentId}。`;
 };
 
@@ -3216,7 +3216,7 @@ Expected: 有错误(旧引用),Task 15 修
 git add src/index.ts
 git commit -m "feat(index): 装配新子代理引擎
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -3307,7 +3307,7 @@ Expected: PASS
 git add src/agent/agent_handoff.ts src/agent/agent_handoff.test.ts
 git commit -m "feat(agent): 新建 agent_handoff.ts - auto 模式安全审查
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---
@@ -3363,7 +3363,7 @@ Expected: Build succeeds
 git add -A
 git commit -m "refactor(agent): 删除旧 subagent.ts + 修复引用 - 全面重写
 
-Co-Authored-By: Dao <noreply@dao-code>"
+"
 ```
 
 ---

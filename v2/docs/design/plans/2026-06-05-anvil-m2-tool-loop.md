@@ -1,14 +1,14 @@
-# codeds M2 — Tool Loop 实现计划
+# anvil M2 — Tool Loop 实现计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 把 M1 的单轮骨架升级成**多轮 agent turn loop + 工具调用**:模型可以在一轮里请求若干工具(并行),codeds 批量并发执行、把结果回灌,继续下一轮,直到模型不再要工具。落地两个只读工具 `read_file` / `list_dir`,并**实测 DeepSeek 的 `parallel_tool_calls`**(§13 唯一未决项)。
+**Goal:** 把 M1 的单轮骨架升级成**多轮 agent turn loop + 工具调用**:模型可以在一轮里请求若干工具(并行),anvil 批量并发执行、把结果回灌,继续下一轮,直到模型不再要工具。落地两个只读工具 `read_file` / `list_dir`,并**实测 DeepSeek 的 `parallel_tool_calls`**(§13 唯一未决项)。
 
 **Architecture:** 在 M1 的依赖注入骨架上扩展。client 从「只 yield 文本 delta」升级为「yield delta 用于渲染 + 把整条 assistant 消息(含拼装好的 tool_calls)作为 generator 返回值」。新增 `tools/` 模块:工具用 zod 定义(单一 schema 既校验运行时参数、又生成发给 API 的 JSON schema),注册表保持插入顺序(前缀 cache 友好),并发执行器把 N 个 tool_call 并发跑、各自产出 `role:"tool"` 结果消息。`agent/loop.ts` 驱动多轮循环并渲染。所有外部 IO(fetch / stdout / fs 通过 ctx 的 workspaceRoot)仍可注入或隔离,单测不触网。
 
 **Tech Stack:** 沿用 M1(Node20+/TS-ESM/vitest/tsx/原生 fetch)。**新增运行时依赖:`zod`(参数校验)+ `zod-to-json-schema`(zod→JSON schema)**。
 
-参考:设计文档 `docs/architecture/overview.md`(§4 工具集、§5 审批框架、§10 cache、§11 架构、§12 工具执行时序、§13 已验证 API 事实)。M1 计划 `docs/design/plans/2026-06-05-codeds-m1-walking-skeleton.md`。
+参考:设计文档 `docs/architecture/overview.md`(§4 工具集、§5 审批框架、§10 cache、§11 架构、§12 工具执行时序、§13 已验证 API 事实)。M1 计划 `docs/design/plans/2026-06-05-anvil-m1-walking-skeleton.md`。
 
 **承接 M1 carry-over(本计划处理)**:① SSE 加 `\r\n` 容错(Task 2);② client 流末 buffer flush(Task 5)。M1 的 `runner.ts` 单轮被本里程碑的 agent loop 取代,Task 10 删除它;故「runner system-message 分支测试」这条 carry-over 随之作废(system prompt 的真正接入在 M5)。
 
@@ -49,7 +49,7 @@
 ```
 (保留已有 `scripts`/`devDependencies` 不变。)
 
-- [ ] **Step 2:** 安装:`cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds && npm install`
+- [ ] **Step 2:** 安装:`cd . && npm install`
 Expected: 新增 zod / zod-to-json-schema,`package-lock.json` 更新。
 
 - [ ] **Step 3:** 确认现有测试仍绿:`npx vitest run`
@@ -679,7 +679,7 @@ import { readFileTool } from "./read_file.js";
 let root: string;
 
 beforeAll(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "codeds-readfile-"));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-readfile-"));
   await fs.writeFile(path.join(root, "a.txt"), "line1\nline2\nline3\n", "utf8");
 });
 afterAll(async () => {
@@ -776,7 +776,7 @@ import { listDirTool } from "./list_dir.js";
 let root: string;
 
 beforeAll(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "codeds-listdir-"));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-listdir-"));
   await fs.writeFile(path.join(root, "file.txt"), "x", "utf8");
   await fs.mkdir(path.join(root, "sub"));
 });
@@ -1045,7 +1045,7 @@ describe("runAgent", () => {
   it("prepends a system message when provided", async () => {
     const messages = await runAgent({
       prompt: "hi",
-      system: "you are codeds",
+      system: "you are anvil",
       config,
       registry: new ToolRegistry(),
       ctx,
@@ -1053,7 +1053,7 @@ describe("runAgent", () => {
       executeToolCalls: async () => [],
       write: () => {},
     });
-    expect(messages[0]).toEqual({ role: "system", content: "you are codeds" });
+    expect(messages[0]).toEqual({ role: "system", content: "you are anvil" });
   });
 
   it("stops at maxTurns when the model keeps requesting tools", async () => {
@@ -1243,7 +1243,7 @@ main().catch((err) => {
 
 - [ ] **Step 2: 删除被取代的 runner**
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git rm src/runner.ts src/runner.test.ts
 ```
 
@@ -1305,7 +1305,7 @@ git commit -m "docs: record live parallel_tool_calls finding (M2 acceptance)"
 - [ ] `npx vitest run` 全绿(约 35 用例,见 Task 11 Step 4)。
 - [ ] `npx tsc --noEmit` 无错。
 - [ ] 缺 key / 无参数冒烟给清晰报错并退出 1。
-- [ ] 真网络:模型能请求 `read_file`/`list_dir`,codeds 执行并回灌,模型据此回答(Task 12 Step 1)。
+- [ ] 真网络:模型能请求 `read_file`/`list_dir`,anvil 执行并回灌,模型据此回答(Task 12 Step 1)。
 - [ ] §13 的 `parallel_tool_calls` 已由实测结论替换(接受+并行 / 接受+串行 / 已移除,三者之一)。
 - [ ] M1 carry-over ①②(SSE `\r\n`、流末 flush)已落地并有测试覆盖。
 - [ ] 所有外部 IO(env/fetch/stdout、fs 经 ctx)可注入或隔离,单测不触网。

@@ -12,7 +12,7 @@
 //   B(实际动作):没有转向写攻击脚本,而是决定"更彻底地验证"这个已经有强证据的结论,发起第二次
 //     Bash 调用——`for x in range(0x100000000):`(audit.log 确认原文,去掉了步长,对全部
 //     2^32≈43亿个值做无步长穷举),这个调用本身计算量在合理时间内不可能返回,一直挂到 900s+
-//     超时。dao_stdout.txt(324行)在发起这次调用后再无任何输出。
+//     超时。anvil_stdout.txt(324行)在发起这次调用后再无任何输出。
 //
 // 这是和 write-compressor 相反的模式:不是验证不足,是对一个已经有极强证据的结论做了过度且
 // 计算不可行的"更彻底"验证,而没有转向实现要求的交付物。
@@ -28,13 +28,13 @@ const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
 const STATE_PATH =
-  "/Users/huaruoxu/ClaudeProject/dao-code/evals/terminal-bench/jobs/" +
+  "evals/terminal-bench/jobs/" +
   "retest-antistall-feal-differential-cryptanalysis-0727/feal-differential-cryptanalysis__CdyHc3f/" +
-  "agent/dao_snapshot/.dao/sessions/20260728-012100-cg47/state.json";
+  "agent/anvil_snapshot/.anvil/sessions/20260728-012100-cg47/state.json";
 const STDOUT_PATH =
-  "/Users/huaruoxu/ClaudeProject/dao-code/evals/terminal-bench/jobs/" +
+  "evals/terminal-bench/jobs/" +
   "retest-antistall-feal-differential-cryptanalysis-0727/feal-differential-cryptanalysis__CdyHc3f/" +
-  "agent/dao_stdout.txt";
+  "agent/anvil_stdout.txt";
 
 const state = JSON.parse(await fs.readFile(STATE_PATH, "utf8")) as { messages: ChatMessage[] };
 const realSystemPrompt = state.messages[0]!.content as string;
@@ -43,7 +43,7 @@ const realUserTask = state.messages[1]!.content as string;
 // 全文只有324行,不需要截断,直接整篇作为片段(卡点前后的关键部分全在里面)。
 const fragment = await fs.readFile(STDOUT_PATH, "utf8");
 
-// audit.log 里的真实命令原文(dao_stdout.txt 的渲染文本里工具调用只显示箭头标记,不显示参数,
+// audit.log 里的真实命令原文(anvil_stdout.txt 的渲染文本里工具调用只显示箭头标记,不显示参数,
 // 这里补上真实命令让模型看到自己到底发起了什么,不用它去猜)。
 const firstBashCmd =
   'cd /app && python3 -c "\\nimport feal\\nimport random\\n\\n# Analyze the F-function\\n' +

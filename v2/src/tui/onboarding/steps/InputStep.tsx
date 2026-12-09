@@ -53,7 +53,7 @@ export function InputStep({ bg, title, hint, secret, pendingLabel, onSubmit, onC
       {hint && <Text color={semHex("dim", bg)}>{hint}</Text>}
       <Text color={semHex("ink", bg)}>› {secret ? "•".repeat(Math.min(value.length, 32)) : value}</Text>
       {busy && pendingLabel && <Text color={semHex("dim", bg)}>{pendingLabel}</Text>}
-      {error && <Text color={semHex("vermilion", bg)}>{error}</Text>}
+      {error && <Text color={semHex("error", bg)}>{error}</Text>}
     </Box>
   );
 }

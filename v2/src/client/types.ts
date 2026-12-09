@@ -72,7 +72,7 @@ export interface StreamChatOptions {
   fetchImpl?: typeof fetch;
   // 透传给 API 的额外字段(如 thinking、reasoning_effort)。
   extra?: Record<string, unknown>;
-  // 单次输出上限(max_tokens/max_completion_tokens);省略则用 DAO_MAX_OUTPUT_TOKENS 或默认 128000。
+  // 单次输出上限(max_tokens/max_completion_tokens);省略则用 ANVIL_MAX_OUTPUT_TOKENS 或默认 128000。
   // 显式给一个远高于各家 API 隐式默认值的上限,防止大段单次输出(如整篇写文件)被静默截断
   // 成半截 JSON、进而污染历史(见 client.ts streamChat 内的详细说明)。
   maxTokens?: number;
@@ -92,7 +92,7 @@ export interface StreamChatOptions {
   // 中途取消信号(ESC/超时):abort 后 fetch 与流读取被中断,生成器返回已累积的部分消息而非抛错。
   signal?: AbortSignal;
   // 流空闲看门狗:超过这么多毫秒没收到任何数据(连接挂起/模型停滞)→ 中断本次流并抛清晰错误,
-  // 防止单回合永久卡死(只能靠 ESC 手动停)。默认 DAO_STREAM_IDLE_MS 或 240000(实测单次生成
+  // 防止单回合永久卡死(只能靠 ESC 手动停)。默认 ANVIL_STREAM_IDLE_MS 或 240000(实测单次生成
   // 4~5 万字符的大文件耗时可达 ~125s,原 120s 余量太小)。
   idleTimeoutMs?: number;
   // 连接瞬断重试:产出任何内容之前遇到可重试网络错误(socket 断开等)时,最多重试几次。默认 2。

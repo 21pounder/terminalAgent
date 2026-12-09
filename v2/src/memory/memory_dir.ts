@@ -1,5 +1,5 @@
 // 文件记忆的目录定位与索引读取(照 Claude Code auto-memory)。
-// 记忆目录:~/.dao/projects/<slug>/memory/,slug = git 根绝对路径把 "/" 换成 "-";
+// 记忆目录:~/.anvil/projects/<slug>/memory/,slug = git 根绝对路径把 "/" 换成 "-";
 // 不在 git 仓库里则用 workspaceRoot。记忆文件格式只由系统提示约定,这里不解析。
 import fs from "node:fs";
 import os from "node:os";
@@ -36,7 +36,7 @@ export function findGitRoot(start: string): string | null {
 
 export function memoryDirFor(workspaceRoot: string, home: string = os.homedir()): string {
   const root = findGitRoot(workspaceRoot) ?? path.resolve(workspaceRoot);
-  return path.join(home, ".dao", "projects", root.replaceAll("/", "-"), "memory");
+  return path.join(home, ".anvil", "projects", root.replaceAll("/", "-"), "memory");
 }
 
 export function ensureMemoryDir(dir: string): void {

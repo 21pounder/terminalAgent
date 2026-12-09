@@ -51,12 +51,12 @@ def extract_from_trial(job_dir, trial_dir):
     tlog = trial_dir + "trial.log"
     if os.path.exists(tlog):
         for line in open(tlog):
-            if "/usr/local/bin/dao" in line and "Running command:" in line:
+            if "/usr/local/bin/anvil" in line and "Running command:" in line:
                 run_cmd = line.strip()
                 break
 
     tool_calls = 0
-    trace_files = glob.glob(trial_dir + "/agent/dao_snapshot/.dao/sessions/*/tool-trace.jsonl")
+    trace_files = glob.glob(trial_dir + "/agent/anvil_snapshot/.anvil/sessions/*/tool-trace.jsonl")
     if trace_files:
         try:
             for line in open(trace_files[0]):
@@ -67,7 +67,7 @@ def extract_from_trial(job_dir, trial_dir):
 
     tokens_in = tokens_cache = tokens_out = 0
     turns = 0
-    cache_files = glob.glob(trial_dir + "/agent/dao_snapshot/.dao/sessions/*/cache.jsonl")
+    cache_files = glob.glob(trial_dir + "/agent/anvil_snapshot/.anvil/sessions/*/cache.jsonl")
     if cache_files:
         try:
             for line in open(cache_files[0]):

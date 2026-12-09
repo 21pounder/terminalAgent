@@ -3,7 +3,7 @@ import path from "node:path";
 import { auditEnabled } from "../session/audit_switch.js";
 
 // 权限审计:每次工具裁决记 工具/能力/模式/裁决/来源。落盘 <sessionDir>/perm-trace.jsonl。
-// 受总开关 DAO_AUDIT(默认开)/DAO_PERM_AUDIT 控制。
+// 受总开关 ANVIL_AUDIT(默认开)/ANVIL_PERM_AUDIT 控制。
 // decision:规则直接 allow/deny;走审批流程后准/驳为 ask-approved/ask-denied。
 // source:rule=引擎直接定,没问任何人;human=弹了审批、由人点的决定。
 export type PermDecision = "allow" | "deny" | "ask-approved" | "ask-denied";

@@ -18,7 +18,7 @@ export interface PickerCtl<T> {
 
 export interface PickerOpts<T> {
   title: string;
-  accent?: Extract<Semantic, "jade" | "gold">; // 边框/标题/焦点色,默认 jade
+  accent?: Extract<Semantic, "accent" | "emphasis">; // 边框/标题/焦点色,默认 accent
   subtitle?: string; // 标题下一行暗色说明
   empty?: { text: string; dim?: boolean }; // 0 项时的空态行
   footer?: string[]; // 列表下方暗色提示行
@@ -139,7 +139,7 @@ export function usePicker<T>() {
 export function PickerList<T>({ state, bg }: { state: PickerState<T>; bg: AppDeps["welcome"]["bg"] }) {
   const c = (sem: Semantic) => semHex(sem, bg);
   const { opts } = state;
-  const accent = opts.accent ?? "jade";
+  const accent = opts.accent ?? "accent";
   const more = opts.more ?? defaultMore;
   const { start, end, rows } = pickerWindow(state);
   const numbered = opts.digits !== false; // 编号 = 全局序号,滚动不变,即选中该行要键入的数字

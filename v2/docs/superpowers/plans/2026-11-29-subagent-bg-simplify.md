@@ -82,7 +82,7 @@
 
 **Interfaces:**
 - Consumes:`taskManager.registerAsyncAgent({agentId, description}) → {agentId, runId, abortController}`、`runAsyncAgentLifecycle(opts)`(去掉摘要参数后)、`ctx.runAgent(params)`。
-- Produces:`Agent { description: string(min 1,max 60), prompt: string(min 1), agent_type?: string }` → 返回 `已在后台启动子代理 <agentId>(<description>)。` + 统一口径句。在跑的 agent 数 ≥ `Number(process.env.DAO_MAX_PARALLEL_AGENTS) || 10` 时照常注册并返回 id,文案附 `(排队中:已有 N 个在运行)`;lifecycle 在调用 runAgent 前等待空位(agent.ts 内一个计数信号量即可),等待期间 abortSignal 触发则直接以 canceled 结算。
+- Produces:`Agent { description: string(min 1,max 60), prompt: string(min 1), agent_type?: string }` → 返回 `已在后台启动子代理 <agentId>(<description>)。` + 统一口径句。在跑的 agent 数 ≥ `Number(process.env.ANVIL_MAX_PARALLEL_AGENTS) || 10` 时照常注册并返回 id,文案附 `(排队中:已有 N 个在运行)`;lifecycle 在调用 runAgent 前等待空位(agent.ts 内一个计数信号量即可),等待期间 abortSignal 触发则直接以 canceled 结算。
 
 描述(中文,定稿文案;英文同义):
 > 把一件自包含的独立任务交给后台子代理:它在自己的上下文里用同样的工具跑完,只把最终结果作为新消息发回给你。它看不到当前对话,prompt 要写全背景、文件路径和要它回报什么。要并行就在同一条消息里多次调用。派出后把不依赖结果的事做完,一句话说明状态后结束回合;结果会作为新消息送达,不要等待或轮询。读具体文件、搜一个符号这类一两步的事直接自己做,不要派子代理。子代理回报的是它自称做了什么,涉及代码改动时自己复核关键结论。
@@ -91,7 +91,7 @@
   - `一律后台:调用立即返回 agent id,runAgent 以 isAsync:true 被调用`
   - `schema 只接受 description/prompt/agent_type,传 fork/tasks/background 被 zod 拒绝`
   - `未知 agent_type 返回可用类型列表`
-  - `第 11 个子代理排队:返回 id 且文案含排队中,前 10 个任一结束前不调用 runAgent,结束后才开始`(`DAO_MAX_PARALLEL_AGENTS` 默认 10)
+  - `第 11 个子代理排队:返回 id 且文案含排队中,前 10 个任一结束前不调用 runAgent,结束后才开始`(`ANVIL_MAX_PARALLEL_AGENTS` 默认 10)
   - `排队中的子代理被 cancel 后以 canceled 结算且从不调用 runAgent`
   - `子代理内(subagentDepth>=1)调用返回不支持嵌套`
   - 集成(`background_wait.integration.test.ts` 新增):`headless:派后台子代理后结束回合,结果作为 [后台任务数据] 注入并再答一轮后 finished() 才 resolve`
@@ -104,7 +104,7 @@
 
 **Files:**
 - Delete(含测试):`src/agent/resume_agent.ts`、`src/agent/resume_durable.test.ts`、`src/agent/agent_hooks.ts`
-- Modify:`src/agent/agent_defs.ts`(`BaseAgentDef` 只留 `agentType, whenToUse, tools?, model?, source, filename?, baseDir?, getSystemPrompt`;删 `AgentHooks/HookCommand/AgentMcpServerSpec/PluginAgentDef`;`parseAgentDef` 只读 `name/description/tools/model`,其余 frontmatter 字段忽略)、`src/agent/bundled_agents.ts`(删 `PLAN_AGENT`、`VERIFY_AGENT`,`BUNDLED_AGENTS = [GENERAL_PURPOSE_AGENT, EXPLORE_AGENT]`)、`src/agent/runAgent.ts`(删 hooks、agent 专属 MCP、skills 预加载、initialPrompt、criticalSystemReminder、effort、omitClaudeMd 分支——explore 是否拼项目指令改为按 `agentType==="explore"` 判断;删子代理转录写入 `recordSidechainMessage/writeAgentMetadata`)、`src/agent/agent_tools.ts`(删 `ONE_SHOT_AGENT_TYPES`、`CUSTOM_AGENT_DISALLOWED_TOOLS`)、`src/index.ts`(删 `ctx.resumeAgent`、`/recovery continue` 子代理分支与 `recoveryAgentAuthorization`;启动恢复时中断的子代理标 failed)、`src/agent/cleanup.ts`(`.dao/subagents` 清理保留,用于回收旧目录)、`src/prompt/system_prompt.ts`(子代理类型段只列 general-purpose/explore)
+- Modify:`src/agent/agent_defs.ts`(`BaseAgentDef` 只留 `agentType, whenToUse, tools?, model?, source, filename?, baseDir?, getSystemPrompt`;删 `AgentHooks/HookCommand/AgentMcpServerSpec/PluginAgentDef`;`parseAgentDef` 只读 `name/description/tools/model`,其余 frontmatter 字段忽略)、`src/agent/bundled_agents.ts`(删 `PLAN_AGENT`、`VERIFY_AGENT`,`BUNDLED_AGENTS = [GENERAL_PURPOSE_AGENT, EXPLORE_AGENT]`)、`src/agent/runAgent.ts`(删 hooks、agent 专属 MCP、skills 预加载、initialPrompt、criticalSystemReminder、effort、omitClaudeMd 分支——explore 是否拼项目指令改为按 `agentType==="explore"` 判断;删子代理转录写入 `recordSidechainMessage/writeAgentMetadata`)、`src/agent/agent_tools.ts`(删 `ONE_SHOT_AGENT_TYPES`、`CUSTOM_AGENT_DISALLOWED_TOOLS`)、`src/index.ts`(删 `ctx.resumeAgent`、`/recovery continue` 子代理分支与 `recoveryAgentAuthorization`;启动恢复时中断的子代理标 failed)、`src/agent/cleanup.ts`(`.anvil/subagents` 清理保留,用于回收旧目录)、`src/prompt/system_prompt.ts`(子代理类型段只列 general-purpose/explore)
 
 **Interfaces:**
 - Produces:`AgentDef` 精简后的字段集(见上);`BUNDLED_AGENTS.map(a=>a.agentType)` = `["general-purpose","explore"]`。

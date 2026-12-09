@@ -24,7 +24,7 @@ BODY 内 6 个占位符,全部在 `system_prompt.ts:678-683` 处替换:
 | 占位符 | 来源 | 说明 |
 |---|---|---|
 | `{model_id}` | `opts.modelId` ← `index.ts:633` 的 `cfg.model` | 启动定一次 |
-| `{project_instruction_files}` | `opts.projectInstructions` ← `loadProjectInstructions(workspaceRoot)`(`src/project_doc.ts`) | `~/.dao/DAO.md` + 项目链上各级 `DAO.md`/`AGENTS.md`/`CLAUDE.md`/`DAO.local.md` 去重后全文内联 |
+| `{project_instruction_files}` | `opts.projectInstructions` ← `loadProjectInstructions(workspaceRoot)`(`src/project_doc.ts`) | `~/.anvil/ANVIL.md` + 项目链上各级 `ANVIL.md`/`AGENTS.md`/`CLAUDE.md`/`ANVIL.local.md` 去重后全文内联 |
 | `{tools}` | `opts.toolSummaries` ← `registry.toApiTools()`(`index.ts:454-457`) | 全量工具列表(name+description),与实际按 mode 过滤后发给模型的 tools 数组是两回事 |
 | `{cwd}` | `opts.cwd` ← `workspaceRoot` | 启动定一次 |
 | `{platform}` | `opts.platform` ← `process.platform` | 启动定一次 |
@@ -34,7 +34,7 @@ BODY 内 6 个占位符,全部在 `system_prompt.ts:678-683` 处替换:
 
 ## i18n:整篇切换,不是逐句翻译
 
-`opts.lang`(`Lang = "zh"|"en"`,来自 `src/i18n/i18n.ts`)决定用 `BODY` 还是 `BODY_EN` 两个**独立维护的平行模板**(内容基本一一对应),以及占位符缺省文案。语言由 `resolveLang()`(`i18n.ts:21-27`)在启动时按 `DAO_LANG` > 用户设置 > 系统 locale **一次性确定**。
+`opts.lang`(`Lang = "zh"|"en"`,来自 `src/i18n/i18n.ts`)决定用 `BODY` 还是 `BODY_EN` 两个**独立维护的平行模板**(内容基本一一对应),以及占位符缺省文案。语言由 `resolveLang()`(`i18n.ts:21-27`)在启动时按 `ANVIL_LANG` > 用户设置 > 系统 locale **一次性确定**。
 
 "跟随用户当前消息语言回复"不是靠动态换模板,而是模板里有一段静态的「语言」段落(zh 第 225-241 行 / en 第 530-546 行),指导模型运行时按用户最新消息语言自行判断回复语言。
 
@@ -46,7 +46,7 @@ BODY 内 6 个占位符,全部在 `system_prompt.ts:678-683` 处替换:
 
 `src/agent/subagent.ts` 本身不构造 prompt,只接收 `deps.systemPrompt`。差异化逻辑在 `src/index.ts:846-849`:
 
-- 普通子代理:父代理完整 `systemPrompt` **原样保留** + 追加 `"\n\n# 你的专用角色(${def.name})\n${def.prompt}"`(角色文本取自 `bundled_agents.ts` 内置定义或 `.dao/agents/*.md` 自定义)。工具集按 `def.tools`/`def.toolsExclude` 裁剪子集。
+- 普通子代理:父代理完整 `systemPrompt` **原样保留** + 追加 `"\n\n# 你的专用角色(${def.name})\n${def.prompt}"`(角色文本取自 `bundled_agents.ts` 内置定义或 `.anvil/agents/*.md` 自定义)。工具集按 `def.tools`/`def.toolsExclude` 裁剪子集。
 - fork 子代理(`runForkAgent`,`index.ts:887-900`):完全复用父代理 `systemPrompt` 和已缓存消息前缀,不做任何裁剪。
 
 ## 体量与分段

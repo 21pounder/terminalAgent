@@ -30,7 +30,7 @@ describe("resolveInWorkspace", () => {
   });
 
   it("拒绝经区内符号链接逃逸到区外(M8)", () => {
-    const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "dao-sym-")));
+    const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "anvil-sym-")));
     const ws = path.join(base, "ws");
     const outside = path.join(base, "outside");
     mkdirSync(ws);

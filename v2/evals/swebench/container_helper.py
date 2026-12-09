@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # 建 + 启动一个 SWE-bench instance 容器,复用官方 harness 的 build_env_images/build_container
-# (和真正判定阶段用的同一套镜像/环境),把 DAO 放进去干活。只负责"建容器",不做判定——
+# (和真正判定阶段用的同一套镜像/环境),把 ANVIL 放进去干活。只负责"建容器",不做判定——
 # 判定仍交给官方 swebench.harness.run_evaluation(见 evals/swebench/README 里的下一步命令)。
 #
 # 用法:python3 container_helper.py <instance_id> <run_id>

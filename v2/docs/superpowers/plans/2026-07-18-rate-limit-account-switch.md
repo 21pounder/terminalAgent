@@ -179,7 +179,7 @@ Expected: 新增的三个测试 FAIL(`listOtherAccounts`/`switchAccountAndWait` 
           );
           if (choice.startsWith("等待")) {
             rateLimitRetries++;
-            const rateLimitBaseWaitMs = Number(process.env.DAO_RATE_LIMIT_WAIT_MS) || 5000;
+            const rateLimitBaseWaitMs = Number(process.env.ANVIL_RATE_LIMIT_WAIT_MS) || 5000;
             const waitMs = Math.min(rateLimitBaseWaitMs * rateLimitRetries, 30000);
             events.notice(`\n[等待 ${Math.round(waitMs / 1000)}s 后重试(仍用当前模型,不降级)…]\n`);
             await new Promise((r) => setTimeout(r, waitMs));
@@ -220,7 +220,7 @@ Expected: 新增的三个测试 FAIL(`listOtherAccounts`/`switchAccountAndWait` 
           );
           if (choice.startsWith("等待")) {
             rateLimitRetries++;
-            const rateLimitBaseWaitMs = Number(process.env.DAO_RATE_LIMIT_WAIT_MS) || 5000;
+            const rateLimitBaseWaitMs = Number(process.env.ANVIL_RATE_LIMIT_WAIT_MS) || 5000;
             const waitMs = Math.min(rateLimitBaseWaitMs * rateLimitRetries, 30000);
             events.notice(`\n[等待 ${Math.round(waitMs / 1000)}s 后重试(仍用当前模型,不降级)…]\n`);
             await new Promise((r) => setTimeout(r, waitMs));

@@ -23,7 +23,7 @@ describe("detectDiagnosticsCmd", () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "daodiag-"));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "anvil-diag-"));
   });
 
   afterEach(() => {

@@ -25,7 +25,7 @@ async function rmWithRetry(target: string, retries = 5): Promise<void> {
 
 let root: string;
 const NOW = 1_900_000_000_000; // 固定时间戳(避免依赖 Date.now)
-beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), "dao-clean-")); });
+beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-clean-")); });
 afterEach(async () => { await rmWithRetry(root); });
 
 async function mk(rel: string, ageDays: number) {
@@ -39,34 +39,34 @@ async function mk(rel: string, ageDays: number) {
 
 describe("cleanup", () => {
   it("删过期的 spill/subagents/sessions,保留近期", async () => {
-    await mk(".dao/spill/old.txt", 40);
-    await mk(".dao/spill/new.txt", 1);
-    await mk(".dao/subagents/old.md", 40);
-    await mk(".dao/sessions/old-sess/state.json", 40);
+    await mk(".anvil/spill/old.txt", 40);
+    await mk(".anvil/spill/new.txt", 1);
+    await mk(".anvil/subagents/old.md", 40);
+    await mk(".anvil/sessions/old-sess/state.json", 40);
     const r = await cleanup(root, 30, NOW);
     expect(r.spill).toBe(1);
-    expect(existsSync(path.join(root, ".dao/spill/old.txt"))).toBe(false);
-    expect(existsSync(path.join(root, ".dao/spill/new.txt"))).toBe(true); // 近期保留
-    expect(existsSync(path.join(root, ".dao/subagents/old.md"))).toBe(false);
-    expect(existsSync(path.join(root, ".dao/sessions/old-sess"))).toBe(false);
+    expect(existsSync(path.join(root, ".anvil/spill/old.txt"))).toBe(false);
+    expect(existsSync(path.join(root, ".anvil/spill/new.txt"))).toBe(true); // 近期保留
+    expect(existsSync(path.join(root, ".anvil/subagents/old.md"))).toBe(false);
+    expect(existsSync(path.join(root, ".anvil/sessions/old-sess"))).toBe(false);
   });
 
   it("maybeCleanup 节流:24h 内只清一次", async () => {
-    await mk(".dao/spill/old.txt", 40);
+    await mk(".anvil/spill/old.txt", 40);
     await maybeCleanup(root, NOW); // 第一次:清
-    expect(existsSync(path.join(root, ".dao/spill/old.txt"))).toBe(false);
-    await mk(".dao/spill/old2.txt", 40);
+    expect(existsSync(path.join(root, ".anvil/spill/old.txt"))).toBe(false);
+    await mk(".anvil/spill/old2.txt", 40);
     await maybeCleanup(root, NOW + 3_600_000); // 1h 后:节流跳过
-    expect(existsSync(path.join(root, ".dao/spill/old2.txt"))).toBe(true);
+    expect(existsSync(path.join(root, ".anvil/spill/old2.txt"))).toBe(true);
     await maybeCleanup(root, NOW + 2 * 86_400_000); // 2 天后:再清
-    expect(existsSync(path.join(root, ".dao/spill/old2.txt"))).toBe(false);
+    expect(existsSync(path.join(root, ".anvil/spill/old2.txt"))).toBe(false);
   });
 
-  it("DAO_NO_CLEANUP=1 → 不清", async () => {
-    process.env.DAO_NO_CLEANUP = "1";
-    await mk(".dao/spill/old.txt", 40);
+  it("ANVIL_NO_CLEANUP=1 → 不清", async () => {
+    process.env.ANVIL_NO_CLEANUP = "1";
+    await mk(".anvil/spill/old.txt", 40);
     await maybeCleanup(root, NOW);
-    expect(existsSync(path.join(root, ".dao/spill/old.txt"))).toBe(true);
-    delete process.env.DAO_NO_CLEANUP;
+    expect(existsSync(path.join(root, ".anvil/spill/old.txt"))).toBe(true);
+    delete process.env.ANVIL_NO_CLEANUP;
   });
 });

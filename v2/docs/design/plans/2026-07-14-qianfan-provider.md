@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 给 DAO 接百度千帆 Token Plan(个人版)——新增 `qianfan` provider,使一个千帆 Token Plan key 能跑 DeepSeek v4 pro/flash。
+**Goal:** 给 ANVIL 接百度千帆 Token Plan(个人版)——新增 `qianfan` provider,使一个千帆 Token Plan key 能跑 DeepSeek v4 pro/flash。
 
-**Architecture:** 千帆 Token Plan 的 `deepseek-v4-pro`/`deepseek-v4-flash` 串与 DAO 现用串完全一致,OpenAI 兼容协议(base `https://qianfan.baidubce.com/v2/tokenplan/personal`),故 client/模型串零改动。改动复用 `volcengine` 已验证的骨架:`profiles.ts`(provider 枚举 + DEFAULTS)、`validate_key.ts`(把 chat 探针分支从单值判定扩成 volcengine/qianfan 集合判定)、`index.ts`(`--provider` 合法值列表加一项)、onboarding(`ProviderStep`/`KeyStep`)、i18n(`zh.ts`/`en.ts`)。
+**Architecture:** 千帆 Token Plan 的 `deepseek-v4-pro`/`deepseek-v4-flash` 串与 ANVIL 现用串完全一致,OpenAI 兼容协议(base `https://qianfan.baidubce.com/v2/tokenplan/personal`),故 client/模型串零改动。改动复用 `volcengine` 已验证的骨架:`profiles.ts`(provider 枚举 + DEFAULTS)、`validate_key.ts`(把 chat 探针分支从单值判定扩成 volcengine/qianfan 集合判定)、`index.ts`(`--provider` 合法值列表加一项)、onboarding(`ProviderStep`/`KeyStep`)、i18n(`zh.ts`/`en.ts`)。
 
 **Tech Stack:** TypeScript (ESM, `.js` import 后缀)、vitest(`npm test` = `vitest run`)、注入式 fetch 假实现做单测、ink-testing-library 测 onboarding 组件。
 
@@ -405,7 +405,7 @@ Expected: 正常收到回复,不报 401/404,`resolved.source` 为 `cli:--api-key
 
 - [ ] **Step 2: 校验探针验证(首启 onboarding 路径)**
 
-> 修正(全分支审查发现):`/account` 加账户流程目前硬编码 `provider: "deepseek"`(`src/index.ts:441-446`,新账户无 provider 选择器)——这是与 volcengine 共享的既有限制,本子项目未改动、也不在范围内。故校验探针改走首启 onboarding(`ProviderStep` 已在 Task 4 加了 qianfan 选项):清空/新建 `~/.dao/config.json` 测试目录后跑 `dao`,首启引导选语言 → 选 `qianfan` → 粘贴真实 key,观察校验是否通过。
+> 修正(全分支审查发现):`/account` 加账户流程目前硬编码 `provider: "deepseek"`(`src/index.ts:441-446`,新账户无 provider 选择器)——这是与 volcengine 共享的既有限制,本子项目未改动、也不在范围内。故校验探针改走首启 onboarding(`ProviderStep` 已在 Task 4 加了 qianfan 选项):清空/新建 `~/.anvil/config.json` 测试目录后跑 `anvil`,首启引导选语言 → 选 `qianfan` → 粘贴真实 key,观察校验是否通过。
 
 Expected: 校验通过(✓ 已校验),若 `/chat/completions` 探针返回非 2xx,记录 status 并回到 Task 2 调整探针 body/model。
 
@@ -426,7 +426,7 @@ Expected: 记账正确。
 
 - [ ] **Step 6: onboarding 全流程验证**
 
-新环境(或清空 `~/.dao/config.json` 的测试目录)跑首次启动引导,选语言 → 选 `qianfan` → 粘贴 key → 校验 → 完成。
+新环境(或清空 `~/.anvil/config.json` 的测试目录)跑首次启动引导,选语言 → 选 `qianfan` → 粘贴 key → 校验 → 完成。
 Expected: 三选一列表正确显示"千帆 Token Plan",全流程无报错。
 
 - [ ] **Step 7: 回填(如有偏差)**
@@ -532,9 +532,9 @@ Expected: 全量通过(此改动不触碰任何被测导出函数,只改 `main()
 
 - [ ] **Step 6: 人工验证(用真实千帆 key,已由用户提供)**
 
-构建后跑交互式 `dao`(需在受信目录),依次:
+构建后跑交互式 `anvil`(需在受信目录),依次:
 1. 用 `/account` 加一个 deepseek 账户(或用现有默认账户)。
-2. 手工在 `~/.dao/config.json` 或走 Task 11(下一任务)加一个 qianfan 账户(Task 11 完成前,可用 `addAccount` 的 headless 默认 deepseek 路径先加测试账户,provider 手工改 config.json 亦可)。
+2. 手工在 `~/.anvil/config.json` 或走 Task 11(下一任务)加一个 qianfan 账户(Task 11 完成前,可用 `addAccount` 的 headless 默认 deepseek 路径先加测试账户,provider 手工改 config.json 亦可)。
 3. `/account` 切到 qianfan 账户,`/config` 查看 `baseUrl`/`model` 是否变为千帆的值;发一条消息确认真实走千帆端点(非 404/401)。
 4. 若切换后表现仍去打旧 baseUrl,回到 Step 2/3 检查。
 

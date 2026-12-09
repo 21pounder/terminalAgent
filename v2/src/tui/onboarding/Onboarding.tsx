@@ -87,7 +87,7 @@ export function Onboarding({ welcome, detectedLang, prepareAccount, fetchModels,
           <TrustStep bg={bg} root={workspaceRoot} onDecide={(tr) => { void finishTrust(tr); }} />
         )}
       </Box>
-      {error ? <Box marginTop={1}><Text color={c("vermilion")}>{"✗ "}{error}</Text></Box> : null}
+      {error ? <Box marginTop={1}><Text color={c("error")}>{"✗ "}{error}</Text></Box> : null}
     </Box>
   );
 }

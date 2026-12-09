@@ -35,9 +35,9 @@ describe("resolveCredential", () => {
     const cfg: ProfilesConfig = {
       version: 2,
       activeProfile: "work",
-      profiles: { work: { ...dsMeta, keyRef: "keychain:dao/work" } },
+      profiles: { work: { ...dsMeta, keyRef: "keychain:anvil/work" } },
     };
-    const kc = fakeKeychain({ "dao/work": "sk-from-keychain" });
+    const kc = fakeKeychain({ "anvil/work": "sk-from-keychain" });
     const r = await resolveCredential(cfg, kc);
     expect(r?.key).toBe("sk-from-keychain");
     expect(r?.source).toBe("profile:work");
@@ -47,7 +47,7 @@ describe("resolveCredential", () => {
     const cfg: ProfilesConfig = {
       version: 2,
       activeProfile: "work",
-      profiles: { work: { ...dsMeta, keyRef: "keychain:dao/work" } },
+      profiles: { work: { ...dsMeta, keyRef: "keychain:anvil/work" } },
     };
     expect(await resolveCredential(cfg, fakeKeychain())).toBeNull();
   });
@@ -60,9 +60,9 @@ describe("persistKey", () => {
     const kc = fakeKeychain();
     const { cfg, stored } = await persistKey(base, "work", dsMeta, "sk-secret", kc, { preferKeychain: true });
     expect(stored).toBe("keychain");
-    expect(kc.store.get("dao/work")).toBe("sk-secret");
+    expect(kc.store.get("anvil/work")).toBe("sk-secret");
     expect(cfg.profiles.work!.key).toBeUndefined();
-    expect(cfg.profiles.work!.keyRef).toBe("keychain:dao/work");
+    expect(cfg.profiles.work!.keyRef).toBe("keychain:anvil/work");
     expect(cfg.activeProfile).toBe("work");
   });
 

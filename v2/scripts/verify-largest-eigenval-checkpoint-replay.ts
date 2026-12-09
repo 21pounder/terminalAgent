@@ -29,8 +29,8 @@ const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
 const STATE_PATH =
-  "/Users/huaruoxu/ClaudeProject/dao-code/evals/terminal-bench/jobs/largest-eigenval/" +
-  "iter-largest-eigenval-0721/largest-eigenval__AG6qGT7/agent/dao_snapshot/.dao/sessions/" +
+  "evals/terminal-bench/jobs/largest-eigenval/" +
+  "iter-largest-eigenval-0721/largest-eigenval__AG6qGT7/agent/anvil_snapshot/.anvil/sessions/" +
   "20260720-204000-ig72/state.json";
 
 const state = JSON.parse(await fs.readFile(STATE_PATH, "utf8")) as { messages: ChatMessage[] };

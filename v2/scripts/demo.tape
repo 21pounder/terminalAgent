@@ -1,5 +1,5 @@
-# DAO CODE 演示:默认启动 → /mode auto(智能模式)→ /init → 功能开发(用到记忆)→ review → 退出
-Output docs/demo.gif
+# ANVIL 演示:默认启动 → /mode auto(智能模式)→ /init → 功能开发(用到记忆)→ review → 退出
+Output docs/assets/demo.gif
 Set Shell "zsh"
 Set FontSize 15
 Set Width 1200
@@ -13,7 +13,7 @@ Type "cd /tmp/ddw && clear"
 Enter
 Show
 
-Type "dao"
+Type "anvil"
 Enter
 Sleep 4s
 Type "/mode auto"

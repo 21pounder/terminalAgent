@@ -1,7 +1,7 @@
-// 技能触发评测:一组提示 → 无人值守跑 dao → 读 skill-trace.jsonl 看模型实际加载了哪些技能。
+// 技能触发评测:一组提示 → 无人值守跑 anvil → 读 skill-trace.jsonl 看模型实际加载了哪些技能。
 // 看两件事:该触发的有没有触发(命中),不该加载的有没有乱加载(噪声)。
-// 用法:node evals/skills-trigger.mjs [--dao <src/index.ts 路径>] [--runs N] [--label 名字]
-// 真实调用模型、产生费用;用本机 ~/.dao 的真实技能与插件(和日常使用一致)。
+// 用法:node evals/skills-trigger.mjs [--anvil <src/index.ts 路径>] [--runs N] [--label 名字]
+// 真实调用模型、产生费用;用本机 ~/.anvil 的真实技能与插件(和日常使用一致)。
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -10,7 +10,7 @@ import { exec } from "./exec.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const INDEX = path.resolve(arg("--dao", path.join(here, "..", "src", "index.ts")));
+const INDEX = path.resolve(arg("--anvil", path.join(here, "..", "src", "index.ts")));
 const RUNS = Number(arg("--runs", "2"));
 const LABEL = arg("--label", "run");
 const TIMEOUT = Number(arg("--timeout", "120000"));
@@ -41,7 +41,7 @@ const FILES = {
 };
 
 async function mkWorkspace() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "dao-skilltrig-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-skilltrig-"));
   for (const [f, c] of Object.entries(FILES)) {
     await fs.mkdir(path.dirname(path.join(dir, f)), { recursive: true });
     await fs.writeFile(path.join(dir, f), c);
@@ -53,7 +53,7 @@ async function mkWorkspace() {
 }
 
 async function loadedSkills(dir) {
-  const root = path.join(dir, ".dao", "sessions");
+  const root = path.join(dir, ".anvil", "sessions");
   const out = [];
   for (const d of await fs.readdir(root).catch(() => [])) {
     const raw = await fs.readFile(path.join(root, d, "skill-trace.jsonl"), "utf8").catch(() => "");
@@ -65,7 +65,7 @@ async function loadedSkills(dir) {
 async function runOne(c, rep) {
   const dir = await mkWorkspace();
   const t0 = Date.now();
-  await exec(TSX, [INDEX, c.prompt], { cwd: dir, env: { DAO_AUTO_APPROVE: "1" }, timeoutMs: TIMEOUT });
+  await exec(TSX, [INDEX, c.prompt], { cwd: dir, env: { ANVIL_AUTO_APPROVE: "1" }, timeoutMs: TIMEOUT });
   const loaded = await loadedSkills(dir);
   await fs.rm(dir, { recursive: true, force: true });
   const norm = (n) => n.toLowerCase().replace(/^.*:/, "");
@@ -90,7 +90,7 @@ const should = results.filter((r) => CASES.find((c) => c.id === r.id).expect.len
 const shouldNot = results.filter((r) => CASES.find((c) => c.id === r.id).expect.length === 0);
 const summary = {
   label: LABEL,
-  dao: INDEX,
+  anvil: INDEX,
   runs: RUNS,
   triggerHit: `${should.filter((r) => r.hit).length}/${should.length}`,
   quietOk: `${shouldNot.filter((r) => r.hit).length}/${shouldNot.length}`,

@@ -1,8 +1,8 @@
-# codeds M5 — 系统 prompt + 模式 + REPL + 斜杠命令 实现计划
+# anvil M5 — 系统 prompt + 模式 + REPL + 斜杠命令 实现计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 把设计文档 §3 那份中文系统 prompt 真正接进 agent loop;加 **normal/plan 双模式**(plan 下只读+提方案,靠"把写/执行工具从工具表移除"来强制,而非靠 prompt 喊话);把 codeds 从一次性 CLI 升级成**交互式 REPL**(可多轮对话);加斜杠命令 **/model /plan /clear /help /exit**(`/compact` 留到 M7)。
+**Goal:** 把设计文档 §3 那份中文系统 prompt 真正接进 agent loop;加 **normal/plan 双模式**(plan 下只读+提方案,靠"把写/执行工具从工具表移除"来强制,而非靠 prompt 喊话);把 anvil 从一次性 CLI 升级成**交互式 REPL**(可多轮对话);加斜杠命令 **/model /plan /clear /help /exit**(`/compact` 留到 M7)。
 
 **Architecture(关键决策,已与用户确认 2026-06-05):**
 - **系统 prompt 会话启动时构建一次、固定不变**(messages[0] 永不重写)→ 前缀 cache 稳定(§10)。`/model` 只改请求里的 `model` 字段、不碰历史;prompt 里的 `{model_id}` 反映起始模型(切换后小幅 cosmetic 过时,可接受)。
@@ -130,7 +130,7 @@ export function buildSystemPrompt(opts: SystemPromptOptions): string {
 - [ ] **Step 5:** `npx tsc --noEmit` — clean。
 - [ ] **Step 6:** 提交
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git add src/prompt/system_prompt.ts src/prompt/system_prompt.test.ts
 git commit -m "feat(prompt): assemble system prompt with mode/planning/tools sections"
 ```
@@ -699,7 +699,7 @@ export function makeApprovalPrompt(ask: (prompt: string) => Promise<string>): Ap
 
 - [ ] **Step 2: 删除 `src/tools/stdin_ask.ts`**(被 index 内联的 ask 取代):
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git rm src/tools/stdin_ask.ts
 ```
 
@@ -845,7 +845,7 @@ async function main() {
   }
 
   const workspaceRoot = process.cwd();
-  const approvalsFile = path.join(workspaceRoot, ".codeds", "approvals.json");
+  const approvalsFile = path.join(workspaceRoot, ".anvil", "approvals.json");
 
   const registry = new ToolRegistry();
   for (const t of [
@@ -898,7 +898,7 @@ async function main() {
       await runOneTurn();
       return;
     }
-    write(`codeds —— 输入消息开始;/help 看命令,/exit 退出。\n`);
+    write(`anvil —— 输入消息开始;/help 看命令,/exit 退出。\n`);
     let closed = false;
     rl.on("close", () => { closed = true; });
     const readLine = async (): Promise<string | null> => {
@@ -928,7 +928,7 @@ main().catch((err) => {
   REPL 命令(无网络,管道喂):`printf '/help\n/plan\n/exit\n' | DEEPSEEK_API_KEY=x npm run dev` → 应打印 help 文本、"已进入 plan 模式"、"再见。" 并正常退出 0(命令在调用模型前处理,不触网)。报实际输出。
 - [ ] **Step 5:** 提交
 ```bash
-cd /Users/huaruoxu/ClaudeProject/career_plan/code/codeds
+cd .
 git add src/index.ts
 git commit -m "feat: interactive REPL with system prompt, modes, commands; argv one-shot retained"
 ```

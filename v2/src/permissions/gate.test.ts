@@ -11,8 +11,8 @@ const tool = (over: Partial<Tool> = {}) => ({ capability: "write", ...over }) as
 let root: string;
 let outside: string;
 beforeEach(() => {
-  root = fs.realpathSync(fs.mkdtempSync(path.join(os.homedir(), ".dao-gate-ws-")));
-  outside = fs.realpathSync(fs.mkdtempSync(path.join(os.homedir(), ".dao-gate-out-")));
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.homedir(), ".anvil-gate-ws-")));
+  outside = fs.realpathSync(fs.mkdtempSync(path.join(os.homedir(), ".anvil-gate-out-")));
 });
 afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });

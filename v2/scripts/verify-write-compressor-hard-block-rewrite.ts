@@ -5,7 +5,7 @@
 //
 // 真实卡点(retest-antistall-write-compressor-0727,state.json 持久化到 msg 26 为止,即第一次
 // Write /app/compress.rs 成功的那一刻——第二次 Write 在真实会话里是被900s杀掉前刚起了个头,
-// 从未完整持久化,dao_stdout.txt 显示之后是纯文字推理(line 2653-2758,~100行)最终决定"重写"
+// 从未完整持久化,anvil_stdout.txt 显示之后是纯文字推理(line 2653-2758,~100行)最终决定"重写"
 // 后被截断)。本脚本从 msg[0..26] 原样续跑,看:
 //   (1) 自然续跑(无候选)时,是否重现"不编译直接再 Write"的模式;
 //   (2) 如果重现了,注入模拟的拒绝错误(而不是真的实现代码),看模型下一步是不是真的转去跑
@@ -31,8 +31,8 @@ const model = "deepseek-v4-pro";
 if (!apiKey) { console.error("需要 VOLCENGINE_API_KEY。"); process.exit(1); }
 
 const STATE_PATH =
-  "/Users/huaruoxu/ClaudeProject/dao-code/evals/terminal-bench/jobs/retest-antistall-write-compressor-0727/" +
-  "write-compressor__q37SjPz/agent/dao_snapshot/.dao/sessions/20260727-152939-frdp/state.json";
+  "evals/terminal-bench/jobs/retest-antistall-write-compressor-0727/" +
+  "write-compressor__q37SjPz/agent/anvil_snapshot/.anvil/sessions/20260727-152939-frdp/state.json";
 
 const state = JSON.parse(await fs.readFile(STATE_PATH, "utf8")) as { messages: ChatMessage[] };
 const baseMessages: ChatMessage[] = state.messages; // 27条,到"第一次Write成功"的tool result为止
