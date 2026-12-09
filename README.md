@@ -1,6 +1,6 @@
 # Anvil
 
-[中文](https://github.com/21pounder/terminalAgent/blob/main/v2/README.zh-CN.md) · [Issues](https://github.com/21pounder/terminalAgent/issues)
+[中文](https://github.com/21pounder/terminalAgent/blob/main/v2/README.zh-CN.md)
 
 Anvil is an AI coding agent that runs in your terminal. Describe what you want to build or fix, and it can explore the repository, edit files, run checks, and report what changed. Use it to turn a rough idea into a first implementation or to pick up work in an existing codebase.
 
@@ -15,6 +15,15 @@ Anvil is an AI coding agent that runs in your terminal. Describe what you want t
 - **Stay in the terminal.** Navigate slash commands and file suggestions with the keyboard, reference files with `@`, interrupt a turn with Esc, or run a one-shot task from a script.
 
 ## Installation
+
+### Install from npm
+
+Available after the package is published. To install today, follow [From a Git checkout](#from-a-git-checkout).
+
+```sh
+npm install -g @21pounder/anvil
+anvil --version
+```
 
 ### From a Git checkout
 
@@ -37,15 +46,6 @@ For development, run `npm run dev` in `v2/`. If another executable is named `anv
 | --- | --- | --- |
 | Git clone + npm pack | Install from the repository today, use a specific commit, or build your own changes | npm installs a local build of the checked-out source |
 | npm registry | Install on another machine without cloning or building, once a public package is available | npm downloads `@21pounder/anvil` from the registry |
-
-### Install from npm
-
-```sh
-npm install -g @21pounder/anvil
-anvil --version
-```
-
-The registry package is currently unpublished. Use the Git clone method above for a working installation today.
 
 ### Updates and removal
 
@@ -155,4 +155,4 @@ If Anvil helps with your work, you can support its development via **TRON (TRC20
 
 ## License
 
-[MIT](https://github.com/21pounder/terminalAgent/blob/main/v2/LICENSE).
+The repository root on `main` contains the [Apache License 2.0](https://github.com/21pounder/terminalAgent/blob/main/LICENSE). The Anvil package in `v2/` includes its [MIT license and copyright notice](https://github.com/21pounder/terminalAgent/blob/main/v2/LICENSE).
