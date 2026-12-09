@@ -1,0 +1,207 @@
+// 后台任务管理器:让子代理可异步后台跑,主循环不阻塞;状态变化作为执行事件发布,
+// 由 BackgroundRuntime 收件、SessionScheduler 在回合边界送达模型。
+
+import { randomUUID } from "node:crypto";
+import { isTerminal, type ExecutionEvent, type ExecutionSnapshot, type ExecutionStatus, type MessageKind } from "./background_types.js";
+import type { ChatMessage } from "../client/types.js";
+
+export interface BgTask {
+  id: string;
+  runId: string;
+  kind: "manual" | "agent" | "promise";
+  description: string;
+  status: ExecutionStatus;
+  result?: string;
+  error?: string;
+  startedAt: number;
+  background?: boolean; // 真正异步运行的任务;手动待办和前台任务不靠完成通知唤醒
+  endedAt?: number;
+  // 新增:进度/摘要/agent 类型
+  summary?: string;
+  messages?: ChatMessage[];
+  agentType?: string;
+}
+
+export interface TaskManager {
+  restore(snapshot: ExecutionSnapshot, messages?: ChatMessage[]): void;
+  clearRestored(): void;
+  // 后台启动一个任务(run 收到 signal 与自身 id),立即返回 task id。
+  launch(description: string, run: (signal: AbortSignal, id: string) => Promise<string>): string;
+  // 接管一个已在运行的 promise,交给 TaskManager 追踪:完成/失败时入队通知。不可取消。
+  adopt(description: string, promise: Promise<string>): string;
+  // 手动建一个任务(不背靠任何 promise/进程)——纯状态追踪,配合 update() 手动推进。
+  create(description: string): string;
+  // 手动更新一个任务(仅对 create() 建的、或已结束的任务生效;运行中的 launch/adopt 任务由 promise 驱动,
+  // 不接受手动改 status,防止和自动结算打架——但 description 任何时候都能改)。
+  // status 改为 completed/failed 时,和 promise 结算路径一样发布终态事件。
+  update(id: string, patch: { status?: "completed" | "failed" | "canceled"; result?: string; description?: string }, runId?: string): boolean;
+  // 运行中任务发一条中途消息:attention 作为需处理的消息事件发布,progress 只更新 summary。
+  emitFromTask(id: string, message: string, kind?: MessageKind, runId?: string): boolean;
+  running(): BgTask[];
+  all(): BgTask[]; // 全部任务(含已结束),供 JobOutput 工具查询历史
+  get(id: string): BgTask | undefined;
+  cancel(id: string): boolean;
+  cancelAll(): void;
+  subscribe(cb: (event: ExecutionEvent) => void): () => void;
+  onChange(cb: () => void): void; // 任务状态变化(启动/完成/失败/取消)时回调,驱动 UI 刷新与通知处理
+  // 后台子代理注册(独立 AbortController,JobStop/cancel 经它中止)
+  registerAsyncAgent(opts: { agentId: string; description: string }): { agentId: string; runId: string; abortController: AbortController };
+  // 新增:追加消息到任务的实时消息列表
+  appendMessage(taskId: string, message: ChatMessage, runId?: string): boolean;
+}
+
+export function createTaskManager(): TaskManager {
+  const tasks = new Map<string, BgTask>();
+  const controllers = new Map<string, AbortController>();
+  let counter = 0;
+  let onChangeCb: (() => void) | undefined;
+  const notify = () => onChangeCb?.();
+  const listeners = new Set<(event: ExecutionEvent) => void>();
+  const publish = (t: BgTask, type: ExecutionEvent["type"], message?: string, requiresAttention = false) => {
+    if (t.kind === "manual") { notify(); return; }
+    const event: ExecutionEvent = { type, message, requiresAttention, snapshot: {
+      taskId: t.id, runId: t.runId, kind: "agent", background: !!t.background,
+      description: t.description, status: t.status, result: t.result ?? t.error, progress: t.summary,
+    } };
+    for (const listener of listeners) listener(event);
+    notify();
+  };
+  const finish = (t: BgTask, status: "completed" | "failed", result: string) => {
+    if (tasks.get(t.id) !== t || isTerminal(t.status)) return;
+    t.status = t.status === "canceling" ? "canceled" : status;
+    if (t.status === "completed") t.result = result; else t.error = result;
+    t.endedAt = Date.now();
+    controllers.delete(t.id);
+    publish(t, t.status);
+    gcFinished();
+  };
+
+  // 已结束任务保留供 JobOutput(include_finished) 查历史,但无限累积会泄漏内存。
+  // 超过上限时删掉最老的已结束任务及其 controllers/pending 残留。
+  const MAX_FINISHED_TASKS = 200;
+  const gcFinished = () => {
+    let finished = 0;
+    for (const t of tasks.values()) if (isTerminal(t.status)) finished++;
+    if (finished <= MAX_FINISHED_TASKS) return;
+    // 按 endedAt 升序排已结束任务,删最老的直到不超限
+    const old = [...tasks.values()]
+      .filter((t) => isTerminal(t.status))
+      .sort((a, b) => (a.endedAt ?? 0) - (b.endedAt ?? 0));
+    const toRemove = old.slice(0, finished - MAX_FINISHED_TASKS);
+    for (const t of toRemove) {
+      tasks.delete(t.id);
+      controllers.delete(t.id);
+    }
+  };
+
+  const cancelOne = (id: string): boolean => {
+    const t = tasks.get(id);
+    if (!t || t.status !== "running") return false;
+    const ac = controllers.get(id);
+    if (t.kind !== "manual" && !ac) return false; // adopt 的 promise 无可取消执行器
+    if (t.kind === "manual") { t.status = "canceled"; t.endedAt = Date.now(); }
+    else t.status = "canceling";
+    ac?.abort();
+    publish(t, "progress");
+    return true;
+  };
+
+  return {
+    clearRestored() { if(controllers.size) throw new Error("仍有子代理运行，不能切换会话。"); tasks.clear(); },
+    restore(s,messages) { tasks.set(s.taskId,{id:s.taskId,runId:s.runId,kind:"agent",description:s.description,status:s.status,result:s.result,background:true,startedAt:Date.now(),messages}); },
+    launch(description, run) {
+      const id = `task-${++counter}`;
+      const ac = new AbortController();
+      const t: BgTask = { id, runId: randomUUID(), kind: "promise", description, status: "running", startedAt: Date.now(), background: true };
+      tasks.set(id, t);
+      controllers.set(id, ac);
+      publish(t, "started");
+      let execution: Promise<string>;
+      try { execution = run(ac.signal, id); } catch (error) { execution = Promise.reject(error); }
+      execution.then(
+        (result) => finish(t, "completed", result),
+        (e) => finish(t, "failed", e instanceof Error ? e.message : String(e)),
+      );
+      return id;
+    },
+    adopt(description, promise) {
+      const id = `task-${++counter}`;
+      const t: BgTask = { id, runId: randomUUID(), kind: "promise", description, status: "running", startedAt: Date.now(), background: true };
+      tasks.set(id, t);
+      publish(t, "started");
+      promise.then(
+        (result) => finish(t, "completed", result),
+        (e) => finish(t, "failed", e instanceof Error ? e.message : String(e)),
+      );
+      return id;
+    },
+    create(description) {
+      const id = `task-${++counter}`;
+      const t: BgTask = { id, runId: randomUUID(), kind: "manual", description, status: "running", startedAt: Date.now() };
+      tasks.set(id, t);
+      notify();
+      return id;
+    },
+    update(id, patch, runId) {
+      const t = tasks.get(id);
+      if (!t || (runId && t.runId !== runId)) return false;
+      if (patch.description !== undefined) t.description = patch.description;
+      if (patch.status !== undefined) {
+        if (isTerminal(t.status)) return false; // 已结束的任务不可再改状态(防止和自动结算的通知重复)
+        t.status = t.status === "canceling" ? "canceled" : patch.status;
+        t.endedAt = Date.now();
+        controllers.delete(id);
+        if (patch.result !== undefined) {
+          if (t.status === "completed") t.result = patch.result;
+          else t.error = patch.result;
+        }
+        publish(t, t.status);
+        gcFinished();
+      }
+      notify();
+      return true;
+    },
+    emitFromTask(id, message, kind = "attention", runId) {
+      const t = tasks.get(id);
+      if (!t || t.status !== "running" || (runId && t.runId !== runId)) return false;
+      if (kind === "progress") t.summary = message;
+      publish(t, kind === "progress" ? "progress" : "message", message, kind === "attention");
+      return true;
+    },
+    running() {
+      return [...tasks.values()].filter((t) => !isTerminal(t.status));
+    },
+    all() {
+      return [...tasks.values()];
+    },
+    get(id) {
+      return tasks.get(id);
+    },
+    cancel: cancelOne,
+    cancelAll() {
+      // 遍历所有 running 任务,而非只遍历 controllers——create() 建的手动任务没有 controller,
+      // 不在 controllers 里,只遍历 controllers 会漏掉它们,导致退出时这些任务永远挂着 running。
+      for (const t of tasks.values()) if (t.status === "running") cancelOne(t.id);
+    },
+    subscribe(cb) { listeners.add(cb); return () => { listeners.delete(cb); }; },
+    onChange(cb) {
+      onChangeCb = cb;
+    },
+    registerAsyncAgent(opts) {
+      const id = opts.agentId;
+      const ac = new AbortController();
+      tasks.set(id, { id, runId: randomUUID(), kind: "agent", description: opts.description, status: "running", startedAt: Date.now(), background: true });
+      controllers.set(id, ac);
+      notify();
+      publish(tasks.get(id)!, "started");
+      return { agentId: id, runId: tasks.get(id)!.runId, abortController: ac };
+    },
+    appendMessage(taskId, message, runId) {
+      const t = tasks.get(taskId);
+      if (!t || (runId && t.runId !== runId)) return false;
+      if (!t.messages) t.messages = [];
+      t.messages.push(message);
+      return true;
+    },
+  };
+}
