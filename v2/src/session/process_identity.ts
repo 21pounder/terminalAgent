@@ -9,14 +9,48 @@ export interface ProcessIdentity {
     start: string;
 }
 let boot: string | undefined;
+let currentWindowsIdentity: ProcessIdentity | undefined;
+const WINDOWS_BOOT_QUERY = "(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().Ticks";
 function windowsIdentityQuery(script: string): string {
     const systemRoot = process.env.SystemRoot;
     if (!systemRoot || !path.isAbsolute(systemRoot))
         throw new Error("无法定位 Windows 系统目录以核实后台进程身份。");
     const powershell = path.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-    return execFileSync(powershell, ["-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; " + script], {
-        encoding: "utf8", windowsHide: true, timeout: 10_000,
-    }).trim();
+    try {
+        return execFileSync(powershell, ["-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; " + script], {
+            encoding: "utf8", windowsHide: true, timeout: 30_000,
+        }).trim();
+    }
+    catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ETIMEDOUT")
+            throw new Error("Windows 进程身份核验超时（30 秒），无法安全打开会话。", { cause: error });
+        throw error;
+    }
+}
+
+function windowsProcessIdentity(pid: number): ProcessIdentity | null {
+    if (pid === process.pid && currentWindowsIdentity)
+        return { ...currentWindowsIdentity };
+    const processQuery = `try { $p = Get-Process -Id ${pid} -ErrorAction Stop } catch {
+        if ($_.FullyQualifiedErrorId -eq 'NoProcessFoundForGivenId,Microsoft.PowerShell.Commands.GetProcessCommand') { exit 0 }
+        throw
+    }
+    $ticks = $p.StartTime.ToUniversalTime().Ticks
+    # Match the microsecond precision of legacy CIM process timestamps.
+    $ticks - ($ticks % 10)`;
+    const query = boot ? processQuery : `${processQuery}\n${WINDOWS_BOOT_QUERY}`;
+    const output = windowsIdentityQuery(query);
+    if (!output)
+        return null;
+    const [start, queriedBoot] = output.split(/\r?\n/);
+    const bootId = boot ?? queriedBoot;
+    if (!start || !/^\d+$/.test(start) || !bootId || !/^\d+$/.test(bootId))
+        throw new Error(`无法核实 Windows 进程 ${pid} 的启动身份。`);
+    boot = bootId;
+    const identity = { host: hostname(), boot, pid, start };
+    if (pid === process.pid)
+        currentWindowsIdentity = identity;
+    return { ...identity };
 }
 
 function bootIdentity(): string {
@@ -27,7 +61,7 @@ function bootIdentity(): string {
     else if (process.platform === "darwin")
         boot = execFileSync("/usr/sbin/sysctl", ["-n", "kern.boottime"], { encoding: "utf8" }).trim();
     else if (process.platform === "win32")
-        boot = windowsIdentityQuery("(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().Ticks");
+        boot = windowsIdentityQuery(WINDOWS_BOOT_QUERY);
     else
         throw new Error("当前平台无法核实后台进程身份。");
     if (!boot)
@@ -37,11 +71,8 @@ function bootIdentity(): string {
 export function processIdentity(pid = process.pid): ProcessIdentity | null {
     if (!Number.isSafeInteger(pid) || pid <= 0)
         throw new Error("无法核实无效的进程 ID。");
-    if (process.platform === "win32") {
-        // CIM returns no record for an exited process. A query failure must prevent lock takeover.
-        const start = windowsIdentityQuery(`$p = Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}'; if ($null -ne $p) { $p.CreationDate.ToUniversalTime().Ticks }`);
-        return start ? { host: hostname(), boot: bootIdentity(), pid, start } : null;
-    }
+    if (process.platform === "win32")
+        return windowsProcessIdentity(pid);
     try {
         process.kill(pid, 0);
     }

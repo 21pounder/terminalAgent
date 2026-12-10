@@ -6,6 +6,7 @@ export const zh: Record<string, string> = {
   "onboard.lang.title": "选择语言 / Language",
   "onboard.provider.title": "选择模型来源 / Provider",
   "onboard.key.title": "粘贴 API key",
+  "onboard.key.back": "Esc · 返回服务商选择",
   "onboard.gateway.invalidUrl": "请输入 http 或 https 开头的 API 地址，移除用户名、密码、查询参数和片段。",
   "onboard.gateway.selectModel": "选择网关模型 · ↑↓ 选择 · Enter 确认 · Esc 重新输入密钥",
   "onboard.key.help.anthropic": "获取 API Key：https://platform.claude.com/settings/keys",

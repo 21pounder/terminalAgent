@@ -82,7 +82,7 @@ export function Onboarding({ welcome, detectedLang, prepareAccount, fetchModels,
           <CustomGateway bg={bg} fetchModels={fetchModels} validate={validate}
             onReady={(meta, key) => save("deepseek", meta, key)} onCancel={() => setStep("provider")} />
         ) : step === "key" ? (
-          <KeyStep bg={bg} provider={provider} onSubmit={submitKey} onAbort={() => onFinish(null)} />
+          <KeyStep bg={bg} provider={provider} onSubmit={submitKey} onAbort={() => setStep("provider")} />
         ) : (
           <TrustStep bg={bg} root={workspaceRoot} onDecide={(tr) => { void finishTrust(tr); }} />
         )}
