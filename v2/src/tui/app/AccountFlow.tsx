@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Box } from "ink";
 import { t } from "../../i18n/i18n.js";
-import type { Provider } from "../../config/profiles.js";
+import { PROVIDER_MENU, type Provider } from "../../config/profiles.js";
 import { normalizeGatewayUrl } from "../../config/gateway_url.js";
 import { InputStep } from "../onboarding/steps/InputStep.js";
 import type { PickerItem, PickerOpts, usePicker } from "./picker.js";
@@ -30,7 +30,7 @@ export function useAccountFlow({ deps, picker, askLine, notice, refreshStatus }:
   // 添加账户流程里的 provider 选择器,null 表示取消。
   // "custom" 是自定义网关(OpenAI 兼容,如京东 llm-gw)分支——不新增 Provider 枚举值,落盘仍用 deepseek 请求路径。
   const askProvider = () => picker.open(
-    (["deepseek", "qianfan", "volcengine", "zhipu", "openai", "custom"] as const)
+    PROVIDER_MENU
       .map((provider): { label: string; value: Provider | "custom" } => ({ label: t(`ui.account.providerLabel.${provider}`), value: provider })),
     { title: t("ui.account.providerPickerTitle") },
   );

@@ -59,7 +59,7 @@ export function parseCliArgs(rawArgs: string[]): CliOptions {
   // "评测保持纯净"的默认关闭范围。
   // 项目/用户级自定义指令(ANVIL.md)同样是"用户自定义、会改变模型行为"的影响源,也归 --eval。
   const evalFlag = has("--eval");
-  // headless 临时 key:--api-key <key> + --provider <deepseek|volcengine|qianfan|zhipu|...>
+  // headless 临时 key:--api-key <key> + --provider <openai|anthropic|deepseek|zhipu|volcengine|...>
   const apiKeyIdx = rawArgs.indexOf("--api-key");
   const apiKey = apiKeyIdx >= 0 ? rawArgs[apiKeyIdx + 1] : undefined;
   const providerIdx = rawArgs.indexOf("--provider");

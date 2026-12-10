@@ -2,6 +2,11 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [2.0.1] - 2026-12-10
+
+- 首次启动和账户添加使用统一的服务商菜单。支持 Anthropic，豆包使用新显示名称，千帆仅保留已有配置兼容。
+- 更新 GitHub 仓库链接、安装说明和 Anvil 概念图。
+
 ## [Unreleased]
 
 ### 新增

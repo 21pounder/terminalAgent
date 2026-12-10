@@ -44,8 +44,8 @@ describe("migrateConfig", () => {
   });
 });
 
-describe("migrateConfig · 已下线 provider", () => {
-  it("丢弃 anthropic 等不再支持的档案,保留其余", () => {
+describe("migrateConfig · provider compatibility", () => {
+  it("preserves Anthropic profiles and normalizes the legacy endpoint", () => {
     const cfg = migrateConfig({
       version: 2,
       activeProfile: "claude",
@@ -54,7 +54,8 @@ describe("migrateConfig · 已下线 provider", () => {
         ds: { provider: "deepseek", baseUrl: DEFAULTS.deepseek.baseUrl, model: "deepseek-v4-pro", key: "k" },
       },
     });
-    expect(Object.keys(cfg.profiles)).toEqual(["ds"]);
+    expect(Object.keys(cfg.profiles)).toEqual(["claude", "ds"]);
+    expect(cfg.profiles.claude?.baseUrl).toBe(DEFAULTS.anthropic.baseUrl);
   });
 });
 

@@ -4,7 +4,7 @@ import type { Background } from "../../background.js";
 import { semHex } from "../../theme.js";
 import { Select } from "../Select.js";
 import { t } from "../../../i18n/i18n.js";
-import type { Provider } from "../../../config/profiles.js";
+import { PROVIDER_MENU, type Provider } from "../../../config/profiles.js";
 
 export function ProviderStep({ bg, onPick, onLanguage }: { bg: Background; onPick: (provider: Provider | "custom") => void; onLanguage?: () => void }) {
   useInput((_ch, key) => { if (key.tab) onLanguage?.(); });
@@ -13,14 +13,7 @@ export function ProviderStep({ bg, onPick, onLanguage }: { bg: Background; onPic
       <Text color={semHex("dim", bg)}>{t("onboard.provider.title")}</Text>
       <Select
         bg={bg}
-        items={[
-          { label: t("onboard.provider.deepseek"), value: "deepseek" },
-          { label: t("onboard.provider.volcengine"), value: "volcengine" },
-          { label: t("onboard.provider.qianfan"), value: "qianfan" },
-          { label: t("onboard.provider.zhipu"), value: "zhipu" },
-          { label: t("ui.account.providerLabel.openai"), value: "openai" },
-          { label: t("ui.account.providerLabel.custom"), value: "custom" },
-        ]}
+        items={PROVIDER_MENU.map((value) => ({ value, label: t(`ui.account.providerLabel.${value}`) }))}
         onSelect={(v) => onPick(v as Provider | "custom")}
       />
       {onLanguage && <Text color={semHex("dim", bg)}>Tab · 中文 / English</Text>}

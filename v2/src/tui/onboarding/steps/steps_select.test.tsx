@@ -21,24 +21,24 @@ describe("LanguageStep", () => {
 });
 
 describe("ProviderStep", () => {
-  it("picks volcengine after one DOWN", async () => {
+  it("picks Anthropic after one DOWN", async () => {
     const onPick = vi.fn();
     const { stdin } = render(<ProviderStep bg="dark" onPick={onPick} />);
     stdin.write(DOWN); await delay(); stdin.write(ENTER); await delay();
-    expect(onPick).toHaveBeenCalledWith("volcengine");
+    expect(onPick).toHaveBeenCalledWith("anthropic");
   });
 
-  it("picks qianfan after two DOWN", async () => {
+  it("picks the custom gateway after two DOWN", async () => {
     const onPick = vi.fn();
     const { stdin } = render(<ProviderStep bg="dark" onPick={onPick} />);
     stdin.write(DOWN); await delay(); stdin.write(DOWN); await delay(); stdin.write(ENTER); await delay();
-    expect(onPick).toHaveBeenCalledWith("qianfan");
+    expect(onPick).toHaveBeenCalledWith("custom");
   });
 
-  it("picks zhipu after three DOWN", async () => {
+  it("picks DeepSeek after three DOWN", async () => {
     const onPick = vi.fn();
     const { stdin } = render(<ProviderStep bg="dark" onPick={onPick} />);
     stdin.write(DOWN); await delay(); stdin.write(DOWN); await delay(); stdin.write(DOWN); await delay(); stdin.write(ENTER); await delay();
-    expect(onPick).toHaveBeenCalledWith("zhipu");
+    expect(onPick).toHaveBeenCalledWith("deepseek");
   });
 });

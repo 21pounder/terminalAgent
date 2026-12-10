@@ -1,5 +1,7 @@
 # Terminal Coding Agent 优化研究报告
 
+> These notes concern the original implementation. For the current terminal agent, see [Anvil v2](../v2/README.md).
+
 > 研究日期: 2024-12-23
 > 版本: v5.0.0
 > 研究范围: 架构、UI、SDK集成、Skills系统、性能、可扩展性、用户体验

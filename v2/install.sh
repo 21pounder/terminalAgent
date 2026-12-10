@@ -1,10 +1,10 @@
 #!/bin/sh
 # Anvil 一键安装:自动判平台、下载对应二进制、赋可执行权限、解除 macOS 隔离、放进 PATH。
-# 用法:  curl -fsSL https://raw.githubusercontent.com/21pounder/terminalAgent/v2/v2/install.sh | sh
+# 用法:  curl -fsSL https://raw.githubusercontent.com/21pounder/anvil/v2/v2/install.sh | sh
 # 可选:  ANVIL_INSTALL_DIR=/usr/local/bin 指定安装目录(默认 ~/.local/bin)
 set -eu
 
-REPO="21pounder/terminalAgent"
+REPO="21pounder/anvil"
 DIR="${ANVIL_INSTALL_DIR:-$HOME/.local/bin}"
 
 os=$(uname -s)

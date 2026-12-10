@@ -1,5 +1,7 @@
 # 使用 Claude Agent SDK 写一个 DeepResearch Agent
 
+这里保留早期基于 Claude Agent SDK 的研究代理实现。当前的终端编码助手请查看 [Anvil v2](../v2/README.zh-CN.md)。
+
 ## 什么是 DeepResearch Agent？
 
 DeepResearch Agent 是一个**多 Agent 协作系统**，它能够像真正的研究团队一样工作：
