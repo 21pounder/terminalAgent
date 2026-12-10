@@ -1,4 +1,5 @@
 import { responsesFetch, usesResponses } from "../client/responses.js";
+import { isOfficialEndpoint } from "./profiles.js";
 
 export type ValidateResult =
   | { ok: true }
@@ -29,7 +30,11 @@ export async function probeModel(
       method: "POST",
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
       redirect: "error",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${cred.key}` },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${cred.key}`,
+        ...(isOfficialEndpoint("anthropic", baseUrl) ? { "anthropic-version": "2023-06-01" } : {}),
+      },
       body: JSON.stringify({ model: cred.model, messages: [{ role: "user", content: "1" }], max_tokens: useResponses ? 16 : 1 }),
     });
   } catch (error) {

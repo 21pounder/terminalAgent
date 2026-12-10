@@ -1,6 +1,6 @@
 import { parseSSEChunk } from "./sse.js";
 import { responsesFetch, usesResponses } from "./responses.js";
-import { outputLimitFor } from "../config/profiles.js";
+import { isOfficialEndpoint, normalizeBaseUrl, outputLimitFor } from "../config/profiles.js";
 import type {
   AssistantMessage,
   StreamChatOptions,
@@ -74,6 +74,13 @@ export async function* streamChat(
   opts: StreamChatOptions,
 ): AsyncGenerator<StreamDelta, AssistantMessage> {
   if (!opts.apiKey) throw new Error("请先用 /account 添加 API key。");
+  const baseUrl = normalizeBaseUrl(opts.baseUrl);
+  const anthropic = isOfficialEndpoint("anthropic", baseUrl);
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${opts.apiKey}`,
+    ...(anthropic ? { "anthropic-version": "2023-06-01" } : {}),
+  };
   const useResponses = usesResponses(opts.baseUrl, opts.model);
   const fetchImpl = useResponses ? responsesFetch(opts.fetchImpl ?? fetch) : opts.fetchImpl ?? fetch;
   // DeepSeek 官方文档(api-docs.deepseek.com/guides/thinking_mode):两个 user 消息之间,
@@ -113,10 +120,18 @@ export async function* streamChat(
   // 重试档同步上调到 256000,保持重试档相对基线的翻倍余量不塌缩)、可用 ANVIL_MAX_OUTPUT_TOKENS
   // 覆盖;调用方也可用 opts.maxTokens 单次覆盖(如权限分类器这类只需要几个字的场景,虽然不设
   // 也无妨——上限只是天花板,不影响实际生成量)。
-  const maxTokens = outputLimitFor(opts.model, opts.maxTokens ?? (Number(process.env.ANVIL_MAX_OUTPUT_TOKENS) || 128000));
+  const defaultMaxTokens = anthropic ? 8192 : 128000;
+  const maxTokens = outputLimitFor(opts.model, opts.maxTokens ?? (Number(process.env.ANVIL_MAX_OUTPUT_TOKENS) || defaultMaxTokens));
   // OpenAI 的推理层模型(o1 系列、gpt-5 等)把 max_tokens 参数换成了 max_completion_tokens,
   // 传旧字段名会直接 400;其余(DeepSeek/火山方舟/千帆等 OpenAI-legacy 兼容网关)仍用 max_tokens。
   const maxTokensField = /^(gpt-[56]|o1|o3|o4)/i.test(opts.model) ? "max_completion_tokens" : "max_tokens";
+  const extra = { ...opts.extra };
+  if (anthropic) {
+    // The compatibility endpoint rejects sampling overrides for newer Claude models.
+    delete extra.temperature;
+    delete extra.top_p;
+    delete extra.thinking;
+  }
   const body: Record<string, unknown> = {
     model: opts.model,
     messages: wireMessages,
@@ -128,7 +143,7 @@ export async function* streamChat(
     ...(opts.parallelToolCalls !== undefined
       ? { parallel_tool_calls: opts.parallelToolCalls }
       : {}),
-    ...opts.extra,
+    ...extra,
   };
 
   // 空闲看门狗:连接挂起/模型停滞导致长时间收不到任何数据时,自动中断本次流并抛清晰错误。
@@ -160,9 +175,9 @@ export async function* streamChat(
     // 兜底也要有超时,否则停滞连接会让 res.json() 永久挂起。
     const fbTimeout = AbortSignal.timeout(idleMs);
     const fbSignal = opts.signal ? AbortSignal.any([opts.signal, fbTimeout]) : fbTimeout;
-    const res = await fetchImpl(`${opts.baseUrl}/chat/completions`, {
+    const res = await fetchImpl(`${baseUrl}/chat/completions`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${opts.apiKey}` },
+      headers,
       body: JSON.stringify(nsBody),
       signal: fbSignal,
     });
@@ -195,9 +210,9 @@ export async function* streamChat(
     delete contBody.stream_options;
     const t = AbortSignal.timeout(idleMs);
     const sig = opts.signal ? AbortSignal.any([opts.signal, t]) : t;
-    const res = await fetchImpl(`${opts.baseUrl}/chat/completions`, {
+    const res = await fetchImpl(`${baseUrl}/chat/completions`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${opts.apiKey}` },
+      headers,
       body: JSON.stringify(contBody),
       signal: sig,
     });
@@ -300,9 +315,9 @@ export async function* streamChat(
     let buffer = "";
     try {
       armIdle(); // 连接/首字节阶段也纳入看门狗
-      const res = await fetchImpl(`${opts.baseUrl}/chat/completions`, {
+      const res = await fetchImpl(`${baseUrl}/chat/completions`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${opts.apiKey}` },
+        headers,
         body: JSON.stringify(body),
         signal: fetchSignal,
       });

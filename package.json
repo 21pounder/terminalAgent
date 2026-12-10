@@ -2,7 +2,8 @@
   "name": "terminal-coding-agent",
   "version": "2.0.0",
   "private": true,
-  "description": "Multi-agent terminal coding assistant powered by Claude",
+  "description": "Development command wrapper for the legacy CLI. Anvil lives in v2/.",
+  "repository": "https://github.com/21pounder/anvil",
   "scripts": {
     "dev": "cd deepresearch && npm run dev",
     "build": "cd deepresearch && npm run build",

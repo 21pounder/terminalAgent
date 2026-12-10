@@ -2,7 +2,10 @@
 // 多 key 切换 = 切 profile;多 provider = profile 带不同 provider;未来订阅 = 另一种凭证类型。
 // 不引入"用户(user)"概念——ANVIL 是本地 CLI,DeepSeek 无账号体系,user 等于给不存在的登录服务器建模。
 
-export type Provider = "deepseek" | "openai" | "volcengine" | "qianfan" | "zhipu";
+export type Provider = "deepseek" | "openai" | "anthropic" | "volcengine" | "qianfan" | "zhipu";
+
+// Existing Qianfan profiles remain readable, but new accounts use this shared menu.
+export const PROVIDER_MENU = ["openai", "anthropic", "custom", "deepseek", "zhipu", "volcengine"] as const;
 
 export interface Profile {
   provider: Provider;
@@ -27,6 +30,7 @@ export const DEFAULTS: Record<Provider, { baseUrl: string; model: string }> = {
   // 与平台通用端点 open.bigmodel.cn/api/paas/v4 的 key 不通用(官方文档 coding-plan/quick-start)。
   zhipu: { baseUrl: "https://open.bigmodel.cn/api/coding/paas/v4", model: "glm-5.3" },
   openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-6-astra" },
+  anthropic: { baseUrl: "https://api.anthropic.com/v1", model: "claude-haiku-4-5" },
 };
 
 export const PROVIDERS = Object.keys(DEFAULTS) as Provider[];
@@ -130,8 +134,12 @@ function isV2(raw: unknown): raw is ProfilesConfig {
 // 旧版 { apiKey, baseUrl?, model? } 或 v2 → 规范化的 v2(内存形态)。null/损坏 → 全新空档案。
 export function migrateConfig(raw: unknown): ProfilesConfig {
   if (isV2(raw)) {
-    // 已下线的 provider(如 anthropic)的档案直接丢弃,避免 DEFAULTS[provider] 查空。
     const profiles = Object.fromEntries(Object.entries(raw.profiles ?? {}).filter(([, p]) => isProvider(p?.provider)));
+    for (const [name, profile] of Object.entries(profiles)) {
+      if (profile.provider === "anthropic" && normalizeBaseUrl(profile.baseUrl ?? "") === "https://api.anthropic.com") {
+        profiles[name] = { ...profile, baseUrl: DEFAULTS.anthropic.baseUrl };
+      }
+    }
     return { ...raw, profiles };
   }
   const legacy = (raw && typeof raw === "object" ? raw : {}) as {

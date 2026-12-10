@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+For current Anvil development, use [the v2 contributor guide](v2/CONTRIBUTING.md). The notes below describe the original CLI in `deepresearch/`.
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Project Overview

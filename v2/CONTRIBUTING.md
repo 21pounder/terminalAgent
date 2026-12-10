@@ -8,8 +8,8 @@
 
 ## 上手
 ```bash
-git clone --branch main https://github.com/21pounder/terminalAgent.git
-cd terminalAgent/v2
+git clone --branch v2 https://github.com/21pounder/anvil.git
+cd anvil/v2
 npm ci
 ```
 

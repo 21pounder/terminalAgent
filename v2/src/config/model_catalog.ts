@@ -56,7 +56,10 @@ export async function fetchAccountCatalog(
   try {
     const url = new URL(`${normalizeBaseUrl(account.baseUrl)}/models`);
     const res = await fetchImpl(url.href, {
-      headers: { Authorization: `Bearer ${account.key}` },
+      headers: {
+        Authorization: `Bearer ${account.key}`,
+        ...(url.origin === "https://api.anthropic.com" ? { "anthropic-version": "2023-06-01" } : {}),
+      },
       signal: AbortSignal.timeout(5000),
       redirect: "error",
     });

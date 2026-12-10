@@ -38,10 +38,10 @@ export async function maybeCheckUpdate(notice: (msg: string) => void, now: numbe
     if (now - last < DAY) return; // 每日一次
     await fs.mkdir(path.dirname(stamp), { recursive: true });
     await fs.writeFile(stamp, String(now), "utf8");
-    const url = process.env.ANVIL_UPDATE_URL || "https://api.github.com/repos/21pounder/terminalAgent/releases/latest";
+    const url = process.env.ANVIL_UPDATE_URL || "https://api.github.com/repos/21pounder/anvil/releases/latest";
     const latest = await fetchLatest(url);
     if (latest && semverGt(latest, current)) {
-      notice(`Anvil 有新版本 ${latest}（当前 ${current}）。https://github.com/21pounder/terminalAgent/releases`);
+      notice(`Anvil 有新版本 ${latest}（当前 ${current}）。https://github.com/21pounder/anvil/releases`);
     }
   } catch { /* 检查失败不影响启动 */ }
 }
