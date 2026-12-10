@@ -2,6 +2,11 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [2.0.2] - 2026-12-10
+
+- 首次配置时，所有服务商的 API 密钥输入页支持按 Esc 返回服务商列表。
+- Windows 启动时合并进程身份查询，减少 PowerShell 调用，并兼容旧版会话锁。
+
 ## [2.0.1] - 2026-12-10
 
 - 首次启动和账户添加使用统一的服务商菜单。支持 Anthropic，豆包使用新显示名称，千帆仅保留已有配置兼容。

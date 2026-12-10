@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { BackgroundStore } from "./background_store.js";
@@ -43,6 +44,18 @@ describe("background.json 后台记录", () => {
         reopened.setState("idle");
         expect(JSON.parse(readFileSync(path.join(dir, "background.json"), "utf8")).state).toBe("idle");
     });
+    it.skipIf(process.platform !== "win32")("recognizes a live Windows owner written by the legacy CIM lookup", () => {
+        const dir = mkdtempSync(path.join(tmpdir(), "anvil-durable-")); roots.push(dir);
+        const owner = processIdentity()!;
+        const powershell = path.join(process.env.SystemRoot!, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+        const query = `(Get-CimInstance Win32_Process -Filter 'ProcessId = ${process.pid}').CreationDate.ToUniversalTime().Ticks`;
+        const start = execFileSync(powershell, ["-NoProfile", "-NonInteractive", "-Command", query], {
+            encoding: "utf8", windowsHide: true, timeout: 30_000,
+        }).trim();
+        expect(start).toMatch(/^\d+$/);
+        writeFileSync(path.join(dir, "owner.lock"), JSON.stringify({ ...owner, start }));
+        expect(() => new BackgroundStore(dir, "session")).toThrow(/不能并发/);
+    }, 35_000);
     it("送达标记与检查点一起落盘;重开后已送达的事件不再待处理", () => { const s = open(); const r = new BackgroundRuntime(); r.bind(s); r.publish({ type: "started", snapshot: run }); r.publish({ type: "completed", snapshot: { ...run, status: "completed" } }); const event = r.events()[0]!; r.stageConsumed([event.eventId]); expect(s.pendingEvents()).toHaveLength(1); s.saveBackground(r.checkpoint()); expect(s.pendingEvents()).toHaveLength(0); expect(s.delivered(event.eventId)).toBe(true); s.close(); const next = open(s.dir); expect(next.pendingEvents()).toHaveLength(0); expect(next.delivered(event.eventId)).toBe(true); expect(next.runs()[0]?.status).toBe("completed"); });
     it("deduplicates terminal receipt across reopen", () => { const s = open(); const r = new BackgroundRuntime(); r.bind(s); r.publish({ type: "started", snapshot: run }); r.publish({ type: "completed", snapshot: { ...run, status: "completed" } }); const e = r.events()[0]!; s.event(e); expect(s.pendingEvents()).toHaveLength(1); s.close(); const next = open(s.dir); expect(next.event(e).seq).toBe(e.seq); expect(next.pendingEvents()).toHaveLength(1); });
     it("persists a keepAlive wait and restores it event-driven without model polling", async () => { const s = open(); const r = new BackgroundRuntime(); r.bind(s); r.publish({ type: "started", snapshot: run }); r.prepare({ ids: [run.taskId], mode: "all" }); s.saveBackground(r.checkpoint()); s.close(); const next = open(s.dir); const restored = new BackgroundRuntime(); restored.bind(next); const session = new Session("system", "test"); let calls = 0; const scheduler = new SessionScheduler({ runtime: restored, session, save: () => next.saveBackground(restored.checkpoint()), user: async () => { }, run: async () => { calls++; return { kind: "completed" }; } }); scheduler.recover(); await scheduler.settled(); expect(scheduler.status().state).toBe("waiting"); expect(calls).toBe(0); restored.publish({ type: "completed", snapshot: { ...run, status: "completed" } }); await scheduler.finished(); expect(calls).toBe(1); expect(next.pendingEvents()).toHaveLength(0); scheduler.close(); });
@@ -89,8 +102,15 @@ describe("background.json 后台记录", () => {
     });
     it("落盘失败时终态事件不交给消费者,内存与磁盘保持上一份", () => {
         const store = open(), runtime = new BackgroundRuntime(); runtime.bind(store); runtime.publish({ type: "started", snapshot: run });
-        chmodSync(store.dir, 0o500);
-        try { runtime.publish({ type: "completed", snapshot: { ...run, status: "completed" } }); } finally { chmodSync(store.dir, 0o700); }
+        const savedDirectory = `${store.dir}.saved`;
+        renameSync(store.dir, savedDirectory);
+        try {
+            writeFileSync(store.dir, "blocked");
+            runtime.publish({ type: "completed", snapshot: { ...run, status: "completed" } });
+        } finally {
+            if (existsSync(store.dir)) unlinkSync(store.dir);
+            renameSync(savedDirectory, store.dir);
+        }
         expect(runtime.events()).toHaveLength(0); expect(runtime.fault).toBeDefined(); expect(store.runs()[0]?.status).toBe("running"); expect(store.pendingEvents()).toHaveLength(0);
     });
 

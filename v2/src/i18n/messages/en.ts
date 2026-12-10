@@ -6,6 +6,7 @@ export const en: Record<string, string> = {
   "onboard.lang.title": "Select language / 语言",
   "onboard.provider.title": "Select model provider",
   "onboard.key.title": "Paste your API key",
+  "onboard.key.back": "Esc · Back to provider selection",
   "onboard.gateway.invalidUrl": "Enter an HTTP or HTTPS API URL without user information, a query, or a fragment.",
   "onboard.gateway.selectModel": "Choose a gateway model · ↑↓ move · Enter confirm · Esc re-enter key",
   "onboard.key.help.anthropic": "Get a key: https://platform.claude.com/settings/keys",

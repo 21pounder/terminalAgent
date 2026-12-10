@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render } from "ink-testing-library";
 import { Onboarding } from "./Onboarding.js";
 import { setLang } from "../../i18n/i18n.js";
+import { PROVIDER_MENU } from "../../config/profiles.js";
 
 const ENTER = "\r";
 // 完整套件并发跑时 CPU 竞争会拉长 React 状态更新周期,固定 40ms delay 不够。
@@ -36,7 +37,7 @@ describe("Onboarding state machine", () => {
     expect(lastFrame()).toContain("ANVIL");         // banner 在
     expect(lastFrame()).not.toContain("快速开始");      // 页脚不显
     expect(lastFrame()).toContain("Select model provider");
-    stdin.write(ENTER); await delay();                  // provider=deepseek(默认)
+    stdin.write(ENTER); await delay();                  // OpenAI is selected by default.
     stdin.write("sk-x"); await delay(); stdin.write(ENTER); await delay(200); // key 校验通过
     stdin.write("y"); await delay();                    // 信任
     await waitForCall(d.writeLang);
@@ -67,14 +68,57 @@ describe("Onboarding state machine", () => {
     expect(onFinish).toHaveBeenCalledWith(null);
     expect(lastFrame()).toContain("lang write failed");
   }, 30000);
-  it("aborts (null) on empty key", async () => {
+  it.each(["\x1b", ENTER])("returns from the key step on %j and lets the user switch providers", async (back) => {
     const onFinish = vi.fn(); const d = deps();
-    const { stdin } = render(<Onboarding {...d} onFinish={onFinish} />);
+    const { stdin, lastFrame } = render(<Onboarding {...d} onFinish={onFinish} />);
     stdin.write(ENTER); await delay();
-    stdin.write(ENTER); await delay();                  // 空 key → 放弃
-    await waitForCall(onFinish);
-    expect(onFinish).toHaveBeenCalledWith(null);
+    expect(lastFrame()).toContain("Esc · Back to provider selection");
+    if (back !== ENTER) { stdin.write("old-draft"); await delay(); }
+    stdin.write(back); await delay();
+    expect(lastFrame()).toContain("Select model provider");
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(d.prepareAccount).not.toHaveBeenCalled();
+
+    stdin.write("\x1b[B"); await delay(); stdin.write(ENTER); await delay();
+    expect(lastFrame()).toContain("https://platform.claude.com/settings/keys");
+    stdin.write("new-key"); await delay(); stdin.write(ENTER);
+    await waitForCall(d.persist);
+    expect(d.prepareAccount).toHaveBeenCalledTimes(1);
+    expect(d.prepareAccount).toHaveBeenCalledWith(expect.objectContaining({ provider: "anthropic", key: "new-key" }));
+    expect(d.persist).toHaveBeenCalledWith("anthropic", expect.anything(), "new-key");
   }, 30000);
+  it.each(PROVIDER_MENU.map((provider, index) => ({ provider, index })))(
+    "returns to provider selection with Escape from $provider setup",
+    async ({ provider, index }) => {
+      const d = deps();
+      const onFinish = vi.fn();
+      const { stdin, lastFrame } = render(<Onboarding {...d} onFinish={onFinish} />);
+      const selectProvider = async () => {
+        for (let i = 0; i < index; i++) {
+          stdin.write("\x1b[B"); await delay();
+        }
+        stdin.write(ENTER); await delay();
+      };
+      await selectProvider();
+      if (provider === "custom") {
+        expect(lastFrame()).toContain("Enter gateway baseUrl");
+        stdin.write("\x1b"); await delay();
+        expect(lastFrame()).toContain("Select model provider");
+        await selectProvider();
+        stdin.write("https://gateway.test/v1"); await delay();
+        stdin.write(ENTER); await delay();
+      }
+      expect(lastFrame()).toContain("Paste your API key");
+      stdin.write("draft-key"); await delay();
+      stdin.write("\x1b"); await delay();
+      expect(lastFrame()).toContain("Select model provider");
+      expect(onFinish).not.toHaveBeenCalled();
+      expect(d.prepareAccount).not.toHaveBeenCalled();
+      expect(d.fetchModels).not.toHaveBeenCalled();
+      expect(d.persist).not.toHaveBeenCalled();
+    },
+    30000,
+  );
   it("offers language selection before entering a key", async () => {
     const d = deps();
     const { stdin, lastFrame } = render(<Onboarding {...d} onFinish={vi.fn()} />);
@@ -91,7 +135,8 @@ describe("Onboarding state machine", () => {
   ])("validates a custom gateway model and persists it ($expected)", async ({ models, expected }) => {
     const d = deps({ fetchModels: vi.fn(async () => models) });
     const { stdin, lastFrame } = render(<Onboarding {...d} onFinish={vi.fn()} />);
-    stdin.write("\x1b[A"); await delay(); stdin.write(ENTER); await delay(); // 上箭头环绕至自定义网关
+    stdin.write("\x1b[B"); await delay(); stdin.write("\x1b[B"); await delay();
+    stdin.write(ENTER); await delay(); // Select Custom gateway.
     stdin.write("https://gateway.test/v1/"); await delay(); stdin.write(ENTER); await delay();
     stdin.write("private-key"); await delay();
     expect(lastFrame()).not.toContain("private-key");

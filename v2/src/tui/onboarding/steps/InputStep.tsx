@@ -8,6 +8,7 @@ interface InputProps {
   bg: Background;
   title: string;
   hint?: string;
+  backHint?: string;
   secret?: boolean;
   pendingLabel?: string;
   onSubmit: (value: string) => Promise<string | void> | string | void;
@@ -15,7 +16,7 @@ interface InputProps {
 }
 
 // onSubmit 成功时由父组件推进步骤；返回错误文本时保留输入，允许修改和重试。
-export function InputStep({ bg, title, hint, secret, pendingLabel, onSubmit, onCancel }: InputProps) {
+export function InputStep({ bg, title, hint, backHint, secret, pendingLabel, onSubmit, onCancel }: InputProps) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -52,6 +53,7 @@ export function InputStep({ bg, title, hint, secret, pendingLabel, onSubmit, onC
       <Text color={semHex("dim", bg)}>{title}</Text>
       {hint && <Text color={semHex("dim", bg)}>{hint}</Text>}
       <Text color={semHex("ink", bg)}>› {secret ? "•".repeat(Math.min(value.length, 32)) : value}</Text>
+      {!busy && backHint && <Text color={semHex("dim", bg)}>{backHint}</Text>}
       {busy && pendingLabel && <Text color={semHex("dim", bg)}>{pendingLabel}</Text>}
       {error && <Text color={semHex("error", bg)}>{error}</Text>}
     </Box>
