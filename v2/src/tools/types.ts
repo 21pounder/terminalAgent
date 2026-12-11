@@ -13,6 +13,11 @@ export interface ChoiceMeta {
 }
 
 export interface ToolContext {
+  workMode?: import("../agent/work_mode.js").WorkMode;
+  checkEvidence?: Map<string, import("../agent/work_mode.js").CheckEvidence>;
+  recordCheck?: (check: import("../agent/work_mode.js").CheckEvidence) => void;
+  writerActive?: () => boolean;
+  hasRunningShell?: () => boolean;
   backgroundStore?: import("../session/background_store.js").BackgroundStore;
   // 项目身份根目录:memory/MCP/LSP/skills/settings/审计日志 等子系统都按它定位,启动时定一次,
   // 启动时定一次,会话内不变。

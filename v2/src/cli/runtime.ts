@@ -16,6 +16,8 @@ import { createModelsDevSource } from "../config/models_dev.js";
 import { MODELS_DEV_SEED } from "../data/models_dev_seed.js";
 import { streamChat, isContextLengthError } from "../client/client.js";
 import { runTurn } from "../agent/loop.js";
+import { BUILD_INSTRUCTIONS, DEFAULT_WORK_MODE, PLAN_INSTRUCTIONS, PLAN_TOOLS, restrictTools, withoutToolHooks, type CheckEvidence, type WorkMode } from "../agent/work_mode.js";
+import { hasAgentWriter } from "../tools/agent.js";
 import { executeToolCalls } from "../tools/execute.js";
 import { ToolRegistry } from "../tools/registry.js";
 import { readFileTool } from "../tools/read_file.js";
@@ -82,6 +84,7 @@ import type { LineReader } from "./line_reader.js";
 
 /** 命令、回合与 UI 共享的可变状态;只此一份,斜杠命令直接读写。 */
 export interface RuntimeState extends SlashState {
+  workMode: WorkMode;
   keySource: string;
   profilesCfg: ProfilesConfig;
   /** 当前运行路径的调度器(退出时关闭)。 */
@@ -157,6 +160,7 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
     exitSessionId: undefined,
     // YOLO(免审批,只剩硬黑名单要确认):--yolo / ANVIL_AUTO_APPROVE / settings.defaultMode=bypassPermissions / /yolo。
     yolo: opts.yolo || !!process.env.ANVIL_AUTO_APPROVE,
+    workMode: DEFAULT_WORK_MODE,
     // 长任务自主模式(--goal / 运行时 /goal [目标]):自主连续推进 + 自动批准 + 更高轮数上限。
     longTask: opts.longTask,
     contextWindow: Number(process.env.ANVIL_CONTEXT_WINDOW) || contextWindowFor(cfg.model),
@@ -246,9 +250,10 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
     path.join(os.homedir(), ".anvil", "agents"),
     pluginComp.agentDirs,
   );
-  // 并入内置子代理(explore/verify);同名磁盘定义优先(可覆盖)。
-  const diskAgentNames = new Set(diskAgentDefs.map((d) => d.agentType));
-  const agentDefs: AgentDef[] = [...diskAgentDefs, ...BUNDLED_AGENTS.filter((a) => !diskAgentNames.has(a.agentType))];
+  // 同名磁盘定义优先。verify 保留内置只读定义及执行证据校验。
+  const customAgentDefs = diskAgentDefs.filter((d) => d.agentType !== "verify");
+  const diskAgentNames = new Set(customAgentDefs.map((d) => d.agentType));
+  const agentDefs: AgentDef[] = [...customAgentDefs, ...BUNDLED_AGENTS.filter((a) => !diskAgentNames.has(a.agentType))];
   // 自定义 slash 命令(.anvil/commands/*.md + 插件 commands/):/name 展开成 prompt。--no-skills 跳过。
   const customCommands = noSkills ? new Map<string, CustomCommand>() : await loadCustomCommands(
     path.join(workspaceRoot, ".anvil", "commands"),
@@ -432,6 +437,7 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
     }
   };
   const gateUserPrompt = async (text: string): Promise<{ blocked: boolean; reason?: string; additionalContext?: string }> => {
+    if (state.workMode === "plan" || hasAgentWriter(taskManager)) return { blocked: false };
     const up = await runHooks(hooks, "UserPromptSubmit", { cwd: workspaceRoot, payload: { prompt: text } });
     if (up.block) return { blocked: true, reason: up.reason };
     return { blocked: false, additionalContext: up.additionalContext.trim() ? up.additionalContext : undefined };
@@ -440,9 +446,19 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
   // 后台任务管理器:异步子代理 + 通知队列(主循环不阻塞)。Agent/JobOutput/JobStop 共用同一个实例。
   const taskManager = createTaskManager();
   ctx.taskManager = taskManager;
+  const checks = new Map<string, CheckEvidence>();
+  ctx.checkEvidence = checks;
+  ctx.recordCheck = (check) => {
+    checks.delete(check.command);
+    checks.set(check.command, check);
+    if (checks.size > 32) checks.delete(checks.keys().next().value!);
+  };
+  ctx.writerActive = () => hasAgentWriter(taskManager);
+  ctx.hasRunningShell = () => processManager.runningCount() > 0;
   const backgroundRuntime = new BackgroundRuntime([taskManager, processManager], workspaceRoot);
   // background:调用方已提前打开(先拿会话锁)时传入;否则在这里打开。会话消息只在 state.json。
   const bindStore = async (store: SessionStore, background = new BackgroundStore(store.dir, store.id)) => {
+    checks.clear();
     state.store = store; ctx.backgroundStore = background;
     cacheSink = createCacheAuditSink(store.dir);
     skillSink = createSkillAuditSink(store.dir);
@@ -532,12 +548,14 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
   // 主会话的一个用户回合:交互与 headless 共用同一套依赖,只有渲染/边界/落盘不同。
   // 边界处先回灌 MCP 状态变化(只在安全边界写历史),再交给调度器投递排队输入/后台结果。
   const runMainTurn = (o: MainTurnOptions): Promise<TurnOutcome> => {
+    const plan = state.workMode === "plan";
     const notice = o.events ? (text: string) => o.events!.notice(text) : o.write;
     return withPresence(() => runTurn({
       session,
       config: cfg, // 活引用:账号切换要在同一次 runTurn 期间立刻生效
-      registry,
-      ctx,
+      registry: plan ? restrictTools(registry, PLAN_TOOLS) : registry,
+      ctx: plan ? { ...withoutToolHooks(ctx), workMode: "plan" } : ctx,
+      workInstructions: plan ? PLAN_INSTRUCTIONS : BUILD_INSTRUCTIONS,
       auditSink: cacheSink,
       auditId: { agent: "main", depth: 0 },
       gate,
@@ -547,7 +565,7 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
       ...(o.events ? { events: o.events } : {}),
       compact: async (reason) => (await compactSession(reason)).note,
       shouldCompact: needsCompact,
-      diagnose: makeDiagnose(o.signal),
+      diagnose: plan ? undefined : makeDiagnose(o.signal),
       backgroundRuntime,
       listOtherAccounts: () => accounts.list().filter((a) => !a.active).map((a) => ({ name: a.name })), // 限流菜单用
       switchAccountAndWait: accounts.switchTo,

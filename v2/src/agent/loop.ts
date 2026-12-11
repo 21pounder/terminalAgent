@@ -91,6 +91,7 @@ export interface TurnDeps {
   diagnose?: () => Promise<string | undefined>;
   // 后台运行(子代理/后台任务):不做任何 loop 级重试,防并行子代理级联放大。
   background?: boolean;
+  workInstructions?: string;
   // 缓存审计:每次 API 调用落进根会话 cache.jsonl。
   auditSink?: CacheAuditSink;
   auditId?: { agent: CacheAuditInput["agent"]; subId?: string; depth: number };
@@ -132,8 +133,7 @@ async function request(tc: TurnCtx, tools: ApiTools, turn: number, opts: Request
   let transientRetried = false;
   let rateLimitRetries = 0;
   for (;;) {
-    // 【缓存纪律】请求体就是 session.messages 本身,绝不在尾部临时拼每轮变化的内容;
-    // 提醒类内容一律 append 进历史(append-only,前缀缓存安全)。
+    // 工作模式提示固定在请求尾部，切换模式不改写对话历史与已缓存的消息前缀。
     const sent = session.messages;
     const model = session.model;
     session.lastSentLength = sent.length;
@@ -147,7 +147,7 @@ async function request(tc: TurnCtx, tools: ApiTools, turn: number, opts: Request
         baseUrl: deps.config.baseUrl,
         apiKey: deps.config.apiKey,
         model,
-        messages: sent,
+        messages: deps.workInstructions ? [...sent, { role: "system", content: deps.workInstructions }] : sent,
         ...(tools.length > 0 ? { tools, parallelToolCalls: true } : {}),
         extra: { reasoning_effort: opts.effort ?? tc.effort },
         ...(opts.maxTokens ? { maxTokens: opts.maxTokens } : {}),

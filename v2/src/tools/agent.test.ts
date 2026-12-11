@@ -5,6 +5,7 @@ import { createTaskManager } from "../agent/tasks.js";
 import type { ChatMessage } from "../client/types.js";
 import type { AgentDef } from "../agent/agent_defs.js";
 import { jobRows } from "./job_output.js";
+import { EXPLORE_AGENT, VERIFY_AGENT } from "../agent/bundled_agents.js";
 
 // ---- 测试用 fake:ctx.runAgent(AsyncGenerator 引擎)----
 
@@ -48,7 +49,7 @@ function mkCtx(over: Record<string, unknown> = {}) {
     sessionModel: "deepseek-v4-pro",
     readFiles: new Set<string>(),
     subagentDepth: 0,
-    agentDefinitions: [GENERAL_PURPOSE, EXPLORE],
+    agentDefinitions: [GENERAL_PURPOSE, EXPLORE, VERIFY_AGENT],
     runAgent: fn,
     taskManager: createTaskManager(),
     ...over,
@@ -74,9 +75,10 @@ describe("Agent 工具(一律后台)", () => {
     expect(task.result).toContain("调查结论");
   });
 
-  it("schema 只接受 description/prompt/agent_type", () => {
+  it("schema accepts exact check commands for verification", () => {
     const schema = agentTool.schema as unknown as z.ZodObject<z.ZodRawShape>;
     expect(schema.safeParse({ description: "d", prompt: "p", agent_type: "explore" }).success).toBe(true);
+    expect(schema.safeParse({ description: "d", prompt: "p", agent_type: "verify", checks: ["npm test"] }).success).toBe(true);
     for (const extra of [{ fork: true }, { tasks: ["a"] }, { background: true }, { isolate: true }, { model: "m" }, { mode: "plan" }]) {
       expect(schema.strict().safeParse({ description: "d", prompt: "p", ...extra }).success).toBe(false);
     }
@@ -98,13 +100,13 @@ describe("Agent 工具(一律后台)", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("第 11 个子代理排队:返回 id 且标明排队中,前 10 个任一结束前不调用 runAgent,结束后才开始", async () => {
+  it("第 11 个探索子代理排队:任一结束后开始", async () => {
     const g = gatedRunAgent();
     const ctx = mkCtx({ runAgent: g.fn });
-    for (let i = 0; i < 10; i++) await agentTool.handler({ description: `t${i}`, prompt: "p" }, ctx);
+    for (let i = 0; i < 10; i++) await agentTool.handler({ description: `t${i}`, prompt: "p", agent_type: "explore" }, ctx);
     await tick();
     expect(g.calls).toHaveLength(10);
-    const out = await agentTool.handler({ description: "t10", prompt: "p" }, ctx);
+    const out = await agentTool.handler({ description: "t10", prompt: "p", agent_type: "explore" }, ctx);
     expect(out).toContain("排队中");
     await tick();
     expect(g.calls).toHaveLength(10);
@@ -120,7 +122,7 @@ describe("Agent 工具(一律后台)", () => {
     const g = gatedRunAgent();
     const ctx = mkCtx({ runAgent: g.fn });
     await agentTool.handler({ description: "first", prompt: "p" }, ctx);
-    await agentTool.handler({ description: "queued", prompt: "p" }, ctx);
+    await agentTool.handler({ description: "queued", prompt: "p", agent_type: "explore" }, ctx);
     await tick();
     const queued = ctx.taskManager.all().find((t: any) => t.description === "queued");
     ctx.taskManager.cancel(queued.id);
@@ -129,6 +131,44 @@ describe("Agent 工具(一律后台)", () => {
     g.release(0);
     await tick(); await tick(); await tick();
     expect(g.calls).toHaveLength(1);
+  });
+
+  it("enforces the built-in read-only explorer in Plan and denies explicit writers", async () => {
+    const { fn, calls } = fakeRunAgent();
+    const ctx = mkCtx({ workMode: "plan", runAgent: fn });
+    const task = { description: "investigate", prompt: "find the entry point" };
+    expect(await agentTool.handler({ ...task, agent_type: "general-purpose" }, ctx)).toContain("only the explore");
+    expect(await agentTool.handler({ ...task, agent_type: "verify" }, ctx)).toContain("only the explore");
+    await agentTool.handler(task, ctx);
+    await tick();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].agentDef).toBe(EXPLORE_AGENT);
+  });
+
+  it("keeps verification and implementation sequential and records verification evidence", async () => {
+    const worker = gatedRunAgent();
+    const ctx = mkCtx({ runAgent: worker.fn, checkEvidence: new Map() });
+    const task = { description: "implement", prompt: "change the behavior" };
+    await agentTool.handler(task, ctx);
+    expect(await agentTool.handler(task, ctx)).toContain("already active");
+    const review = { description: "verify", prompt: "check the behavior", agent_type: "verify", checks: ["npm test"] };
+    expect(await agentTool.handler(review, ctx)).toContain("already active");
+    worker.release(0);
+    await tick();
+    const verifier = fakeRunAgent("PASS");
+    ctx.runAgent = verifier.fn;
+    await agentTool.handler(review, ctx);
+    await tick();
+    expect(ctx.taskManager.all().at(-1).result).toContain("Verification: INCOMPLETE");
+    ctx.checkEvidence.set("npm test", { command: "npm test", exitCode: 1, output: "assertion failed" });
+    await agentTool.handler(review, ctx);
+    await tick();
+    expect(verifier.calls.at(-1).agentDef).toBe(VERIFY_AGENT);
+    expect(ctx.taskManager.all().at(-1).result).toContain("Verification: FAIL\nnpm test (exit 1)");
+    ctx.checkEvidence.set("npm test", { command: "npm test", exitCode: 0, output: "tests passed" });
+    await agentTool.handler(review, ctx);
+    await tick();
+    expect(ctx.taskManager.all().at(-1).result).toContain("Verification: PASS\nnpm test (exit 0)");
   });
 
   it("子代理内(subagentDepth>=1)调用返回不支持嵌套", async () => {

@@ -163,20 +163,29 @@ export const execShellTool = defineTool({
     }
     if (args.service && !args.background) return "service=true 只能和 background=true 一起用(常驻服务要在后台跑)。命令未执行。";
     if (args.background) {
+      if (ctx.subagentDepth) return "Background shell execution is unavailable inside a subagent. Run a bounded foreground command.";
+      ctx.checkEvidence?.clear();
       const id = await processManager.startManaged(args.command, (ctx.cwd ?? ctx.workspaceRoot), { service: args.service });
       return args.service
         ? `已在后台启动常驻服务(id=${id}),会话不会等它结束。报告服务可用前先实际探测就绪(如 curl 端口、看日志里的就绪行);不再需要时用 JobStop ${id} 停止。`
         : `已在后台启动(id=${id})。把不依赖结果的事做完,一句话说明状态后结束回合;结果会作为新消息送达,不要等待或轮询。JobOutput 仅用于具体进度查询。`;
     }
     // 主代理在前台写"循环 + sleep"等后台任务:任一后台任务完成就提前结束这条轮询(子代理不适用)。
+    ctx.checkEvidence?.delete(args.command);
     const watcher = !ctx.subagentDepth && isPollingLoop(args.command) ? watchBackgroundCompletion(ctx, ctx.signal) : undefined;
     const r = await runForeground(args.command, (ctx.cwd ?? ctx.workspaceRoot), watcher?.signal ?? ctx.signal, args.dangerouslyDisableSandbox, ctx.headless, ctx.foregroundRegistry);
     const finishedBy = watcher?.finishedBy();
     watcher?.dispose();
-    if (r.converted) return r.stdout; // Ctrl+B 转后台:干净返回,不走下面 exit code/运行时长的拼接
+    if (r.converted) {
+      ctx.checkEvidence?.clear();
+      return r.stdout;
+    }
     const parts: string[] = [];
     if (r.stdout.trim()) parts.push(r.stdout.trimEnd());
     if (r.stderr.trim()) parts.push(`[stderr]\n${r.stderr.trimEnd()}`);
+    if (!r.aborted && !finishedBy) {
+      ctx.recordCheck?.({ command: args.command, exitCode: r.code, output: parts.join("\n").slice(-3000) });
+    }
     parts.push(finishedBy
       ? `[轮询已提前结束,运行 ${Math.round(r.elapsedMs / 1000)}s] 后台任务「${finishedBy}」已完成,结果会作为新消息送达。不要用循环等待后台任务,结束回合即可。`
       : r.aborted ? `[已中断,运行 ${Math.round(r.elapsedMs / 1000)}s]` : `[exit ${r.code},运行 ${Math.round(r.elapsedMs / 1000)}s]`);

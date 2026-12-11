@@ -68,6 +68,10 @@ export const zh: Record<string, string> = {
   "ui.status.context": "上下文",
   "cmd.model": "查看并切换当前账户的模型",
   "cmd.mode": "切换权限模式(默认/免审批)",
+  "workMode.plan": "Plan 模式 · 只读",
+  "workMode.build": "Build 模式 · 可实施",
+  "workMode.busy": "请等当前回合结束后切换工作模式。",
+  "workMode.background": "请等后台任务实际结束后进入 Plan。",
   "cmd.skills": "技能:开关(弹选择器,逐个/批量内置·第三方)",
   "cmd.init": "扫描本仓库生成 ANVIL.md 项目指令",
   "cmd.context": "查看上下文占用明细",
@@ -99,7 +103,7 @@ export const zh: Record<string, string> = {
   "cmd.remember": "记一条跨会话记忆",
   "cmd.debug-session": "读最近会话日志诊断 anvil 自身问题",
   "cmd.skillify": "把本次会话经验提炼成技能",
-  "cmd.batch": "把大改拆成并行子代理实现",
+  "cmd.batch": "把大改拆成按依赖执行的子代理任务",
   "cmd.loop": "定时循环跑一个 prompt",
   "cmd.theme": "切换深/浅色主题",
   "cmd.lang": "切换中/英文界面语言(/lang zh|en)",
@@ -273,7 +277,7 @@ export const zh: Record<string, string> = {
 };
 
 export const zhTips: string[] = [
-  "输入 / 看全部命令 · @ 引用文件 · Shift+Tab 切权限模式 · Esc 打断",
+  "Tab 切换 Build / Plan · / 命令 · @ 文件 · Shift+Tab 切换权限 · Esc 打断",
   "新项目先 /init —— 扫描仓库生成 ANVIL.md,以后每次会话自动加载项目约定",
   "/skills 看可用技能;anvil skill add <git> 装一套(如 superpowers)",
   "anvil plugin add <git> 装插件 —— 一个插件可打包多个技能",
@@ -282,7 +286,7 @@ export const zhTips: string[] = [
   "/resume 列出历史会话并载入其上下文;/branch 存分支,/rename 命名会话",
   "/diff 看未提交改动;/review 让 anvil 审一遍(也能审 gh PR);/security-review 查安全",
   "大任务:/goal <目标> 自主连续推进(直接带目标开跑);任务够大时会自动按研究→综合→实现→验证分阶段编排子代理",
-  "/batch 把大改拆成文件不重叠的子任务,并行派子代理做",
+  "/batch 把大改拆成边界明确的子任务，按顺序修改工作区",
   "/loop 5m <要做的事> 会话内周期跑;anvil schedule 用本地 cron 定时跑",
   "Shift+Tab 切换权限模式：默认 ↔ 免审批",
   "/bypass 免审批(慎用);灾难命令(rm -rf ~、curl|sh 等)仍需确认",

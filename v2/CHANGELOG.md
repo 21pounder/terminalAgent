@@ -2,6 +2,12 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [2.1.1] - 2026-12-11
+
+- 主 Agent 默认使用 Build。按 Tab 在 Build 和只读 Plan 之间切换，保留当前草稿与会话历史。候选菜单打开时，Tab 优先用于补全。
+- 内置 Explore、General-purpose 和 Verify 三种子 Agent。Explore 负责只读调查，General-purpose 处理有明确范围的实现，Verify 根据实际执行的检查记录复核结果。
+- 同一交互中，写入型子任务按顺序执行。进入 Plan 前需等待当前回合及后台任务结束。
+
 ## [2.0.2] - 2026-12-10
 
 - 首次配置时，所有服务商的 API 密钥输入页支持按 Esc 返回服务商列表。

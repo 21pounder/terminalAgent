@@ -17,6 +17,7 @@ export function StatusBar({
   return (
     <Box marginTop={1}>
       <Text color={c("dim")}>
+        {status.workMode ? <Text color={c("emphasis")}>{status.workMode === "plan" ? "Plan" : "Build"} · </Text> : null}
         {/* 耗时只在上方 live 行显示一次,这里不再重复 */}
         {status.longTask ? <Text color={c("emphasis")}>{t("ui.status.longTask")}</Text> : ""}
         {status.yolo ? <Text color={c("error")}>{t("ui.status.yolo")} </Text> : ""}
