@@ -10,6 +10,8 @@ import { Session } from "../session/session.js";
 import type { TurnDeps } from "./loop.js";
 import type { AgentDef } from "./agent_defs.js";
 import { resolveAgentTools, createProgressTracker } from "./agent_tools.js";
+import { EXPLORE_AGENT, VERIFY_AGENT } from "./bundled_agents.js";
+import { withoutToolHooks } from "./work_mode.js";
 
 
 
@@ -189,12 +191,16 @@ export async function* runAgent(params: RunAgentParams): AsyncGenerator<ChatMess
   const saveAgent = () => toolUseContext.backgroundStore?.saveAgent({taskId:agentId,runId:durableRunId,messages:sub.messages,metadata:{agentType:agentDef.agentType,description,model:resolvedModel}});
   saveAgent();
   const subCtx: ToolContext = {
-    ...toolUseContext,
+    ...(agentDef === EXPLORE_AGENT || agentDef === VERIFY_AGENT ? withoutToolHooks(toolUseContext) : toolUseContext),
     subagentDepth: subDepth,
     readFiles: new Set<string>(),
     readMeta: new Map<string, { mtime: number; size: number }>(),
     sessionModel: resolvedModel,
     signal: agentAbortController.signal,
+    writerActive: undefined,
+    recordCheck: undefined,
+    checkEvidence: undefined,
+    foregroundRegistry: undefined,
   };
 
   // ---- 阶段 5:查询循环(边跑边 yield,不等 runTurn 整个跑完) ----

@@ -16,6 +16,18 @@ describe("Bash tool", () => {
     expect(out).toContain("[exit 0,");
   });
 
+  it("records actual foreground exit status and output for verification", async () => {
+    const records: unknown[] = [];
+    const recordCheck = (check: unknown) => { records.push(check); };
+    await execShellTool.handler({ command: "echo recorded-output" }, { ...ctx, recordCheck });
+    const command = 'node -e "process.exit(3)"';
+    await execShellTool.handler({ command }, { ...ctx, recordCheck });
+    expect(records).toEqual([
+      { command: "echo recorded-output", exitCode: 0, output: "recorded-output" },
+      { command, exitCode: 3, output: "" },
+    ]);
+  });
+
   it("service=true 必须配合 background=true;后台常驻服务的执行事件带 service 标记", async () => {
     expect(await execShellTool.handler({ command: "echo x", service: true }, ctx)).toMatch(/只能和 background=true 一起用/);
     const seen: boolean[] = [];

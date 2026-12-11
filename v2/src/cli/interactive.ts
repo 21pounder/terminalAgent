@@ -2,6 +2,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { SessionScheduler } from "../agent/session_scheduler.js";
+import { toggleWorkMode } from "../agent/work_mode.js";
 import { sanitizeHistoryForResume } from "../agent/loop.js";
 import { plainEvents, type TurnEvents } from "../tui/render.js";
 import { withCurrentSystemPrompt } from "../session/resume_prompt.js";
@@ -138,6 +139,7 @@ export async function runInteractive(rt: Runtime, { welcome, firstRun }: Interac
       model: session.model,
       accountName: state.keySource.startsWith("profile:") ? state.profilesCfg.activeProfile : state.keySource ? "CLI" : undefined,
       permMode: rt.getMode(),
+      workMode: state.workMode,
       promptTokens: session.usage.promptTokens,
       completionTokens: session.usage.completionTokens,
       cacheHitRatio: session.cacheHitRatio(),
@@ -151,6 +153,8 @@ export async function runInteractive(rt: Runtime, { welcome, firstRun }: Interac
       sessionId: state.store.id,
     }),
     cycleMode: () => { state.yolo = !state.yolo; return rt.getMode(); }, // Shift+Tab:默认 ↔ 免审批
+    toggleWorkMode: () => t(toggleWorkMode(state, scheduler.canSwitchWorkMode(),
+      () => backgroundRuntime.running().length > 0 || rt.processManager.runningCount() > 0)),
     register: rt.registerInk,
     completeFiles: (prefix) => (prefix ? fileCache.filter((f) => f.includes(prefix)) : fileCache).slice(0, 8),
     listResume: () =>
@@ -178,7 +182,7 @@ export async function runInteractive(rt: Runtime, { welcome, firstRun }: Interac
   });
   scheduler.close();
   rt.taskManager.cancelAll(); // 退出时中止所有后台任务
-  await runHooks(rt.hooks, "SessionEnd", { cwd: workspaceRoot });
+  if (state.workMode !== "plan") await runHooks(rt.hooks, "SessionEnd", { cwd: workspaceRoot });
   await rt.mcp.close();
   rt.lspManager.disposeAll();
   state.store.markDone(); // 干净退出 → 标记会话完成(不再被 findResumable 当崩溃会话)

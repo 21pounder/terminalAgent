@@ -66,6 +66,10 @@ export class SessionScheduler {
   }
   hasQueued(text: string) { return this.inputs.includes(text); }
   queuedCount() { return this.inputs.length; }
+  canSwitchWorkMode() {
+    return !this.active && !this.scheduled && !this.inputs.length
+      && (this.state === "idle" || this.state === "paused" || this.state === "waiting");
+  }
   /** 取消还没进入模型请求的追加输入,不打断正在运行的回合。返回取消条数。 */
   cancelQueued() { const n = this.inputs.length; this.inputs = []; if (n) this.notify(); return n; }
   submit(text: string | ContentPart[]) {

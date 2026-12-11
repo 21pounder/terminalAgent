@@ -32,6 +32,10 @@ export function describeCall(name: string, argsJson: string): string {
 const SAFE_CAPS = new Set<Capability>(["read", "network"]);
 const MAX_CONCURRENCY = 8; // 安全工具批的并发上限,避免一口气打满 fd / 连接
 
+function mayWrite(name: string, capability?: Capability): boolean {
+  return capability === "write" || capability === "exec" || name.startsWith("mcp__");
+}
+
 // 工具结果是否表示失败(非零退出/超时/中断/Error)——用于错误级联、审计 ok 判定、反思层失败信号。
 const looksFailed = (content: string): boolean =>
   content.startsWith("Error") || /\[exit ([1-9]\d*)\]|\[超时|\[已中断\]/.test(content);
@@ -58,7 +62,8 @@ async function dispatchOne(
   const startMs = Date.now();
   // PreToolUse 钩子:优先用裁决阶段缓存的结果;无缓存(其他调用路径)才自行跑一次。
   const argsJson = tc.function.arguments;
-  const h = preOutcome ?? (ctx.preToolHook ? await ctx.preToolHook(name, argsJson) : undefined);
+  const h = preOutcome ?? (effectiveArgs === undefined && ctx.preToolHook && !ctx.writerActive?.()
+    ? await ctx.preToolHook(name, argsJson) : undefined);
   // 最终入参:裁决阶段已算好就直接用(单一真相);否则在此 apply(其他调用路径的兜底)。
   const finalArgs = effectiveArgs ?? applyUpdatedInput(argsJson, h);
   const audit = (content: string) => {
@@ -66,10 +71,14 @@ async function dispatchOne(
     ctx.toolAudit?.call(name, cap, ok, Date.now() - startMs, finalArgs);
   };
   try {
+    if (ctx.writerActive?.() && mayWrite(name, cap === "unknown" ? undefined : cap)) {
+      return rejectMsg(tc, "A workspace writer is already active. Continue after its result arrives.");
+    }
+    if (cap === "write" || name.startsWith("mcp__")) ctx.checkEvidence?.clear();
     if (h?.block) { const c = `[被 hook 阻止] ${h.reason || "(无原因)"}`; audit(c); return { role: "tool", tool_call_id: tc.id, content: c }; }
     let content = await registry.dispatch(name, finalArgs, ctx);
     if (h?.additionalContext) content = `${content}\n[hook 提示] ${h.additionalContext}`; // 附到工具结果让模型看见
-    if (ctx.postToolHook) await ctx.postToolHook(name, finalArgs, content); // PostToolUse(副作用,如自动格式化)
+    if (ctx.postToolHook && !ctx.writerActive?.()) await ctx.postToolHook(name, finalArgs, content);
     // 工具返回了图片数据 → tool result 只含文字描述;图片 base64 存 imageData,
     // 由 loop.ts 在 tool messages 后面注入一条 user message 携带 image_url(千帆等 OpenAI 兼容 API 的 tool role 不接受 content 数组)。
     const imgData = ctx.currentImageData;
@@ -122,7 +131,12 @@ async function executeBatch(
   const effArgs = new Map<string, string>(); // tc.id → updatedInput apply 后的最终入参
   for (const tc of toolCalls) {
     let outcome: PreHookOutcome | undefined;
-    if (ctx.preToolHook) outcome = await ctx.preToolHook(tc.function.name, tc.function.arguments);
+    const capability = registry.get(tc.function.name)?.capability;
+    if (ctx.writerActive?.() && mayWrite(tc.function.name, capability)) {
+      results.set(tc.id, rejectMsg(tc, "A workspace writer is already active. Continue after its result arrives."));
+      continue;
+    }
+    if (ctx.preToolHook && !ctx.writerActive?.()) outcome = await ctx.preToolHook(tc.function.name, tc.function.arguments);
     if (outcome) preHooks.set(tc.id, outcome);
     effArgs.set(tc.id, applyUpdatedInput(tc.function.arguments, outcome));
   }
@@ -131,6 +145,7 @@ async function executeBatch(
   const gatedRequests: ApprovalRequest[] = [];
   const toRun = new Set<string>();
   for (const tc of toolCalls) {
+    if (results.has(tc.id)) continue;
     const tool = registry.get(tc.function.name);
     const args = effArgs.get(tc.id)!; // 最终入参(已 apply updatedInput);裁决一律基于它
     let decision = tool ? gate.decide(tc.function.name, args, tool) : "allow";
@@ -186,7 +201,7 @@ async function executeBatch(
   // 3. 按 capability 并发安全执行:安全工具积成一批并行(限并发);遇到 write/exec 先 flush 再独占运行(屏障)。
   const isSafe = (tc: ToolCall) => {
     const cap = registry.get(tc.function.name)?.capability;
-    return cap !== undefined && SAFE_CAPS.has(cap);
+    return cap !== undefined && SAFE_CAPS.has(cap) && !mayWrite(tc.function.name, cap);
   };
   let barrierAborted = false;
   let batch: ToolCall[] = [];

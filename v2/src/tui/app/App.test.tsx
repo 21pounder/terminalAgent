@@ -8,6 +8,7 @@ import { App } from "./App.js";
 import { rememberKnownModels } from "../../config/profiles.js";
 import type { AppDeps } from "./types.js";
 import { createSlashCommands, type SlashDeps } from "../../commands/slash.js";
+import { DEFAULT_WORK_MODE, toggleWorkMode } from "../../agent/work_mode.js";
 
 // 真实内置命令表(建表不触碰依赖):补全与暂停判断照实际表走。
 const COMMANDS = createSlashCommands({} as SlashDeps).list();
@@ -48,6 +49,38 @@ function makeDeps(over: Partial<AppDeps> = {}): AppDeps {
 }
 
 describe("App", () => {
+  it("toggles Build and Plan with Tab while preserving draft, completion, and approval shortcuts", async () => {
+    const deps = makeDeps();
+    const modes = { workMode: DEFAULT_WORK_MODE };
+    const toggle = vi.fn(() => t(toggleWorkMode(modes, true, () => false)));
+    const cycleMode = vi.fn(() => "bypassPermissions");
+    const submit = vi.fn<AppDeps["submit"]>(async () => {});
+    const runCommand = vi.fn<AppDeps["runCommand"]>(() => ({ handled: true }));
+    const ui = render(<App {...makeDeps({
+      submit, runCommand, cycleMode,
+      toggleWorkMode: toggle,
+      completeFiles: () => ["README.md"],
+      getStatus: () => ({ ...deps.getStatus(), workMode: modes.workMode }),
+    })} />);
+    try {
+      await vi.waitFor(() => expect(ui.lastFrame()).toContain("Build ·"));
+      ui.stdin.write("check @REA");
+      await vi.waitFor(() => expect(ui.lastFrame()).toContain("› README.md"));
+      ui.stdin.write("\t");
+      await vi.waitFor(() => expect(ui.lastFrame()).toContain("check @README.md "));
+      expect(toggle).not.toHaveBeenCalled();
+      for (const label of ["Plan", "Build"]) {
+        ui.stdin.write("\t");
+        await vi.waitFor(() => expect(ui.lastFrame()).toContain(`${label} ·`));
+      }
+      ui.stdin.write("\x1b[Z");
+      await vi.waitFor(() => expect(cycleMode).toHaveBeenCalledOnce());
+      expect(toggle).toHaveBeenCalledTimes(2);
+      expect(ui.lastFrame()).toContain("check @README.md ");
+      expect(runCommand).not.toHaveBeenCalled();
+      expect(submit).not.toHaveBeenCalled();
+    } finally { ui.unmount(); }
+  });
   it("标签同步首条任务、手动命名、清空和恢复,后续消息不改任务名", async () => {
     let manual: string | undefined;
     let task: string | undefined;

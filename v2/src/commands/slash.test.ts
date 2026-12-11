@@ -29,6 +29,13 @@ function setup(over: Partial<SlashDeps> = {}) {
 }
 
 describe("createSlashCommands", () => {
+  it("does not register Plan or Build as slash commands", async () => {
+    const { slash } = setup();
+    for (const name of ["plan", "build"]) {
+      expect(slash.list().map((c) => c.name)).not.toContain(name);
+      expect(await slash.dispatch(`/${name}`)).toEqual({ handled: true, output: `未知命令:/${name}(/help 看可用命令)` });
+    }
+  });
   it("非斜杠输入与文件路径不当命令", async () => {
     const { slash } = setup();
     expect((await slash.dispatch("hello")).handled).toBe(false);

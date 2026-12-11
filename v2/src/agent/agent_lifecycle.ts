@@ -32,6 +32,7 @@ export interface RunAsyncAgentLifecycleOpts {
   makeStream: () => AsyncGenerator<ChatMessage, void>;
   taskManager: AsyncAgentTaskManager;
   abortSignal?: AbortSignal;
+  formatResult?: (text: string) => string;
 }
 
 export async function runAsyncAgentLifecycle(opts: RunAsyncAgentLifecycleOpts): Promise<void> {
@@ -53,7 +54,11 @@ export async function runAsyncAgentLifecycle(opts: RunAsyncAgentLifecycleOpts): 
       opts.taskManager.appendMessage(opts.taskId, msg, opts.runId);
     }
     const text = finalize().content.map((c) => c.text).join("\n") || "(无输出)";
-    opts.taskManager.update(opts.taskId, { status: opts.abortSignal?.aborted ? "canceled" : "completed", result: text }, opts.runId);
+    const canceled = opts.abortSignal?.aborted;
+    opts.taskManager.update(opts.taskId, {
+      status: canceled ? "canceled" : "completed",
+      result: !canceled && opts.formatResult ? opts.formatResult(text) : text,
+    }, opts.runId);
   } catch (e) {
     const errMsg = (e instanceof Error ? e.message : String(e)) + (isConcurrencyError(e) ? `\n${CONCURRENCY_HINT}` : "");
     const partialText = finalize().content.map((c) => c.text).join("\n");

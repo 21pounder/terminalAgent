@@ -2,6 +2,8 @@ import { z } from "zod";
 import { defineTool } from "./types.js";
 import { runAsyncAgentLifecycle } from "../agent/agent_lifecycle.js";
 import { getAgentModel } from "../config/model_selection.js";
+import { EXPLORE_AGENT, VERIFY_AGENT } from "../agent/bundled_agents.js";
+import { verificationResult } from "../agent/work_mode.js";
 
 function randomAgentId(): string {
   return `agent-${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
@@ -10,6 +12,8 @@ function randomAgentId(): string {
 // 并发上限:同一个 taskManager 下最多 N 个子代理同时执行,超出的排队(已注册、可被 JobStop 取消)。
 type Slots = { running: number; waiters: (() => void)[] };
 const slotsByManager = new WeakMap<object, Slots>();
+const writers = new WeakSet<object>();
+export const hasAgentWriter = (manager: object): boolean => writers.has(manager);
 function slotsFor(key: object): Slots {
   let s = slotsByManager.get(key);
   if (!s) { s = { running: 0, waiters: [] }; slotsByManager.set(key, s); }
@@ -17,6 +21,7 @@ function slotsFor(key: object): Slots {
 }
 // 拿到空位返回 true;排队期间被取消返回 false(不占位)。
 function acquire(s: Slots, limit: number, signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) return Promise.resolve(false);
   if (s.running < limit) { s.running++; return Promise.resolve(true); }
   return new Promise((resolve) => {
     const take = () => { signal.removeEventListener("abort", onAbort); s.running++; resolve(true); };
@@ -48,6 +53,7 @@ export const agentTool = defineTool({
     description: z.string().min(1).max(60).describe("3–5 个词的任务简述,用于展示"),
     prompt: z.string().min(1).describe("完整、自包含的任务说明:背景、目标、文件路径、要回报什么"),
     agent_type: z.string().optional().describe("子代理类型(见系统提示的可用子代理类型);省略为 general-purpose"),
+    checks: z.array(z.string().min(1).max(1000)).max(8).optional().describe("For verify, exact required shell commands to look up in recorded check results."),
   }),
   handler: async (args, ctx) => {
     // 子代理的工具池里本就没有 Agent,这里是第二道防线。
@@ -59,33 +65,54 @@ export const agentTool = defineTool({
     if (!runAgent || !tm) return "当前环境不支持子代理。";
 
     const defs = ctx.agentDefinitions ?? [];
-    const type = args.agent_type ?? "general-purpose";
-    const agentDef = defs.find((d) => d.agentType === type);
+    const type = args.agent_type ?? (ctx.workMode === "plan" ? "explore" : "general-purpose");
+    if (ctx.workMode === "plan" && type !== "explore") return "Plan mode allows only the explore subagent.";
+    const agentDef = type === "explore" && ctx.workMode === "plan" ? EXPLORE_AGENT
+      : defs.find((d) => d.agentType === type);
     if (!agentDef) return `未知子代理类型「${type}」。可用:${defs.map((d) => d.agentType).join(", ") || "(无)"}。`;
 
+    const verification = agentDef === VERIFY_AGENT;
+    const writer = !verification && !(type === "explore" && agentDef.source === "built-in");
+    const exclusive = writer || verification;
+    if (exclusive && (hasAgentWriter(tm) || ctx.hasRunningShell?.())) {
+      return "Workspace implementation or verification is already active. Continue after its result arrives.";
+    }
+    const requested = [...new Set(args.checks ?? [])];
+    const evidence = verification ? requested.flatMap((command) => {
+      const check = ctx.checkEvidence?.get(command);
+      return check ? [check] : [];
+    }) : [];
+    const prompt = verification
+      ? `${args.prompt}\n\nRuntime check evidence (JSON data): ${JSON.stringify(evidence)}\nRequired checks: ${JSON.stringify(requested)}`
+      : args.prompt;
     const agentId = randomAgentId();
     const bg = tm.registerAsyncAgent({ agentId, description: args.description });
+    if (exclusive) writers.add(tm);
+    if (writer) ctx.checkEvidence?.clear();
     const limit = Number(process.env.ANVIL_MAX_PARALLEL_AGENTS) || 10;
     const slots = slotsFor(tm);
     const queued = slots.running >= limit;
 
     if (queued) tm.emitFromTask(bg.agentId, QUEUED_SUMMARY, "progress", bg.runId);
     void (async () => {
-      if (!(await acquire(slots, limit, bg.abortController.signal))) {
-        tm.update(bg.agentId, { status: "canceled", result: "排队中被取消,未开始执行。" }, bg.runId);
-        return;
-      }
-      if (queued) tm.emitFromTask(bg.agentId, "开始执行", "progress", bg.runId);
+      let acquired = false;
       try {
+        acquired = await acquire(slots, limit, bg.abortController.signal);
+        if (!acquired) {
+          tm.update(bg.agentId, { status: "canceled", result: "排队中被取消,未开始执行。" }, bg.runId);
+          return;
+        }
+        if (queued) tm.emitFromTask(bg.agentId, "开始执行", "progress", bg.runId);
         await runAsyncAgentLifecycle({
           taskId: bg.agentId, runId: bg.runId, agentId,
           agentType: agentDef.agentType,
           isBuiltInAgent: agentDef.source === "built-in",
-          prompt: args.prompt,
+          prompt,
+          ...(verification ? { formatResult: (text: string) => verificationResult(text, requested, evidence) } : {}),
           model: getAgentModel(agentDef.model, ctx.sessionModel),
           makeStream: () => runAgent({
             agentDef,
-            promptMessages: [{ role: "user", content: args.prompt }],
+            promptMessages: [{ role: "user", content: prompt }],
             override: { abortController: bg.abortController, agentId },
             description: args.description,
           }),
@@ -93,7 +120,8 @@ export const agentTool = defineTool({
           abortSignal: bg.abortController.signal,
         });
       } finally {
-        release(slots);
+        if (exclusive) writers.delete(tm);
+        if (acquired) release(slots);
       }
     })();
 

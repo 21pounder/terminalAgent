@@ -67,9 +67,15 @@ export function App(deps: AppDeps) {
   const [startedAt, setStartedAt] = useState(0);
   const [ask, setAsk] = useState<{ question: string; resolve: (s: string) => void; account?: boolean } | null>(null);
   const [askInput, setAskInput] = useState("");
-  // Shift+Tab 切权限模式后,在输入框下方短暂提示(不进 transcript scrollback);约 2.5s 后淡出。
+  // 模式切换提示显示在输入框下方,约 2.5s 后淡出。
   const [modeHint, setModeHint] = useState<string | null>(null);
   const modeHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (modeHintTimer.current) clearTimeout(modeHintTimer.current); }, []);
+  const showModeHint = (message: string) => {
+    setModeHint(message);
+    if (modeHintTimer.current) clearTimeout(modeHintTimer.current);
+    modeHintTimer.current = setTimeout(() => setModeHint(null), 2500);
+  };
   // Ctrl+C 退出需连按两次(防误触):首次按下只提示+计时,2s 内再按一次才真退出;超时则回到未武装态。
   const [exitArmed, setExitArmed] = useState(false);
   const exitArmedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -523,10 +529,7 @@ export function App(deps: AppDeps) {
     if (key.tab && key.shift && deps.cycleMode) {
       const m = deps.cycleMode();
       setStatus(deps.getStatus());
-      // 在输入框下方短暂提示(不进 scrollback);2.5s 后淡出。
-      setModeHint(modeLabel(m));
-      if (modeHintTimer.current) clearTimeout(modeHintTimer.current);
-      modeHintTimer.current = setTimeout(() => setModeHint(null), 2500);
+      showModeHint(`${t("ui.modeHint")} ${modeLabel(m)}`);
       return;
     }
     // Ctrl+O:展开/折叠全量输出(参考)。已打印进 scrollback 的无法原地改,
@@ -567,6 +570,11 @@ export function App(deps: AppDeps) {
     // 对话导航面板:↑↓ 浏览、Enter 跳转(回看那轮对话)、Esc 关闭。
     if (jump.handleKey(ch, key)) return;
     if (editor.handleCompletionKey(key)) return;
+    if (key.tab && !key.shift && !key.ctrl && !key.meta && deps.toggleWorkMode) {
+      showModeHint(deps.toggleWorkMode());
+      setStatus(deps.getStatus());
+      return;
+    }
     const accepted = key.return ? editor.acceptCompletion() : undefined;
     if (accepted && !accepted.command) return;
     const draft = accepted?.command ?? input;
@@ -703,7 +711,7 @@ export function App(deps: AppDeps) {
       )}
 
       {modeHint && !approval.state && !ask && !choice.state && !picker.state ? (
-        <Text color={c("accent")}>{"  "}{t("ui.modeHint")} {modeHint}</Text>
+        <Text color={c("accent")}>{"  "}{modeHint}</Text>
       ) : null}
       {schedulerStatus?.state === "waiting" ? <Text color={c("emphasis")}>{t("ui.waitingTasks", schedulerStatus.waiting?.count ?? 0)}</Text> : null}
       {schedulerStatus?.state === "recovering" ? <Text color={c("emphasis")}>{t("ui.backgroundRecovering")}</Text> : null}

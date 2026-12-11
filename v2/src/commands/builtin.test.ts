@@ -17,9 +17,10 @@ describe("runBuiltinCommand", () => {
   it("skillify → 写 .anvil/skills + anvil 工具名", () => {
     expect(runBuiltinCommand("skillify", "")?.prompt).toContain(".anvil/skills");
   });
-  it("batch → 同一条消息多次调用 Agent 并行派发,不再提不存在的 tasks/isolate/worktree", () => {
+  it("batch → 并行调查、串行修改工作区", () => {
     const r = runBuiltinCommand("batch", "把模块拆成微服务");
-    expect(r?.prompt).toContain("同一条消息里多次调用 Agent");
+    expect(r?.prompt).toContain("并行调查");
+    expect(r?.prompt).toContain("每次只派一个会写入工作区的子任务");
     expect(r?.prompt).not.toMatch(/isolate|tasks:|worktree/);
     expect(BUILTIN_COMMANDS.batch?.description).not.toContain("worktree");
     expect(r?.prompt).toContain("把模块拆成微服务");

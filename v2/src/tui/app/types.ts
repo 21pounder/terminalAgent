@@ -32,6 +32,7 @@ export interface LiveState {
 }
 
 export interface StatusInfo {
+  workMode?: import("../../agent/work_mode.js").WorkMode;
   model: string;
   accountName?: string; // 当前激活的 profile 名(显示在 StatusBar 模型名前)
   permMode?: string; // 有效权限模式:default/bypassPermissions
@@ -68,6 +69,7 @@ export interface AppDeps {
   verbose?: boolean;
   // Shift+Tab 循环权限模式(CC 风格);返回切换后的模式标签用于提示。省略则不绑定。
   cycleMode?: () => string;
+  toggleWorkMode?: () => string;
   // App 挂载后注册自己的审批/提问模态,供 index 的 gate 与 ctx.ask 委派。
   register: (ui: { approvalPrompt: ApprovalPrompt; askUser: (q: string) => Promise<string>; askChoice: (q: string, options: string[], multi?: boolean, meta?: import("../../tools/types.js").ChoiceMeta) => Promise<string> }) => void;
   // 桌面通知(标题, 正文);省略则不通知。审批/提问弹窗展示时调用一次,让切走的用户知道 anvil 在等确认。

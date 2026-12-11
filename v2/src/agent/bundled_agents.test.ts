@@ -2,8 +2,8 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { BUNDLED_AGENTS, GENERAL_PURPOSE_AGENT, EXPLORE_AGENT } from "./bundled_agents.js";
 
 describe("BUNDLED_AGENTS", () => {
-  it("内置类型只有 general-purpose 与 explore", () => {
-    expect(BUNDLED_AGENTS.map((a) => a.agentType)).toEqual(["general-purpose", "explore"]);
+  it("registers the three built-in roles", () => {
+    expect(BUNDLED_AGENTS.map((a) => a.agentType)).toEqual(["general-purpose", "explore", "verify"]);
   });
   it("每个 agent 有 agentType 和 whenToUse", () => {
     for (const a of BUNDLED_AGENTS) {
@@ -16,10 +16,8 @@ describe("BUNDLED_AGENTS", () => {
 
 describe("EXPLORE_AGENT", () => {
   afterEach(() => vi.unstubAllEnvs());
-  it("disallowedTools 含 agent/edit/write", () => {
-    expect(EXPLORE_AGENT.disallowedTools).toContain("Agent");
-    expect(EXPLORE_AGENT.disallowedTools).toContain("Edit");
-    expect(EXPLORE_AGENT.disallowedTools).toContain("Write");
+  it("exposes only the built-in repository reading tools", () => {
+    expect(EXPLORE_AGENT.tools).toEqual(["Read", "Glob", "Grep"]);
   });
   it("omitClaudeMd = true", () => {
     expect(EXPLORE_AGENT.omitClaudeMd).toBe(true);

@@ -10,6 +10,8 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createCacheAuditSink } from "../session/cache_audit.js";
+import { BUILD_INSTRUCTIONS, PLAN_INSTRUCTIONS, PLAN_TOOLS, restrictTools } from "./work_mode.js";
+import { executeToolCalls } from "../tools/execute.js";
 
 const config = { baseUrl: "https://x", apiKey: "sk" };
 const ctx = { workspaceRoot: "/tmp" };
@@ -30,6 +32,40 @@ function emptyReg() {
 }
 
 describe("runTurn", () => {
+  it("applies the current work mode to model requests and execution while keeping one conversation", async () => {
+    const session = new Session("SYS", "deepseek-v4-pro");
+    const registry = emptyReg();
+    let writes = 0;
+    registry.register(defineTool({
+      name: "Write", description: "", capability: "write", approval: "auto", schema: z.object({}),
+      handler: async () => { writes++; return "written"; },
+    }));
+    const run = (instructions: string, tools: ToolRegistry) => {
+      let request = 0;
+      return runTurn({
+        session, config, registry: tools, ctx: { ...ctx }, gate: stubGate,
+        workInstructions: instructions, executeToolCalls, write: () => {},
+        streamChat: async function* (opts) {
+          expect(opts.messages.at(-1)?.content).toBe(instructions);
+          expect(opts.tools?.some((tool) => tool.function.name === "Write") ?? false).toBe(instructions === BUILD_INSTRUCTIONS);
+          if (request++ === 0) return {
+            role: "assistant", content: "", tool_calls: [{ id: instructions, type: "function", function: { name: "Write", arguments: "{}" } }],
+          };
+          return { role: "assistant", content: "Done" };
+        },
+      });
+    };
+    session.addUser("Plan this feature");
+    await run(PLAN_INSTRUCTIONS, restrictTools(registry, PLAN_TOOLS));
+    expect(writes).toBe(0);
+    session.addUser("Implement the discussed feature");
+    await run(BUILD_INSTRUCTIONS, registry);
+    expect(writes).toBe(1);
+    expect(session.messages.filter((m) => m.role === "user").map((m) => m.content)).toEqual([
+      "Plan this feature", "Implement the discussed feature",
+    ]);
+    expect(session.messages.filter((m) => m.role === "system")).toEqual([{ role: "system", content: "SYS" }]);
+  });
   it("appends the assistant reply to the session when no tools requested", async () => {
     const s = new Session("SYS", "deepseek-v4-pro");
     s.addUser("hi");

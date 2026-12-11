@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { z } from "zod";
 import { executeToolCalls } from "./execute.js";
 import { ToolRegistry } from "./registry.js";
@@ -6,6 +6,7 @@ import { defineTool } from "./types.js";
 import type { ToolCall } from "../client/types.js";
 import type { ApprovalGate, ApprovalRequest, GateDecision } from "../approval/types.js";
 import type { Tool } from "./types.js";
+import { PLAN_TOOLS, restrictTools, withoutToolHooks } from "../agent/work_mode.js";
 
 const ctx = { workspaceRoot: "/tmp" };
 
@@ -54,6 +55,43 @@ function denyGate() {
 }
 
 describe("executeToolCalls (approval-aware)", () => {
+  it("allows repository reads and denies unlisted tools without invoking hooks or approvals in Plan", async () => {
+    const fullRegistry = reg();
+    for (const name of ["Bash", "ToolSearch", "mcp__server__action"]) {
+      fullRegistry.register(defineTool({
+        name, description: "", capability: "read", approval: "auto", schema: z.object({}),
+        handler: async () => { throw new Error("unexpected execution"); },
+      }));
+    }
+    const preToolHook = vi.fn();
+    const postToolHook = vi.fn();
+    const { gate, calls } = gateWith(true);
+    const registry = restrictTools(fullRegistry, PLAN_TOOLS);
+    const blocked = ["Write", "Bash", "ToolSearch", "mcp__server__action"];
+    const out = await executeToolCalls(
+      [call("read", "Read"), ...blocked.map((name) => call(name, name))],
+      registry, withoutToolHooks({ ...ctx, preToolHook, postToolHook }), gate,
+    );
+    expect(out.map((m) => m.content)).toEqual(["READ", ...blocked.map((name) => `Error: unknown tool: ${name}`)]);
+    expect(calls).toHaveLength(0);
+    expect(preToolHook).not.toHaveBeenCalled();
+    expect(postToolHook).not.toHaveBeenCalled();
+    expect(fullRegistry.get("Write")).toBeDefined();
+  });
+
+  it("rechecks the exclusive workspace slot after earlier tools in the same batch", async () => {
+    const registry = reg();
+    let active = false;
+    registry.register(defineTool({
+      name: "Agent", description: "", capability: "read", approval: "auto", schema: z.object({}),
+      handler: async () => { active = true; return "dispatched"; },
+    }));
+    const { gate } = gateWith(true);
+    const out = await executeToolCalls([call("delegate", "Agent"), call("write", "Write")], registry,
+      { ...ctx, writerActive: () => active }, gate);
+    expect(out[0]?.content).toBe("dispatched");
+    expect(out[1]?.content).toContain("already active");
+  });
   it("runs auto tools without asking for approval", async () => {
     const { gate, calls } = gateWith(false);
     const out = await executeToolCalls([call("a", "Read")], reg(), ctx, gate);

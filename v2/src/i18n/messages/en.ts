@@ -68,6 +68,10 @@ export const en: Record<string, string> = {
   "ui.status.context": "Context",
   "cmd.model": "View and switch models for this account",
   "cmd.mode": "Switch permission mode (default/no approval)",
+  "workMode.plan": "Plan mode · read-only",
+  "workMode.build": "Build mode · implementation enabled",
+  "workMode.busy": "Wait for the current turn to settle before switching work modes.",
+  "workMode.background": "Wait for background tasks to finish before entering Plan.",
   "cmd.skills": "Toggle skills (picker, built-in and third-party)",
   "cmd.init": "Scan this repo to generate ANVIL.md project instructions",
   "cmd.context": "Show context usage breakdown",
@@ -99,7 +103,7 @@ export const en: Record<string, string> = {
   "cmd.remember": "Save a cross-session memory",
   "cmd.debug-session": "Read recent session logs to diagnose anvil itself",
   "cmd.skillify": "Distill this session into a skill",
-  "cmd.batch": "Split a big change across parallel subagents",
+  "cmd.batch": "Split a big change into ordered subagent tasks",
   "cmd.loop": "Run a prompt on a timed loop",
   "cmd.theme": "Switch dark/light theme",
   "cmd.lang": "Switch UI language zh/en",
@@ -273,7 +277,7 @@ export const en: Record<string, string> = {
 };
 
 export const enTips: string[] = [
-  "Type / for all commands · @ to reference files · Shift+Tab to switch permission mode · Esc to interrupt",
+  "Tab switches Build/Plan · / commands · @ files · Shift+Tab permissions · Esc interrupts",
   "New project? Run /init — it scans the repo into ANVIL.md, auto-loaded every session afterward",
   "/skills lists available skills; anvil skill add <git> installs a set (e.g. superpowers)",
   "anvil plugin add <git> installs a plugin — one plugin can bundle several skills",
@@ -282,7 +286,7 @@ export const enTips: string[] = [
   "/resume lists past sessions and loads their context; /branch saves a branch, /rename names a session",
   "/diff shows uncommitted changes; /review has anvil review them (gh PRs too); /security-review checks security",
   "Big tasks: /goal <goal> drives autonomously; when large enough it orchestrates subagents in research→synthesize→implement→verify phases",
-  "/batch splits a big change into tasks touching separate files and runs subagents in parallel",
+  "/batch splits a big change into bounded subagent tasks and runs workspace edits in sequence",
   "/loop 5m <thing> runs periodically in-session; anvil schedule runs it on local cron",
   "Shift+Tab toggles permission mode: default ↔ no approval",
   "/bypass skips approvals (careful); catastrophic commands (rm -rf ~, curl|sh…) still need confirmation",
