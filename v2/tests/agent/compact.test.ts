@@ -2,8 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   estimateTokens, compactMessages, hardTruncate, selectTail, prepareSummaryInput,
   createCompactor, compactThreshold, SUMMARY_MARK,
-} from "./compact.js";
-import type { ChatMessage } from "../client/types.js";
+} from "../../src/agent/compact.js";
+import type { ChatMessage } from "../../src/client/types.js";
 
 const sys: ChatMessage = { role: "system", content: "SYS" };
 const user = (t: string): ChatMessage => ({ role: "user", content: t });
@@ -55,15 +55,53 @@ describe("selectTail", () => {
 });
 
 describe("prepareSummaryInput", () => {
-  it("工具结果截到 2000 字符,图片换成 [image]", () => {
+  it("长输出保留首尾且最多 2000 字符,图片换成 [image]", () => {
+    const output = `npm run test:codec\n${"x".repeat(5000)}\nFAIL codec.roundtrip. Error ID E_CODEC_CHECKSUM.\nexit code: 1`;
     const out = prepareSummaryInput([
-      tool("a", "x".repeat(5000)),
+      tool("a", output),
       { role: "user", content: [{ type: "image_url", image_url: { url: "data:..." } }, { type: "text", text: "看图" }] },
     ]);
-    expect(text(out[0]!).length).toBeLessThan(2100);
-    expect(text(out[0]!)).toContain("已截断 3000 字符");
+    const clipped = text(out[0]!);
+    expect(clipped.length).toBeLessThanOrEqual(2000);
+    expect(clipped.startsWith("npm run test:codec")).toBe(true);
+    expect(clipped).toContain("FAIL codec.roundtrip. Error ID E_CODEC_CHECKSUM.");
+    expect(clipped.endsWith("exit code: 1")).toBe(true);
+    expect(clipped).toContain("工具输出已截断");
     expect(JSON.stringify(out[1]!.content)).toContain("[image]");
     expect(JSON.stringify(out[1]!.content)).not.toContain("data:");
+  });
+
+  it("保留中段诊断与行上下文,并行工具结果各自保留调用 ID", () => {
+    const batch: ChatMessage = {
+      role: "assistant", content: null,
+      tool_calls: ["a", "b"].map((id) => ({
+        id, type: "function", function: { name: "Bash", arguments: "{}" },
+      })),
+    };
+    const log = (name: string) =>
+      `start ${name}\r\n${"verbose ".repeat(450)}\r\n${name}.test.ts:18\r\nERROR ${name} failed\r\n${"verbose ".repeat(450)}\r\nend ${name}`;
+    const first = tool("a", log("codec"));
+    const second = tool("b", log("parser"));
+    const out = prepareSummaryInput([batch, first, second]);
+    expect(out[0]).toBe(batch);
+    expect(out[1]).toMatchObject({ tool_call_id: "a" });
+    expect(out[2]).toMatchObject({ tool_call_id: "b" });
+    expect(text(out[1]!)).toContain("codec.test.ts:18\nERROR codec failed");
+    expect(text(out[2]!)).toContain("parser.test.ts:18\nERROR parser failed");
+    expect(text(out[1]!)).not.toContain("parser");
+    expect(text(out[2]!)).not.toContain("codec");
+    expect(text(out[1]!).length).toBeLessThanOrEqual(2000);
+    expect(text(out[2]!).length).toBeLessThanOrEqual(2000);
+    expect(text(first)).toBe(log("codec"));
+    expect(text(second)).toBe(log("parser"));
+  });
+
+  it("保留短输出,长输出的切点不会截出半个 Unicode 字符", () => {
+    const short = tool("a", "短结果");
+    const out = prepareSummaryInput([short, tool("b", `x${"🛠".repeat(2000)}y`)]);
+    expect(out[0]).toEqual(short);
+    expect(text(out[1]!)).not.toMatch(/[\uD800-\uDFFF]/u);
+    expect(text(out[1]!).length).toBeLessThanOrEqual(2000);
   });
 });
 

@@ -35,7 +35,7 @@ import { exec as execProc } from "./exec.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, "..");
 const INDEX = path.join(REPO, "src", "index.ts");
-const TSX = path.join(REPO, "node_modules", ".bin", "tsx");
+const TSX = import.meta.resolve("tsx");
 const TASKS_DIR = path.join(__dirname, "tasks");
 const RUNS_DIR = path.join(__dirname, "runs"); // 每次跑的轨迹/diff/测试输出落盘,供失败复盘
 const RUNS = Number(process.env.EVAL_RUNS || 3);
@@ -68,9 +68,9 @@ const exec = (cmd, args, opts = {}) => execProc(cmd, args, { timeoutMs: TIMEOUT,
 
 // 跑 anvil(prompt → argv 一次性;input → REPL 管道),自动放行审批。
 function runAnvil({ cwd, prompt, input }) {
-  const args = [INDEX];
+  const args = ["--import", TSX, INDEX];
   if (prompt) args.push(prompt);
-  return exec(TSX, args, {
+  return exec(process.execPath, args, {
     cwd,
     input: input ? input.join("\n") + "\n" : undefined,
     env: { ANVIL_AUTO_APPROVE: "1" },
@@ -300,7 +300,8 @@ async function runOnce(task, i = 0) {
     const diff = await captureDiff(task, tmp);
     // e. agent 完事后才注入真测试(已无法看到)
     if (isOss) await injectTests(task, tmp);
-    const v = await judge(task, tmp, r.out, r.code);
+    const judged = await judge(task, tmp, r.out, r.code);
+    const v = r.timedOut ? { ...judged, pass: false, note: `超时 · ${judged.note || "检查点验证已执行"}` } : judged;
     const tools = countTools(r.out);
     await persistRun(task, i, { agentOut: r.out, diff, v, tools, ms: r.ms ?? 0, tmp });
     return { pass: v.pass, note: v.note, completion: v.completion ?? (v.pass ? 1 : 0), tools, ms: r.ms ?? 0, anvilMs: r.ms };

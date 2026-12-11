@@ -28,6 +28,10 @@ export function compactThreshold(contextWindow: number, outputLimit: number): nu
 export const SUMMARY_MARK = "[早期对话摘要";
 const LEGACY_PIN_MARK = "[当前任务清单";
 const TOOL_RESULT_MAX_CHARS = 2000;
+const TOOL_RESULT_HEAD_CHARS = 600;
+const TOOL_RESULT_DIAGNOSTIC_CHARS = 500;
+const TOOL_RESULT_GAP = "\n…[工具输出已截断]\n";
+const TOOL_DIAGNOSTIC = /\b(?:fail(?:ed|ure)?|error|exception|panic|fatal|E_[A-Z0-9_]+|TS\d{4}|exit(?:\s+code)?[=:\s]+-?[1-9]\d*)\b/i;
 const MAX_OVERFLOW_RETRIES = 3;
 
 const str = (m: ChatMessage | undefined): string => (m && typeof m.content === "string" ? m.content : "");
@@ -47,15 +51,40 @@ export function selectTail(rest: ChatMessage[], minIndex: number, budget: number
   return i;
 }
 
-// 摘要输入:工具结果截到 2000 字符,图片换成 [image],保证摘要请求装得下。
+function clipToolResult(content: string): string {
+  if (content.length <= TOOL_RESULT_MAX_CHARS) return content;
+
+  const head = content.slice(0, TOOL_RESULT_HEAD_CHARS).replace(/[\uD800-\uDBFF]$/, "");
+  const tailBudget = TOOL_RESULT_MAX_CHARS - head.length - TOOL_RESULT_GAP.length;
+  const middle = content.slice(head.length, -tailBudget);
+  const lines = middle.split(/\r?\n/);
+  const excerpts: string[] = [];
+  let used = 0;
+  // 首尾切点可能落在行内。只从中段的完整行提取诊断，优先保留较晚的结果。
+  for (let i = lines.length - 2; i > 0; i--) {
+    if (!TOOL_DIAGNOSTIC.test(lines[i]!)) continue;
+    const remaining = TOOL_RESULT_DIAGNOSTIC_CHARS - used - TOOL_RESULT_GAP.length;
+    if (remaining <= 0) break;
+    const line = lines[i]!;
+    if (line.length > remaining) continue;
+    const context = i > 1 ? `${lines[i - 1]}\n${line}` : line;
+    const excerpt = context.length <= remaining ? context : line;
+    excerpts.unshift(excerpt);
+    used += excerpt.length + TOOL_RESULT_GAP.length;
+    if (excerpt !== line) i--;
+  }
+
+  const tail = content.slice(-(tailBudget - used)).replace(/^[\uDC00-\uDFFF]/, "");
+  return [head, ...excerpts, tail].join(TOOL_RESULT_GAP);
+}
+
+// 摘要输入:在字符预算内保留工具输出首尾与中段诊断，图片换成 [image]。
 export function prepareSummaryInput(messages: ChatMessage[]): ChatMessage[] {
   return messages.map((m) => {
     if (m.role === "tool") {
       const { imageData: _drop, ...rest } = m;
       const c = typeof m.content === "string" ? m.content : partsText(m.content);
-      return c.length > TOOL_RESULT_MAX_CHARS
-        ? { ...rest, content: `${c.slice(0, TOOL_RESULT_MAX_CHARS)}\n…[已截断 ${c.length - TOOL_RESULT_MAX_CHARS} 字符]` }
-        : { ...rest, content: c };
+      return { ...rest, content: clipToolResult(c) };
     }
     if (m.role === "user" && Array.isArray(m.content)) {
       return { ...m, content: m.content.map((p): ContentPart => (p.type === "image_url" ? { type: "text", text: "[image]" } : p)) };
