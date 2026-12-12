@@ -1,6 +1,6 @@
 # anvil eval —— 真实评测集(v2)
 
-判断 anvil 好不好用分两层:**代码对不对**(`src/**/*.test.ts`,`npm test`)和 **agent 干真活好不好**(本目录)。这里测后者。
+判断 anvil 好不好用分两层:**代码对不对**(`tests/`,`npm test`)和 **agent 干真活好不好**(本目录)。这里测后者。
 
 ## 方法论(2023–2026 评测研究的硬结论,见文末引用)
 
@@ -29,6 +29,12 @@ node --import tsx evals/compaction.ts --live --runs 3 --out evals/runs/compactio
 真实模式复用生产摘要器，用固定问题要求续接模型给出 JSON。答案按字段精确匹配，未知事实要返回 `null`。每组保留正确数、压缩后丢失与找回的事实数、关键错误、压缩估算、服务方各请求实际用量和耗时。原文对照也可能答错，因此优先关注**原文答对、压缩后答错**的条目。缺失用量记作 `null`，单独核对失败和未计分的运行。离线结果中的摘要是固定占位，数字只用于验证计量和流程。
 
 正式比较时保存 `compaction-before.json`，改进后用相同 profile、模型、环境和场景再写 `compaction-after.json`。核对每条轨迹的 `fixture` 摘要值、请求顺序与上下文参数，分别比较事实保留、摘要加续接的用量和恢复。此回放直接调用压缩组件并使用固定的模拟窗口。真实编码完成度仍由下方工作区评测检验。
+
+`--handoff` 单独评估四项交接能力。题目覆盖更正局部要求、两次反转决策、区分失败证据和根因猜测，以及从部分完成的检查继续。每题三道精确匹配问题，分别报告原文和摘要续跑的答对数。每次重复独立生成摘要。评分独立于原百分制。
+
+```powershell
+node --import tsx evals/compaction.ts --handoff --live --runs 3 --out evals/runs/handoff-before.json
+```
 
 ### 压缩后任务续跑
 

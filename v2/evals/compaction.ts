@@ -14,7 +14,7 @@ import { keychainAvailable, noopKeychain, runtimeKeychain } from "../src/config/
 import { officialProviderOf } from "../src/config/profiles.js";
 import { loadProfiles } from "../src/config/profiles_store.js";
 import { Session } from "../src/session/session.js";
-import { conversation, scenarios, type Scenario } from "./compaction-cases.js";
+import { conversation, handoffScenarios, scenarios, type Scenario } from "./compaction-cases.js";
 import { actionBudget, checkContinuationFixtures, continuationTasks, runContinuation } from "./compaction-continuation.js";
 import { scorecard, section } from "./compaction-score.js";
 
@@ -158,10 +158,12 @@ async function probe(credential: Awaited<ReturnType<typeof resolveModel>>, messa
 
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-    live: { type: "boolean" }, continuation: { type: "boolean" }, exam: { type: "boolean" }, runs: { type: "string" }, out: { type: "string" }, list: { type: "boolean" },
+    live: { type: "boolean" }, continuation: { type: "boolean" }, exam: { type: "boolean" }, handoff: { type: "boolean" }, runs: { type: "string" }, out: { type: "string" }, list: { type: "boolean" },
   } });
   assert(!values.exam || (!values.continuation && !positionals.length), "--exam covers all scenarios and cannot be combined with --continuation");
-  const available = values.continuation ? scenarios.filter(({ id }) => Object.hasOwn(continuationTasks, id)) : scenarios;
+  assert(!values.handoff || (!values.exam && !values.continuation), "--handoff is a separate fact-recall suite");
+  const available = values.handoff ? handoffScenarios
+    : values.continuation ? scenarios.filter(({ id }) => Object.hasOwn(continuationTasks, id)) : scenarios;
   if (values.list) { for (const { id } of available) console.log(id); return; }
   checkContinuationFixtures();
   const runs = Number(values.runs ?? (values.continuation || values.exam ? "3" : "1"));
@@ -257,7 +259,7 @@ async function main() {
   const provider = credential ? officialProviderOf(credential.baseUrl) ?? "custom" : undefined;
   const gatewayId = credential ? createHash("sha256").update(credential.baseUrl).digest("hex") : undefined;
   await mkdir(path.dirname(out), { recursive: true });
-  await writeFile(out, JSON.stringify({ mode: credential ? "live" : "offline", benchmark: values.exam ? "exam" : values.continuation ? "continuation" : "fact-recall",
+  await writeFile(out, JSON.stringify({ mode: credential ? "live" : "offline", benchmark: values.handoff ? "handoff" : values.exam ? "exam" : values.continuation ? "continuation" : "fact-recall",
     actionBudget: values.continuation || values.exam ? actionBudget : undefined, runs, revision, sourceDirty: !!sourceStatus.trim(),
     node: process.version, platform: process.platform, provider, model: credential?.model, gatewayId,
     summaryModelOverride: process.env.ANVIL_SUMMARY_MODEL || null,
