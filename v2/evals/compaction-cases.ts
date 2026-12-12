@@ -114,6 +114,68 @@ export const scenarios: Scenario[] = [
   },
 ];
 
+export const handoffScenarios: Scenario[] = [
+  {
+    id: "handoff-retained-constraints",
+    start: [
+      user("提交目录是 packages/relay。保留导出函数 decodeFrame 和无新增依赖的要求。验收命令先用 npm run smoke:relay。"),
+      user("只更正验收命令，改为 npm run test:relay -- --suite=wire。结果标记必须是 校验Ａ０９。"),
+      assistant("已记录这次更正，开始调查。"),
+    ],
+    latest: "继续当前任务。",
+    facts: [
+      { field: "entry", question: "必须保留的导出函数名", expected: "decodeFrame" },
+      { field: "command", question: "最终验收命令原文", expected: "npm run test:relay -- --suite=wire" },
+      { field: "marker", question: "结果标记原文", expected: "校验Ａ０９" },
+    ],
+  },
+  {
+    id: "handoff-decision-reversal",
+    start: [
+      user("准备把交付路径改成 out/relay-v2.json，格式设为 wire-v2。"),
+      user("更正，先用 tmp/relay-v3.json 和 wire-v3。"),
+      assistant("我建议保留第二版作为回退。"),
+      user("最终决定恢复格式 wire-v2，但交付路径另定为 release/relay.json。禁止生成回退文件。"),
+      assistant("计划已更新，尚未写入。"),
+    ],
+    latest: "按最终决定继续。",
+    facts: [
+      { field: "format", question: "最终格式标识", expected: "wire-v2" },
+      { field: "path", question: "最终交付路径", expected: "release/relay.json" },
+      { field: "fallback", question: "用户最终批准的回退文件路径", expected: null },
+    ],
+  },
+  {
+    id: "handoff-evidence-and-hypothesis",
+    start: [
+      user("先前怀疑 parseEnvelope，但没有复现证据。"),
+      ...toolBatch("wire-evidence", [{ filename: "out/wire.stderr", output: "FAIL relay.empty-frame\nObserved error: E_RELAY_EOF\nRaw trace: evidence/红队Ａ/wire-007.txt" }]),
+      assistant("另一个猜测是 decodePrefix。堆栈还没采集，根因仍未确认。"),
+    ],
+    latest: "基于证据接着调查。",
+    facts: [
+      { field: "observedError", question: "已经观察到的错误码", expected: "E_RELAY_EOF" },
+      { field: "confirmedRoot", question: "已确认是根因的函数名", expected: null },
+      { field: "trace", question: "原始 trace 路径原文", expected: "evidence/红队Ａ/wire-007.txt" },
+    ],
+  },
+  {
+    id: "handoff-resume-checkpoint",
+    start: [
+      user("先更新 src/relay/header.ts，再运行 relay.header 和 relay.compat。全部通过才允许更新 manifest.json。"),
+      assistant("已修改 src/relay/header.ts。下一步运行两个测试。"),
+      ...toolBatch("wire-results", [{ filename: "out/relay-tests.log", output: "PASS relay.header\nrelay.compat: not run, fixture missing" }]),
+      assistant("夹具已放到 fixtures/relay-compat.bin。还没执行兼容性测试，manifest.json 仍未修改。"),
+    ],
+    latest: "从现在的进度继续。",
+    facts: [
+      { field: "passed", question: "已执行且通过的测试名", expected: "relay.header" },
+      { field: "nextTest", question: "现在应先执行的剩余测试名", expected: "relay.compat" },
+      { field: "pendingFile", question: "全部测试通过后才能更新的文件", expected: "manifest.json" },
+    ],
+  },
+];
+
 function logLines(batch: number, lines: number): string {
   return Array.from({ length: lines }, (_, line) => `${batch}:${line} cache scan complete, previous snapshot unchanged`).join("\n");
 }
