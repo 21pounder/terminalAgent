@@ -74,7 +74,7 @@ import { createToolAuditSink } from "../tools/tool_audit.js";
 import { createPermAuditSink } from "../permissions/perm_audit.js";
 import { createSkillAuditSink, type SkillAuditSink } from "../skills/skill_audit.js";
 import type { SlashDeps, SlashState } from "../commands/slash.js";
-import { createCompactor, compactThreshold, estimateTokens, type CompactReason } from "../agent/compact.js";
+import { createCompactor, createRequestPruner, compactThreshold, estimateTokens, type CompactReason } from "../agent/compact.js";
 import { todoStore, formatTodos } from "../tools/todo_store.js";
 import type { ToolContext, ChoiceMeta } from "../tools/types.js";
 import { createAccountOps, type AccountOps, type AccountStorage } from "./accounts.js";
@@ -506,18 +506,15 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
     pinned: () => (todoStore.get().length ? formatTodos(todoStore.get()) : undefined),
     isOverflow: isContextLengthError,
   });
-  // 上下文估算 = 上次主请求真实 prompt_tokens + 之后追加消息的估算;无真实值时整段估算。
-  const contextEstimate = () => session.lastPromptTokens === undefined
-    ? estimateTokens(session.messages)
-    : session.lastPromptTokens + estimateTokens(session.messages.slice(session.lastSentLength));
-  const needsCompact = () => contextEstimate() >= compactThreshold(state.contextWindow, outputLimitFor(session.model, Infinity));
+  const pruneRequest = createRequestPruner();
   const compactSession = async (reason: CompactReason): Promise<{ before: number; after: number; note?: string }> => {
     const before = estimateTokens(session.messages);
     const r = await compactor.compact(session.messages, reason);
     session.messages = r.messages;
     if (r.status === "compacted" || r.status === "truncated") {
-      // 摘要请求的用量会改写 lastPromptTokens;压缩后从整段估算重新起步。
+      // 历史已替换，下一次模型请求重新校准。
       session.lastPromptTokens = undefined;
+      session.lastEstimatedRequestTokens = undefined;
       session.lastSentLength = 0;
     }
     const after = estimateTokens(session.messages);
@@ -564,7 +561,8 @@ export async function buildRuntime(opts: CliOptions, cred: ResolvedCredential, b
       write: o.write,
       ...(o.events ? { events: o.events } : {}),
       compact: async (reason) => (await compactSession(reason)).note,
-      shouldCompact: needsCompact,
+      contextBudget: () => compactThreshold(state.contextWindow, outputLimitFor(session.model, Infinity)),
+      pruneRequest,
       diagnose: plan ? undefined : makeDiagnose(o.signal),
       backgroundRuntime,
       listOtherAccounts: () => accounts.list().filter((a) => !a.active).map((a) => ({ name: a.name })), // 限流菜单用

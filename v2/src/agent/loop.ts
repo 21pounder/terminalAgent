@@ -17,6 +17,7 @@ import type { Session } from "../session/session.js";
 import { getLang } from "../i18n/i18n.js";
 import { consumeStream, plainEvents, type TurnEvents } from "../tui/render.js";
 import { isContextLengthError, isRateLimitError, isTransientError } from "../client/client.js";
+import { estimateTokens, type createRequestPruner } from "./compact.js";
 
 type ApiTools = ReturnType<import("../tools/registry.js").ToolRegistry["visibleApiTools"]>;
 
@@ -84,6 +85,8 @@ export interface TurnDeps {
   // 返回值(若有)作为提示展示。
   compact?: (reason: "pressure" | "overflow") => Promise<string | void>;
   shouldCompact?: () => boolean;
+  contextBudget?: () => number;
+  pruneRequest?: ReturnType<typeof createRequestPruner>;
   // 限流菜单:其它账号列表 + 切换并等凭据就绪(false=切换失败)。
   listOtherAccounts?: () => { name: string }[];
   switchAccountAndWait?: (name: string) => Promise<boolean>;
@@ -116,6 +119,7 @@ interface TurnCtx {
 interface RequestOpts {
   effort?: string;
   maxTokens?: number;
+  checkPressure?: boolean;
 }
 
 interface Reply {
@@ -132,13 +136,31 @@ async function request(tc: TurnCtx, tools: ApiTools, turn: number, opts: Request
   let ctxRetries = 0;
   let transientRetried = false;
   let rateLimitRetries = 0;
+  let checkPressure = opts.checkPressure;
+  const toolsRaw = JSON.stringify(tools);
+  const work: ChatMessage[] = deps.workInstructions ? [{ role: "system", content: deps.workInstructions }] : [];
+  const overhead = deps.contextBudget
+    ? estimateTokens(tools.length ? [...work, { role: "system", content: toolsRaw }] : work)
+    : 0;
   for (;;) {
     // 工作模式提示固定在请求尾部，切换模式不改写对话历史与已缓存的消息前缀。
-    const sent = session.messages;
+    const allowance = deps.contextBudget?.();
+    const calibration = Math.max(0, (session.lastPromptTokens ?? 0) - (session.lastEstimatedRequestTokens ?? session.lastPromptTokens ?? 0));
+    const target = allowance === undefined ? Infinity : Math.max(0, allowance - overhead - calibration - 1);
+    let sent = deps.pruneRequest?.(session.messages, target) ?? session.messages;
+    let estimate = deps.contextBudget ? estimateTokens(sent) : 0;
+    if (checkPressure && deps.compact && (allowance === undefined ? deps.shouldCompact?.() : estimate > target)) {
+      events.notice("\n[上下文接近上限,压缩中…]\n");
+      const note = await deps.compact("pressure");
+      if (note) events.notice(`\n[${note}]\n`);
+      if (signal?.aborted) throw signal.reason;
+      sent = deps.pruneRequest?.(session.messages, target) ?? session.messages;
+      estimate = deps.contextBudget ? estimateTokens(sent) : 0;
+    }
+    checkPressure = false;
     const model = session.model;
     session.lastSentLength = sent.length;
     const sysRaw = typeof sent[0]?.content === "string" ? sent[0].content : "";
-    const toolsRaw = JSON.stringify(tools);
     session.notePrefix({ model, sys: cheapHash(sysRaw), tools: cheapHash(toolsRaw) });
     let truncated = false;
     try {
@@ -147,12 +169,13 @@ async function request(tc: TurnCtx, tools: ApiTools, turn: number, opts: Request
         baseUrl: deps.config.baseUrl,
         apiKey: deps.config.apiKey,
         model,
-        messages: deps.workInstructions ? [...sent, { role: "system", content: deps.workInstructions }] : sent,
+        messages: work.length ? [...sent, ...work] : sent,
         ...(tools.length > 0 ? { tools, parallelToolCalls: true } : {}),
         extra: { reasoning_effort: opts.effort ?? tc.effort },
         ...(opts.maxTokens ? { maxTokens: opts.maxTokens } : {}),
         onUsage: (u) => {
           session.addUsage(u, model);
+          if (deps.contextBudget && model === session.model && u.prompt_tokens) session.lastEstimatedRequestTokens = estimate + overhead;
           deps.auditSink?.record({
             agent: deps.auditId?.agent ?? "main",
             ...(deps.auditId?.subId ? { subId: deps.auditId.subId } : {}),
@@ -328,14 +351,6 @@ async function runTurnInner(deps: TurnDeps): Promise<TurnOutcome> {
   for (let t = 0; ; t++) {
     if (signal?.aborted) return interrupted;
 
-    // 主动压缩:每次请求前检查(含第一轮)。
-    if (deps.compact && deps.shouldCompact?.()) {
-      events.notice("\n[上下文接近上限,压缩中…]\n");
-      const note = await deps.compact("pressure");
-      if (note) events.notice(`\n[${note}]\n`);
-      if (signal?.aborted) return interrupted;
-    }
-
     // 边界注入:这里是唯一允许异步来源改写 session.messages 的地方。
     await deps.onBoundary?.();
     if (signal?.aborted) return interrupted;
@@ -344,7 +359,7 @@ async function runTurnInner(deps: TurnDeps): Promise<TurnOutcome> {
     const tools = deps.registry.visibleApiTools(getLang());
     let assistant: AssistantMessage;
     try {
-      const reply = await request(tc, tools, t);
+      const reply = await request(tc, tools, t, { checkPressure: true });
       assistant = reply.message;
       if (isEmpty(assistant)) {
         // abort 时 client 会优雅返回空消息,不能当成"模型空响应"去重试。

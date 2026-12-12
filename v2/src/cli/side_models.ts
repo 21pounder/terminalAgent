@@ -22,7 +22,7 @@ async function complete(deps: SideModelDeps, agent: CacheAuditInput["agent"], mo
     messages,
     extra: { thinking: { type: "disabled" }, temperature: 0 },
     onUsage: (u) => {
-      deps.session.addUsage(u, model);
+      deps.session.addUsage(u, model, false);
       deps.audit({ agent, depth: 0, turn: 0, model, usage: u, sys: "", tools: "", tail: "" });
     },
   });

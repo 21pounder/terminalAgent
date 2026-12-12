@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { runTurn } from "../../src/agent/loop.js";
-import { compactMessages, createCompactor } from "../../src/agent/compact.js";
+import { compactMessages, createCompactor, createRequestPruner, estimateTokens } from "../../src/agent/compact.js";
 import { Session } from "../../src/session/session.js";
 import { ToolRegistry } from "../../src/tools/registry.js";
 import type { AssistantMessage, StreamChatOptions, ChatMessage } from "../../src/client/types.js";
@@ -28,6 +28,68 @@ function deps(session: Session, over: Partial<Record<string, unknown>> = {}) {
 }
 
 describe("长任务韧性 eval", () => {
+  it("旧工具结果裁剪推迟摘要，保留原历史、近两批和失败证据", async () => {
+    const run = async (pruneRequest?: ReturnType<typeof createRequestPruner>) => {
+      const session = new Session("SYS", "pro");
+      session.addUser("核对失败测试并继续");
+      const old = "old snapshot ".repeat(800);
+      const failed = "FAIL relay.compat\n" + "error detail ".repeat(200);
+      const near = "nearby evidence ".repeat(15);
+      for (const [id, content] of [["old", old], ["failed", failed], ["near1", near], ["near2", near]] as const) {
+        session.messages.push(toolMsg(id, "Read"), { role: "tool", tool_call_id: id, content });
+      }
+      const original = structuredClone(session.messages);
+      const budget = 2_500;
+      let summaryCalls = 0;
+      const compactor = createCompactor({
+        summarize: async () => { summaryCalls++; return "relay.compat failed"; },
+        tailTokens: () => 1_000,
+        pinned: () => undefined,
+        isOverflow: () => false,
+      });
+      const inputs: ChatMessage[][] = [];
+      const streamChat = (opts: StreamChatOptions) => {
+        inputs.push(structuredClone(opts.messages));
+        const tokens = estimateTokens(opts.messages);
+        opts.onUsage?.({ prompt_tokens: tokens, completion_tokens: 1, total_tokens: tokens + 1 });
+        return gen(inputs.length === 1 ? toolMsg("followup", "Read") : { role: "assistant", content: "done" });
+      };
+      await expect(runTurn(deps(session, {
+        streamChat, contextBudget: () => budget, pruneRequest,
+        compact: async () => {
+          session.messages = (await compactor.compact(session.messages, "pressure")).messages;
+        },
+      }))).resolves.toEqual({ kind: "completed" });
+      return { session, summaryCalls, inputs, original };
+    };
+
+    const baseline = await run();
+    const improved = await run(createRequestPruner());
+    expect(baseline.summaryCalls).toBe(1);
+    expect(improved.summaryCalls).toBe(0);
+    expect(improved.session.messages.slice(0, improved.original.length)).toEqual(improved.original);
+    for (const input of improved.inputs) {
+      expect(input.slice(0, 3)).toEqual(improved.original.slice(0, 3));
+      expect(input[3]).toMatchObject({ role: "tool", tool_call_id: "old", content: expect.stringContaining("Older tool output shortened") });
+      expect(input.slice(4, improved.original.length)).toEqual(improved.original.slice(4));
+    }
+    expect(improved.inputs[1]![3]).toEqual(improved.inputs[0]![3]);
+    expect(estimateTokens(improved.inputs[0]!)).toBeLessThan(estimateTokens(improved.original));
+  });
+
+  it("裁剪后仍有压力时走摘要，边界注入会计入当次预算", async () => {
+    const s = new Session("SYS", "pro");
+    let summarized: ChatMessage[] = [];
+    const latest = "new user constraint ".repeat(100);
+    await expect(runTurn(deps(s, {
+      contextBudget: () => 200,
+      pruneRequest: createRequestPruner(),
+      onBoundary: async () => { if (s.messages.length === 1) s.addUser(latest); },
+      compact: async () => { summarized = [...s.messages]; },
+    }))).resolves.toEqual({ kind: "completed" });
+    expect(summarized.at(-1)).toEqual({ role: "user", content: latest });
+  });
+
   it("反应式压缩:上下文超限 → 压缩后重试本轮,任务继续不崩", async () => {
     let calls = 0, compacted = 0;
     const streamChat = (_o: StreamChatOptions) => {

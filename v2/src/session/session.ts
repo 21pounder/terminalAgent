@@ -14,6 +14,7 @@ export class Session {
   readonly usage: UsageTotals = { promptTokens: 0, completionTokens: 0, cacheHitTokens: 0, cacheMissTokens: 0 };
   // Q1 真实上下文 token:主模型最近一次调用的 prompt_tokens(比 chars/3 估算准,尤其中文)。供压缩触发用。
   lastPromptTokens?: number;
+  lastEstimatedRequestTokens?: number;
   // 主循环最近一次请求实际发出的 messages 长度(=已被 DeepSeek 缓存的前缀边界)。
   // 蒸馏据此 slice,只发已缓存的前缀(不含回合后追加的最终回应/中途注入),命中热缓存。
   lastSentLength = 0;
@@ -44,13 +45,13 @@ export class Session {
     this.curFp = fp;
   }
 
-  addUsage(u: Usage, model: string = this.model): void {
+  addUsage(u: Usage, model: string = this.model, mainRequest = true): void {
     this.usage.promptTokens += u.prompt_tokens ?? 0;
     this.usage.completionTokens += u.completion_tokens ?? 0;
     this.usage.cacheHitTokens += u.prompt_cache_hit_tokens ?? 0;
     this.usage.cacheMissTokens += u.prompt_cache_miss_tokens ?? 0;
     // Q1:记录主模型的真实输入 token(= 当前上下文规模),供压缩触发用真实值而非估算。
-    if (model === this.model && u.prompt_tokens) this.lastPromptTokens = u.prompt_tokens;
+    if (mainRequest && model === this.model && u.prompt_tokens) this.lastPromptTokens = u.prompt_tokens;
 
     // 本次调用的命中率;只在"输入够大(非首问/短问)"时参与骤降判定,避免误报。
     const prompt = u.prompt_tokens ?? 0;
@@ -90,6 +91,7 @@ export class Session {
   clear(): void {
     this.messages = [{ role: "system", content: this.systemPrompt }];
     this.lastPromptTokens = undefined; // 清空后上下文用量归零,StatusBar/shouldCompact 不再误报旧值
+    this.lastEstimatedRequestTokens = undefined;
     this.lastSentLength = 0;
     // /clear 应彻底重置本会话用量统计:Input/Output/Cache hit/Cost 都归零,
     // 否则 StatusBar 仍显示清空前的累计值,与"已清空对话"的语义矛盾。
@@ -101,6 +103,10 @@ export class Session {
   }
 
   setModel(model: string): void {
+    if (model !== this.model) {
+      this.lastPromptTokens = undefined;
+      this.lastEstimatedRequestTokens = undefined;
+    }
     this.model = model;
   }
 
