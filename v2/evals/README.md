@@ -71,6 +71,14 @@ Token、缓存、耗时和请求次数随报告保留，作为效率指标单独
 node --import tsx evals/compaction.ts --exam --live --out evals/runs/compaction-exam-before.json
 ```
 
+### 主循环轻量裁剪对照
+
+以下对照使用同一份固定历史、真实模型和受控的 `Read` 工具，分别运行直接摘要与先裁剪旧工具结果。默认跑三组配对试验并交替运行顺序。报告记录任务是否完成、摘要次数、总输入与缓存命中 Token、耗时和读取动作。窗口为合成预算。这项结果独立于原百分制，后者直接调用摘要组件。
+
+```powershell
+node --import tsx evals/compaction-runtime.ts evals/runs/compaction-runtime.json
+```
+
 ### 真实编码任务
 
 ```bash

@@ -1,4 +1,4 @@
-import type { ChatMessage, ContentPart } from "../client/types.js";
+import type { ChatMessage, ContentPart, ToolMessage } from "../client/types.js";
 
 // 粗估 token:CJK 字符约 1 token/字,其余约 4 字符/token(实测 DeepSeek 中文接近 1:1,按 3 字符/token 会低估约 3 倍)。
 const CJK = /[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef\uac00-\ud7af]/g;
@@ -76,6 +76,64 @@ function clipToolResult(content: string): string {
 
   const tail = content.slice(-(tailBudget - used)).replace(/^[\uDC00-\uDFFF]/, "");
   return [head, ...excerpts, tail].join(TOOL_RESULT_GAP);
+}
+
+const REREADABLE_TOOLS = new Set(["Read", "Grep", "Glob"]);
+const PRUNED_RESULT_NOTE = "\n[Older tool output shortened. Refer to the original call arguments for a targeted reread if needed.]";
+const RECENT_TOOL_BATCHES = 2;
+const PROTECTED_RESULT = /^\s*(?:\d+\t)?(?:FAIL\b|Error\b)|\[(?:Recovered|已取消|已中断|超时)|已落盘:|Full output saved to|\bE_[A-Z0-9_]+\b/im;
+
+export function createRequestPruner() {
+  let history: ChatMessage[] | undefined;
+  let replacements = new Map<number, ToolMessage>();
+
+  return (messages: ChatMessage[], targetTokens: number): ChatMessage[] => {
+    if (messages !== history) {
+      history = messages;
+      replacements = new Map();
+    }
+    const view = replacements.size ? messages.map((message, index) => replacements.get(index) ?? message) : messages;
+    let used = estimateTokens(view);
+    if (used <= targetTokens) return view;
+
+    const candidates: { index: number; message: ToolMessage; content: string }[] = [];
+    let batches = 0;
+    for (let index = messages.length - 1; index >= 0; index--) {
+      const message = messages[index]!;
+      if (message.role !== "assistant" || !message.tool_calls?.length) continue;
+      if (++batches <= RECENT_TOOL_BATCHES) continue;
+
+      const calls = message.tool_calls;
+      const results = messages.slice(index + 1, index + 1 + calls.length);
+      if (results.length !== calls.length || messages[index + 1 + calls.length]?.role === "tool") continue;
+      const names = new Map(calls.map((call) => [call.id, call.function.name]));
+      const pending = new Set(names.keys());
+      if (!results.every((result) => result.role === "tool" && pending.delete(result.tool_call_id))) continue;
+
+      for (const [offset, result] of results.entries()) {
+        const resultIndex = index + 1 + offset;
+        if (replacements.has(resultIndex)) continue;
+        if (result.role !== "tool" || !REREADABLE_TOOLS.has(names.get(result.tool_call_id) ?? "")
+          || result.imageData || typeof result.content !== "string"
+          || result.content.length <= TOOL_RESULT_MAX_CHARS + PRUNED_RESULT_NOTE.length
+          || PROTECTED_RESULT.test(result.content)) continue;
+        candidates.push({ index: resultIndex, message: result, content: result.content });
+      }
+    }
+
+    if (!candidates.length) return view;
+    const pruned = view === messages ? [...messages] : view;
+    // 优先处理旧批次，保留调用顺序和原始会话。同一历史只应用一次替换。
+    candidates.sort((a, b) => a.index - b.index);
+    for (const { index, message, content } of candidates) {
+      if (used <= targetTokens) break;
+      const replacement = { ...message, content: clipToolResult(content) + PRUNED_RESULT_NOTE };
+      pruned[index] = replacement;
+      replacements.set(index, replacement);
+      used -= estimateTokens([message]) - estimateTokens([replacement]);
+    }
+    return pruned;
+  };
 }
 
 // 摘要输入:在字符预算内保留工具输出首尾与中段诊断，图片换成 [image]。
