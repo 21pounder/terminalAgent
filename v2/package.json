@@ -1,6 +1,6 @@
 {
   "name": "@21pounder/anvil",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "description": "Anvil — a terminal coding agent for reading, editing, and verifying code",
   "author": "21pounder",
   "type": "module",
