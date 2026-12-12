@@ -136,7 +136,7 @@ See the [architecture overview](https://github.com/21pounder/anvil/blob/v2/v2/do
 ## Contributing and reporting issues
 
 1. Create a branch from `main`, install dependencies in `v2/` with `npm ci`, and launch the CLI with `npm run dev`.
-2. Run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`. For a focused run, use `npm test -- src/cli/help.test.ts`.
+2. Run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build`. For a focused run, use `npm test -- tests/cli/help.test.ts`.
 3. Open a focused pull request. Explain the change and how you tested it, link the related issue, and include a terminal screenshot or recording for visible UI changes.
 
 Search [existing issues](https://github.com/21pounder/anvil/issues) before [opening one](https://github.com/21pounder/anvil/issues/new). For a bug, include the Anvil and Node.js versions, OS, terminal, reproduction steps, and expected and actual behavior. Remove API keys and private data from logs. For a feature request, describe the workflow and where you get stuck. Send security reports through the channel in the [security policy](https://github.com/21pounder/anvil/blob/v2/v2/SECURITY.md). See the [contributing guide](https://github.com/21pounder/anvil/blob/v2/v2/CONTRIBUTING.md) and [code of conduct](https://github.com/21pounder/anvil/blob/v2/v2/CODE_OF_CONDUCT.md).

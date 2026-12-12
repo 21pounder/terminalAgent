@@ -1,0 +1,213 @@
+import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import { spawnSync, spawn } from "node:child_process";
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { processManager } from "../../src/tools/process_manager.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url)); // ESM 无内置 __dirname
+
+async function waitExited(id: string, timeoutMs = 3000) {
+  const start = Date.now();
+  let stdout = "";
+  while (Date.now() - start < timeoutMs) {
+    const r = processManager.poll(id);
+    stdout += r.stdout;
+    if (r.status === "exited") return { ...r, stdout };
+    await new Promise((res) => setTimeout(res, 20));
+  }
+  throw new Error("timed out waiting for exit");
+}
+
+let workDir: string;
+
+beforeEach(async () => {
+  workDir = await fs.mkdtemp(path.join(os.tmpdir(), "anvil-bgproc-"));
+});
+
+afterEach(async () => {
+  processManager.reset();
+  await fs.rm(workDir, { recursive: true, force: true });
+});
+
+describe("processManager", () => {
+  it("runs a background command and collects its output until exit", async () => {
+    const id = processManager.start("echo bg-hello", workDir);
+    expect(id).toMatch(/^proc-\d+$/);
+    const r = await waitExited(id);
+    expect(r.status).toBe("exited");
+    expect(r.stdout).toContain("bg-hello");
+    expect(r.exitCode).toBe(0);
+  });
+
+  it("drains buffered output on each poll (reads only new bytes since last read)", async () => {
+    const id = processManager.start("echo one", workDir);
+    await waitExited(id);
+    const again = processManager.poll(id);
+    expect(again.stdout).toBe("");
+  });
+
+  it("kills a long-running process", async () => {
+    const id = processManager.start("sleep 30", workDir);
+    processManager.kill(id);
+    const r = await waitExited(id);
+    expect(r.status).toBe("exited");
+  });
+
+  it("切换会话后不列出、不能查询或误停上一会话的后台进程(含 Ctrl+B 转入后台的)", async () => {
+    processManager.setSession("session-a");
+    const started = processManager.start("sleep 5", workDir);
+    const child = spawn("sleep", ["5"], { detached: true });
+    const adopted = processManager.adopt(child, "sleep 5 (ctrl+b)", workDir, { stdout: "", stderr: "" });
+    expect(processManager.list().map((p) => p.id)).toEqual(expect.arrayContaining([started, adopted]));
+    processManager.setSession("session-b");
+    expect(processManager.list()).toEqual([]);
+    expect(processManager.runningCount()).toBe(0);
+    expect(() => processManager.poll(adopted)).toThrow(/未知后台进程/);
+    expect(() => processManager.kill(adopted)).toThrow(/未知后台进程/);
+    processManager.setSession("session-a");
+    expect(processManager.poll(adopted).status).toBe("running");
+    processManager.setSession(undefined);
+  });
+  it("拦截 SIGTERM 的进程在宽限期后被 SIGKILL,以 canceled 结算", async () => {
+    processManager.killGraceMs = 300;
+    try {
+      const id = processManager.start("trap '' TERM; while true; do sleep 0.1; done", workDir);
+      await new Promise((r) => setTimeout(r, 200));
+      processManager.kill(id);
+      const r = await waitExited(id, 5000);
+      expect(r.signal).toBe("SIGKILL");
+    } finally { processManager.killGraceMs = 5000; }
+  });
+  it("throws on unknown id", () => {
+    expect(() => processManager.poll("proc-999")).toThrow(/未知后台进程/);
+    expect(() => processManager.kill("proc-999")).toThrow(/未知后台进程/);
+  });
+
+  // 回归测试:此前用 pipe 收集 stdout/stderr,父进程(ANVIL 自身)退出时 pipe 被关闭,
+  // 子进程下次写 stdout 就会 SIGPIPE 死掉——这是"服务在 ANVIL 自测时活着、退出后再连就没了"的真实成因。
+  // 这里真实起一个独立子进程(模拟 ANVIL 自身的一次调用),让它内部再起一个后台孙进程后自己正常退出,
+  // 断言孙进程在"父进程"(这个独立子进程)已经彻底退出之后依然存活、且日志仍在持续写入。
+  it("后台进程在启动它的父进程退出后依然存活(真实跨进程验证,不只是本进程内的 mock)", async () => {
+    const script = path.join(workDir, "spawn-and-exit.ts");
+    const pidFile = path.join(workDir, "grandchild.pid");
+    const logFile = path.join(workDir, "grandchild-log-path.txt");
+    await fs.writeFile(
+      script,
+      `
+      import { processManager } from ${JSON.stringify(path.resolve(__dirname, "../../src/tools/process_manager.ts"))};
+      import { writeFileSync } from "node:fs";
+      (async () => {
+        const id = processManager.start("sleep 0.3 && echo alive-after-parent-exit && sleep 5", ${JSON.stringify(workDir)});
+        // 给一点时间让子进程真正 spawn 出来、拿到系统 pid,再读内部状态。
+        await new Promise((r) => setTimeout(r, 100));
+        const p = (processManager as any).procs.get(id);
+        writeFileSync(${JSON.stringify(pidFile)}, String(p.child.pid));
+        writeFileSync(${JSON.stringify(logFile)}, p.stdoutPath);
+        process.exit(0); // 模拟 ANVIL 自身这一轮调用正常结束退出
+      })();
+      `,
+    );
+    const tsx = path.resolve(__dirname, "../../node_modules/.bin/tsx");
+    const res = spawnSync(tsx, [script], { encoding: "utf8", timeout: 10000 });
+    expect(res.status).toBe(0);
+
+    const pid = Number(await fs.readFile(pidFile, "utf8"));
+    const stdoutPath = await fs.readFile(logFile, "utf8");
+
+    // "父进程"(那个独立子进程)此刻已经彻底退出了(spawnSync 已返回)。
+    // 孙进程理应仍然存活——用信号 0 探活(不实际发信号,只检查进程是否还在)。
+    expect(() => process.kill(pid, 0)).not.toThrow();
+
+    // 等它跑完那句 echo,确认日志文件在父进程退出之后依然被正常写入(没有半路 SIGPIPE 崩掉)。
+    const start = Date.now();
+    let content = "";
+    while (Date.now() - start < 3000) {
+      content = await fs.readFile(stdoutPath, "utf8").catch(() => "");
+      if (content.includes("alive-after-parent-exit")) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(content).toContain("alive-after-parent-exit");
+
+    // 收尾,别留下真跑着的进程。
+    try { process.kill(-pid, "SIGKILL"); } catch { try { process.kill(pid, "SIGKILL"); } catch {} }
+  });
+
+  // ── 后台 shell 终态事件(经调度器送达模型) ──
+
+  function terminalEvents() {
+    const events: { type: string; taskId: string; result?: string }[] = [];
+    const off = processManager.subscribe((e) => { if (["completed", "failed", "canceled"].includes(e.type)) events.push({ type: e.type, taskId: e.snapshot.taskId, result: e.snapshot.result }); });
+    return { events, off };
+  }
+
+  it("进程退出时发布一次完成事件", async () => {
+    const t = terminalEvents();
+    const id = processManager.start("echo done", workDir);
+    await waitExited(id);
+    expect(t.events).toEqual([expect.objectContaining({ type: "completed", taskId: id })]);
+    expect(t.events[0]!.result).toContain("exit=0");
+    t.off();
+  });
+
+  it("非零退出码标记为 failed", async () => {
+    const t = terminalEvents();
+    const id = processManager.start("exit 3", workDir);
+    await waitExited(id);
+    expect(t.events.map((e) => e.type)).toEqual(["failed"]);
+    expect(t.events[0]!.result).toContain("exit=3");
+    t.off();
+  });
+
+  it("进程退出时触发 onChange 回调", async () => {
+    let calls = 0;
+    processManager.onChange(() => { calls++; });
+    const id = processManager.start("echo trigger", workDir);
+    await waitExited(id);
+    // start 不触发 onChange(只有退出时触发),至少 1 次(exit 事件)
+    expect(calls).toBeGreaterThanOrEqual(1);
+    processManager.onChange(() => {}); // 清除回调
+  });
+
+  it("kill 导致的退出以 canceled 结算,只发布一次", async () => {
+    const t = terminalEvents();
+    const id = processManager.start("sleep 30", workDir);
+    processManager.kill(id);
+    await waitExited(id);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(t.events.map((e) => e.type)).toEqual(["canceled"]);
+    t.off();
+  });
+
+  // ── adopt():接管已在跑的前台子进程(Ctrl+B 转后台用) ──
+
+  describe("adopt", () => {
+    it("接管一个已经在跑、已经产出过部分输出的真实子进程,poll() 能读到引导内容 + 后续新增内容", async () => {
+      const child = spawn("sh", ["-c", "echo before-adopt; sleep 0.3; echo after-adopt; sleep 0.3; echo done"], { cwd: workDir });
+      let buffered = "";
+      child.stdout!.on("data", (d) => { buffered += d.toString(); });
+      await new Promise<void>((resolve) => {
+        const check = setInterval(() => { if (buffered.includes("before-adopt")) { clearInterval(check); resolve(); } }, 20);
+      });
+      child.stdout!.removeAllListeners("data"); // 模拟 exec_shell.ts 转交前先摘掉自己的监听器
+
+      const id = processManager.adopt(child, "echo ...", workDir, { stdout: buffered, stderr: "" });
+      expect(id).toMatch(/^proc-\d+$/);
+
+      const r = await waitExited(id);
+      expect(r.stdout).toContain("before-adopt"); // 引导内容(接管前已经产出的)
+      expect(r.stdout).toContain("after-adopt"); // 接管后新增的内容也要读得到
+      expect(r.stdout).toContain("done");
+      expect(r.exitCode).toBe(0);
+    });
+
+    it("接管后可以用 kill() 正常终止", async () => {
+      const child = spawn("sh", ["-c", "sleep 30"], { cwd: workDir, detached: true });
+      const id = processManager.adopt(child, "sleep 30", workDir, { stdout: "", stderr: "" });
+      processManager.kill(id);
+      const r = await waitExited(id);
+      expect(r.status).toBe("exited");
+    });
+  });
+});
